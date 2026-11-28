@@ -51,7 +51,7 @@ a2ui:
 
 | Mode | Behavior |
 | ---- | -------- |
-| `dynamic` | LLM composes from the **active** catalog via two-hop tools (vendored **basic** v0.9 by default; register your own with the [catalog SPI](registering-catalogs.md)). |
+| `dynamic` | LLM composes from the **active** catalog via two-hop tools (vendored **basic** v1.0 by default; register your own with the [catalog SPI](registering-catalogs.md)). |
 | `template` | LLM selects a registered template and fills slots. Layout comes from Java builders. The library ships **no** templates — register yours first ([authoring templates](authoring-templates.md)). |
 
 Useful companion properties (defaults shown in [REST API](../rest-api.md)):
@@ -76,7 +76,7 @@ curl -N -X POST http://localhost:5001/a2ui/surface/stream \
     "content": "Show a simple login form",
     "a2uiClientCapabilities": {
       "supportedCatalogIds": [
-        "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json"
+        "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
       ]
     }
   }'
@@ -129,7 +129,7 @@ either way. Known trees should still assemble in the host.
 
 Any client that speaks A2UI v1.0 over SSE can consume the stream. This repo’s
 sample UI lives in [`apps/fe-a2ui-demo`](../../apps/fe-a2ui-demo) and uses
-`@a2ui/react` against the **basic** catalog — it is a smoke client, not where
+`@a2ui/react` **0.16.1** against the v1.0 **basic** catalog — it is a smoke client, not where
 product catalogs are meant to live permanently.
 
 Point the demo at your host (showcase default port `5001`). Backend default is

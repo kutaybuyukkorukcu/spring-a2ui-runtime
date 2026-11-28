@@ -20,10 +20,11 @@ See [Catalog ownership](../platform.md#catalog-ownership-a2ui-aligned) and
 
 Zero-ceremony path: negotiate
 
-`https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json`
+`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`
 
 and render with a client library that implements the basic types (`Text`,
-`Button`, `TextField`, `Column`, …) — e.g. `@a2ui/react/v0_9` in
+`Button`, `TextField`, `Column`, …) — e.g. `@a2ui/react` 0.16.1 with
+`basicCatalog` from `@a2ui/web_core/catalogs/basic/v1` in
 `apps/fe-a2ui-demo` (smoke client only).
 
 Server validates props against that catalog before streaming. Unknown types or

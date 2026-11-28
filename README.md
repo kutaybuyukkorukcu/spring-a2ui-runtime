@@ -61,7 +61,7 @@ Accept: text/event-stream
   "content": "Show a simple login form",
   "a2uiClientCapabilities": {
     "supportedCatalogIds": [
-      "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json"
+      "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
     ]
   }
 }
@@ -113,7 +113,7 @@ cd apps/fe-a2ui-demo && npm install && npm run dev
 
 The showcase listens on port `5001` by default.
 
-`apps/fe-a2ui-demo` still posts v0.9 action bodies (`App.tsx` sends `{ action }` from `@a2ui/web_core/v0_9`, and `api.ts` uses `"version":"v0.9"`). This backend answers HTTP 400: `INVALID_CLIENT_EVENT` when `version` is missing, `UNSUPPORTED_VERSION` when `version` is `v0.9` or `v0.9.1`. It is not a client of this process. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
+`apps/fe-a2ui-demo` uses `@a2ui/react` and `@a2ui/web_core` **0.16.1**. It negotiates the v1.0 basic catalog and posts the renderer's `{"version":"1.0",...}` envelopes to `POST /a2ui/actions`. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
 
 ## Building from source
 
