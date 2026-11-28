@@ -66,7 +66,7 @@ Events and functions are different types. A host function the runtime executes i
 
 The frontend sends `callAgentFunction` with a required `catalogId`. Omitted `catalogId` is `INVALID_FUNCTION_CALL`; there is no inference fallback. The HTTP 200 body is one `agentFunctionResponse` with the same `functionCallId`. Unknown functions use `UNKNOWN_FUNCTION`. A `rendererOnly` catalog function with no registered bean is `INVALID_FUNCTION_CALL`. A registered bean for that `(catalogId, @call)` executes. Neither function code is `UNKNOWN_ACTION`. A bean that throws returns `FUNCTION_FAILED` in that same HTTP 200 body. Dedup is `(surfaceId, functionCallId)` in this process.
 
-Return `A2UiMessage.CallRendererFunction` when the frontend should run an `agentOnly` or `rendererOrAgent` function. A later POST `rendererFunctionResponse` with that `functionCallId` calls `A2UiRendererFunctionResponseHandler`. The runtime does not block the first response waiting for the second POST.
+Return `A2UiMessage.CallRendererFunction` when the frontend should run an `agentOnly` or `rendererOrAgent` function. Each call nested in its `args`, as a `@call` object or as a `${...}` call in a `formatString` template, must also be `agentOnly` or `rendererOrAgent` and must not require user activation. Otherwise the runtime fails with `INVALID_FUNCTION_CALL` before the frame is sent ([a2ui-project/a2ui#4336](https://github.com/a2ui-project/a2ui/pull/4336)). A later POST `rendererFunctionResponse` with that `functionCallId` calls `A2UiRendererFunctionResponseHandler`. The runtime does not block the first response waiting for the second POST.
 
 ### Confirmation
 

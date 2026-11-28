@@ -141,6 +141,59 @@ class A2UiFunctionIngressIntegrationTest {
     }
 
     @Test
+    void nestedRendererOnlyCallFailsTheStreamBeforeTheFrameIsSent() {
+        when(surfaceRuntime.stream(any(), anyString(), anyString())).thenReturn(Flux.just(
+                new A2UiRuntimeEvent.Surface(new A2UiMessage.CallRendererFunction(
+                        "main", "call-nested", HOST, "quote", Map.of("label", Map.of(
+                                "@call", "formatString",
+                                "catalogId", A2UiCatalogIds.BASIC_V1,
+                                "args", Map.of("value", "Saved")))))));
+
+        webTestClient.post()
+                .uri("/a2ui/surface/stream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.TEXT_EVENT_STREAM)
+                .bodyValue(new A2UiSurfaceRequest("quote", null, null))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> {
+                    assertThat(body).contains("event:error");
+                    assertThat(body).contains("INVALID_FUNCTION_CALL");
+                    assertThat(body).doesNotContain("event:callRendererFunction");
+                });
+
+        ResponseEntity<String> late = post("""
+                {"version":"1.0","rendererFunctionResponse":{"functionCallId":"call-nested","value":"Saved"}}
+                """);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(late.getBody()).contains("INVALID_FUNCTION_CALL");
+        assertThat(responseHandler.ids).doesNotContain("call-nested");
+    }
+
+    @Test
+    void nestedCallWithoutCatalogIdUsesTheSurfaceDefaultFromAnEarlierFrame() {
+        when(surfaceRuntime.stream(any(), anyString(), anyString())).thenReturn(Flux.just(
+                new A2UiRuntimeEvent.Surface(new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1)),
+                new A2UiRuntimeEvent.Surface(new A2UiMessage.CallRendererFunction(
+                        "main", "call-default", HOST, "quote", Map.of("when", Map.of("@call", "formatDate"))))));
+
+        webTestClient.post()
+                .uri("/a2ui/surface/stream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.TEXT_EVENT_STREAM)
+                .bodyValue(new A2UiSurfaceRequest("quote", null, null))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> {
+                    assertThat(body).contains("event:createSurface");
+                    assertThat(body).contains("INVALID_FUNCTION_CALL");
+                    assertThat(body).doesNotContain("event:callRendererFunction");
+                });
+    }
+
+    @Test
     void rendererOnlyFunctionIsInvalidFunctionCall() {
         ResponseEntity<String> response = post("""
                 {"version":"1.0","callAgentFunction":{"surfaceId":"main","functionCallId":"c-open","callFunction":{"@call":"openUrl","catalogId":"%s","args":{"url":"https://example.com"}}}}
@@ -235,7 +288,9 @@ class A2UiFunctionIngressIntegrationTest {
 
                 @Override
                 public Map<String, Map<String, Object>> functions() {
-                    return Map.of("quote", Map.of("allowedCallers", "rendererOrAgent"));
+                    return Map.of(
+                            "quote", Map.of("allowedCallers", "rendererOrAgent"),
+                            "formatDate", Map.of("allowedCallers", "rendererOrAgent"));
                 }
             };
         }

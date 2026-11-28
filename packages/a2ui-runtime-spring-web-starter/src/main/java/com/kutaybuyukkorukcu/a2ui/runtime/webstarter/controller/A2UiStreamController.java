@@ -67,10 +67,11 @@ public class A2UiStreamController {
 
         return Flux.defer(() -> {
             String catalogId = catalogNegotiator.negotiate(request);
-            return surfaceService.stream(request, requestId, catalogId);
+            A2UiRendererCallGuard.Batch rendererCalls = rendererCallGuard == null ? null : rendererCallGuard.batch();
+            return surfaceService.stream(request, requestId, catalogId)
+                    .map(event -> prepareRendererCall(rendererCalls, event));
         })
-                .map(event -> {
-                    A2UiRuntimeEvent outgoing = prepareRendererCall(event);
+                .map(outgoing -> {
                     try {
                         return A2UiSseEventMapper.toSse(outgoing, objectMapper);
                     } catch (Exception e) {
@@ -111,15 +112,12 @@ public class A2UiStreamController {
                 });
     }
 
-    private A2UiRuntimeEvent prepareRendererCall(A2UiRuntimeEvent event) {
-        if (rendererCallGuard == null) {
+    private static A2UiRuntimeEvent prepareRendererCall(A2UiRendererCallGuard.Batch rendererCalls, A2UiRuntimeEvent event) {
+        if (rendererCalls == null || !(event instanceof A2UiRuntimeEvent.Surface surface)) {
             return event;
         }
-        if (event instanceof A2UiRuntimeEvent.Surface surface
-                && surface.message() instanceof A2UiMessage.CallRendererFunction call) {
-            return new A2UiRuntimeEvent.Surface(rendererCallGuard.prepareOne(call));
-        }
-        return event;
+        A2UiMessage prepared = rendererCalls.prepare(surface.message());
+        return prepared == surface.message() ? event : new A2UiRuntimeEvent.Surface(prepared);
     }
 
     private Flux<ServerSentEvent<String>> lifecycleAwareErrorFlux(String requestId, String errorCode, String message) {

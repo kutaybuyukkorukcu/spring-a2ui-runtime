@@ -98,7 +98,7 @@ The frontend calls it with `callAgentFunction` and a required `catalogId`. A cal
 
 `agentOnly` inside a component fails assemble with `INVALID_FUNCTION_CALL`. `rendererOnly` and `rendererOrAgent` inside a component are valid and are not checked against `eventNames()`.
 
-To ask the frontend to run a function, return `callRendererFunction` (or emit it on the SSE stream). The runtime remembers `functionCallId` in this process. A later `POST /a2ui/actions` with `rendererFunctionResponse` and that id calls `A2UiRendererFunctionResponseHandler`. An unknown id is **400** `INVALID_FUNCTION_CALL`. There is no blocking client inside the POST that emitted the call.
+To ask the frontend to run a function, return `callRendererFunction` (or emit it on the SSE stream). The target and every call nested in its `args` must be `agentOnly` or `rendererOrAgent`. That covers `@call` objects and `${...}` calls in a `formatString` template. A nested `rendererOnly` or `requiresUserActivation` call fails with `INVALID_FUNCTION_CALL` before the frame is sent. The runtime remembers `functionCallId` in this process. A later `POST /a2ui/actions` with `rendererFunctionResponse` and that id calls `A2UiRendererFunctionResponseHandler`. An unknown id is **400** `INVALID_FUNCTION_CALL`. There is no blocking client inside the POST that emitted the call.
 
 `functionCallId` dedupes `callAgentFunction` together with `surfaceId`. The same surface and id, with the same resolved function and the same arguments, replays. The same id on another surface runs again. A different `@call`, catalog, or arguments on that surface and id is `INVALID_FUNCTION_CALL`. `confirmed=true` does not apply to functions. A waiter on an in-flight call stops after 30 seconds. The first call keeps the slot.
 
