@@ -4,13 +4,17 @@ import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiDiagnostic;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiSurfaceAssemblyService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class A2UiFixedSurfaceSpecTest {
 
@@ -40,10 +44,38 @@ class A2UiFixedSurfaceSpecTest {
                 .findFirst()
                 .orElseThrow();
         A2UiMessage.ComponentDefinition title = update.components().stream()
-                .filter(component -> "title-txt".equals(component.id()))
+                .filter(component -> "title_txt".equals(component.id()))
                 .findFirst()
                 .orElseThrow();
         assertThat(title.componentProperties().get("text")).isEqualTo(Map.of("@path", "/title"));
+    }
+
+    @Test
+    void shouldRejectHyphenatedComponentId() {
+        A2UiTemplateDefinition definition = new A2UiTemplateDefinition(
+                "hyphen-card",
+                "bad ids",
+                Set.of(),
+                Set.of(),
+                () -> A2UiFixedSurfaceSpec.builder("hyphen-card", "root")
+                        .components(slots -> List.of(
+                                new A2UiMessage.ComponentDefinition(
+                                        "root", "Column",
+                                        Map.of("children", List.of("title-txt"), "justify", "start")),
+                                new A2UiMessage.ComponentDefinition(
+                                        "title-txt", "Text", Map.of("text", "Hi"))))
+                        .build());
+        A2UiSurfaceAssemblyService service = new A2UiSurfaceAssemblyService(
+                A2UiTemplateRegistry.builder().register(definition).build(),
+                validator);
+
+        assertThatThrownBy(() -> service.assemble("hyphen-card", "main", A2UiCatalogIds.BASIC_V1, Map.of()))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .satisfies(ex -> {
+                    SurfaceExecutionException failure = (SurfaceExecutionException) ex;
+                    assertThat(failure.getErrorCode()).isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+                    assertThat(failure.getMessage()).contains("title-txt");
+                });
     }
 
     private List<A2UiMessage> assemble(Map<String, String> slots) {

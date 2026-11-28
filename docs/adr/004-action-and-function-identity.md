@@ -8,7 +8,7 @@
 
 Library **`3.0.0` candidate**. Protocol A2UI **v1.0 Candidate**. This ADR decides identity and the event/function execution split before any wire code. It does not reopen ADR 001, 002, or 003.
 
-Schemas and examples cited here are `a2ui-project/a2ui` at `825beac2813a6d0ccef3b6fb4124ad6c3c8419f0` (2026-10-30). The implementation pins that commit, or a newer one it records, and does not float `main`.
+The implementation pin is A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit 7a776e7a4. Checked on 2026-11-28 against [versions.json](https://a2ui.org/specification/versions.json) and [that commit](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). It does not float `main`.
 
 ## Context
 
@@ -357,5 +357,5 @@ These are decided above. The maintainer should confirm them before the implement
 - [BACKLOG — A2UI v1.0 actions / functions](../../BACKLOG.md#done--a2ui-v10-actions--functions)
 - [Implementation plan](../plans/a2ui-v1-actions-functions.md)
 - [A2UI v1.0 protocol](https://a2ui.org/specification/v1.0-a2ui/), [evolution guide](https://a2ui.org/specification/v1.0-evolution-guide/), [renderer matrix](https://a2ui.org/reference/renderers/)
-- Pinned spec commit `825beac2813a6d0ccef3b6fb4124ad6c3c8419f0` in `a2ui-project/a2ui`
+- Pin: A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit [7a776e7a4](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). Checked 2026-11-28: npm `latest` for both packages is still 0.16.1, published 2026-11-23 from that release commit, and the v1.0 JSON schemas there match upstream `main`.
 - [Hosting actions](../guides/hosting-actions.md), [action round-trip](../guides/action-round-trip.md)

@@ -75,6 +75,9 @@ class DynamicA2UiPromptProviderTest {
         assertThat(plannerPrompt).contains("Bare checks, catalogId, accessibility, and metadata are invalid");
         assertThat(plannerPrompt).contains("@metadata.extensions keys are Unicode identifiers");
         assertThat(plannerPrompt).contains("MUST also exist as a component id in the same array");
+        assertThat(plannerPrompt).contains("user_card");
+        assertThat(plannerPrompt).contains("user-card");
+        assertThat(plannerPrompt).contains("UAX #31");
         assertThat(plannerPrompt).doesNotContain("Examples:");
         assertThat(plannerPrompt).contains("required:");
         assertThat(plannerPrompt).contains("allowed:");

@@ -50,9 +50,6 @@ public final class A2UiSurfaceBuffer {
         state.setCreated(true);
         state.setCatalogId(create.catalogId());
         state.setSendDataModel(Boolean.TRUE.equals(create.sendDataModel()));
-        if (create.theme() != null) {
-            state.setTheme(create.theme());
-        }
         if (create.components() != null) {
             for (A2UiMessage.ComponentDefinition component : create.components()) {
                 state.addComponent(component.id(), component.componentType());
@@ -90,7 +87,6 @@ public final class A2UiSurfaceBuffer {
         private boolean created = false;
         private boolean sendDataModel = false;
         private String catalogId;
-        private Map<String, Object> theme;
 
         public void addComponent(String componentId, String componentType) {
             componentMap.put(componentId, componentType);
@@ -134,14 +130,6 @@ public final class A2UiSurfaceBuffer {
 
         public boolean isSendDataModel() {
             return sendDataModel;
-        }
-
-        public void setTheme(Map<String, Object> theme) {
-            this.theme = theme == null ? null : Map.copyOf(theme);
-        }
-
-        public Map<String, Object> getTheme() {
-            return theme;
         }
 
         public void applyDataValue(String path, Object value) {

@@ -75,6 +75,31 @@ class A2UiDynamicAssemblyServiceTest {
     }
 
     @Test
+    void shouldRejectComponentIdTheRendererRejects() {
+        RenderA2UiArgs args = new RenderA2UiArgs(
+                "planner-surface",
+                "root",
+                List.of(
+                        Map.of("id", "root", "component", "Column", "children", List.of("user-card")),
+                        Map.of("id", "user-card", "component", "Text", "text", "Hello")),
+                Map.of());
+
+        assertThatThrownBy(() -> assemblyService.assemble(args, A2UiCatalogIds.BASIC_V1, "main"))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .satisfies(ex -> {
+                    SurfaceExecutionException failure = (SurfaceExecutionException) ex;
+                    assertThat(failure.getErrorCode()).isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+                    assertThat(failure.getDetails()).isInstanceOf(List.class);
+                    @SuppressWarnings("unchecked")
+                    List<A2UiDiagnostic> diagnostics = (List<A2UiDiagnostic>) failure.getDetails();
+                    assertThat(diagnostics).singleElement().satisfies(diagnostic -> {
+                        assertThat(diagnostic.code()).isEqualTo("INVALID_COMPONENT_ID");
+                        assertThat(diagnostic.message()).contains("user-card");
+                    });
+                });
+    }
+
+    @Test
     void shouldRejectNonRootRootId() {
         RenderA2UiArgs args = new RenderA2UiArgs(
                 "planner-surface",

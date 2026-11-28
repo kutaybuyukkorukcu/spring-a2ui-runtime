@@ -28,9 +28,9 @@ public final class ShowcaseAckSurfaces {
                     new A2UiMessage.ComponentDefinition(
                         "root",
                         "Column",
-                        Map.of("children", List.of("ack-text"))),
+                        Map.of("children", List.of("ack_text"))),
                     new A2UiMessage.ComponentDefinition(
-                        "ack-text",
+                        "ack_text",
                         "Text",
                         Map.of("text", headline, "variant", "body")))),
             new A2UiMessage.UpdateDataModel("main", "/actionResult", actionResult)));

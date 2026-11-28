@@ -86,7 +86,7 @@ Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of
   "action": {
     "name": "confirm",
     "surfaceId": "main",
-    "sourceComponentId": "btn-confirm",
+    "sourceComponentId": "btn_confirm",
     "timestamp": "2026-05-19T12:00:00Z",
     "context": {}
   }

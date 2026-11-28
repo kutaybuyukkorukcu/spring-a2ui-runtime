@@ -70,7 +70,23 @@ class A2UiMessageTest {
 
         assertThat(updateJson).doesNotContain("\"weight\":null");
         assertThat(dataJson).doesNotContain("\"path\":null");
-        assertThat(createJson).doesNotContain("\"theme\":null");
+        assertThat(createJson).doesNotContain("theme");
+    }
+
+    @Test
+    void shouldRejectComponentIdTheRendererRejects() {
+        assertThatThrownBy(() -> new ComponentDefinition("user-card", "Text", Map.of("text", "Hello")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("user-card")
+                .hasMessageContaining("UAX #31");
+    }
+
+    @Test
+    void shouldRejectCreateSurfaceTheme() {
+        String json = "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"main\",\"catalogId\":\""
+                + A2UiCatalogIds.BASIC_V1 + "\",\"theme\":{\"primary\":\"#000\"}}}";
+        assertThatThrownBy(() -> mapper.readValue(json, A2UiMessage.class))
+                .hasMessageContaining("theme");
     }
 
     @Test

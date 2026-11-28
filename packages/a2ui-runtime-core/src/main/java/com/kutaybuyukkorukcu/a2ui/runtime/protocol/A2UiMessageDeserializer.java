@@ -63,7 +63,13 @@ public class A2UiMessageDeserializer extends JsonDeserializer<A2UiMessage> {
         }
 
         return switch (type) {
-            case "createSurface" -> PAYLOAD_MAPPER.treeToValue(payload, A2UiMessage.CreateSurface.class);
+            case "createSurface" -> {
+                if (payload.has("theme")) {
+                    throw new IllegalArgumentException(
+                            "createSurface.theme is not valid in A2UI v1.0");
+                }
+                yield PAYLOAD_MAPPER.treeToValue(payload, A2UiMessage.CreateSurface.class);
+            }
             case "updateComponents" -> PAYLOAD_MAPPER.treeToValue(payload, A2UiMessage.UpdateComponents.class);
             case "updateDataModel" -> PAYLOAD_MAPPER.treeToValue(payload, A2UiMessage.UpdateDataModel.class);
             case "deleteSurface" -> PAYLOAD_MAPPER.treeToValue(payload, A2UiMessage.DeleteSurface.class);
