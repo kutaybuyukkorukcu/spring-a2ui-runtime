@@ -32,11 +32,17 @@ class A2UiAgentFunctionStartupTest {
             .withBean(ChatClient.Builder.class, A2UiAgentFunctionStartupTest::chatClientBuilder);
 
     @Test
-    void rendererOnlyBeanFailsStartup() {
+    void requiresUserActivationBeanFailsStartup() {
         contextRunner.withUserConfiguration(OpenUrlBean.class).run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(IllegalStateException.class);
         });
+    }
+
+    @Test
+    void schemaDefaultRendererOnlyBeanStarts() {
+        contextRunner.withUserConfiguration(QuoteCatalog.class, OneLookupZip.class)
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
@@ -78,7 +84,9 @@ class A2UiAgentFunctionStartupTest {
 
                 @Override
                 public Map<String, Map<String, Object>> functions() {
-                    return Map.of("quote", Map.of("allowedCallers", "rendererOrAgent"));
+                    return Map.of(
+                            "quote", Map.of("allowedCallers", "rendererOrAgent"),
+                            "lookupZip", Map.of());
                 }
             };
         }
@@ -89,6 +97,14 @@ class A2UiAgentFunctionStartupTest {
         @Bean
         A2UiAgentFunction quote() {
             return function(HOST, "quote");
+        }
+    }
+
+    @Configuration
+    static class OneLookupZip {
+        @Bean
+        A2UiAgentFunction lookupZip() {
+            return function(HOST, "lookupZip");
         }
     }
 

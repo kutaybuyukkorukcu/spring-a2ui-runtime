@@ -122,6 +122,25 @@ class A2UiFunctionIngressIntegrationTest {
     }
 
     @Test
+    void registeredFunctionWithoutCatalogIdIsInvalidFunctionCall() {
+        ResponseEntity<String> omitted = post("""
+                {"version":"1.0","callAgentFunction":{"surfaceId":"main","functionCallId":"c-quote-bare","callFunction":{"@call":"quote","args":{}}}}
+                """);
+        ResponseEntity<String> blank = post("""
+                {"version":"1.0","callAgentFunction":{"surfaceId":"main","functionCallId":"c-quote-blank","callFunction":{"@call":"quote","catalogId":" ","args":{}}}}
+                """);
+
+        for (ResponseEntity<String> response : List.of(omitted, blank)) {
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getBody()).contains("agentFunctionResponse");
+            assertThat(response.getBody()).contains("INVALID_FUNCTION_CALL");
+            assertThat(response.getBody()).doesNotContain("priced");
+        }
+        assertThat(omitted.getBody()).contains("c-quote-bare");
+        assertThat(blank.getBody()).contains("c-quote-blank");
+    }
+
+    @Test
     void rendererOnlyFunctionIsInvalidFunctionCall() {
         ResponseEntity<String> response = post("""
                 {"version":"1.0","callAgentFunction":{"surfaceId":"main","functionCallId":"c-open","callFunction":{"@call":"openUrl","catalogId":"%s","args":{"url":"https://example.com"}}}}

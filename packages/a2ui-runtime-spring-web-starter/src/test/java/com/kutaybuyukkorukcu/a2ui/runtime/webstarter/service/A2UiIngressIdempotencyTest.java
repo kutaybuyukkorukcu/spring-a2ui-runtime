@@ -104,7 +104,7 @@ class A2UiIngressIdempotencyTest {
     @Test
     void sameFunctionCallIdReplaysAndDifferentArgsAreRejected() {
         A2UiActionService service = functionService(new A2UiIngressDeduper());
-        A2UiRendererToAgentMessage first = call("c1", null, Map.of("b", 1, "a", 2));
+        A2UiRendererToAgentMessage first = call("c1", HOST, Map.of("b", 1, "a", 2));
         A2UiRendererToAgentMessage reordered = call("c1", HOST, Map.of("a", 2, "b", 1));
         A2UiRendererToAgentMessage changed = call("c1", HOST, Map.of("a", 9));
 
