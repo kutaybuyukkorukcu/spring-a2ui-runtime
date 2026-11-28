@@ -480,6 +480,7 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 
 **Honest gaps**
 
+- Re-pin to A2UI v1.0 Current: the differences, release pin, and stacked-PR split are in [docs/plans/a2ui-v1.0-current-diff.md](docs/plans/a2ui-v1.0-current-diff.md). As of 2026-11-28, the two gaps below are out of date.
 - Browser e2e `V1WebRendererE2ETest` stays disabled until an official web renderer ships v1.0. The renderer matrix lists React, Lit, and Angular v1.0 as **Planned**.
 - [a2ui-project/a2ui#3486](https://github.com/a2ui-project/a2ui/issues/3486) was closed on 2026-10-27 by [a2ui-project/a2ui#3665](https://github.com/a2ui-project/a2ui/pull/3665). That pull request fixes a web_core RPC payload (`@call` sent as `call`). It is not a JSON Schema fix, and it is not in a released `@a2ui/web_core` (latest 0.14.0).
 
