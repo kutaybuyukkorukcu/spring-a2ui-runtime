@@ -147,7 +147,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-capture-remaining")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"capture_remaining","surfaceId":"main","sourceComponentId":"capture-btn","timestamp":"2026-05-19T00:00:00Z","context":{"recordId":"mig-311"}}}
+                                        {"version":"1.0","action":{"name":"capture_remaining","surfaceId":"main","sourceComponentId":"capture_btn","timestamp":"2026-05-19T00:00:00Z","context":{"recordId":"mig-311"}}}
                                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -173,11 +173,11 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-submit-change")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"config","summary":"Deploy payment-config v2.4"}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"config","summary":"Deploy payment-config v2.4"}}}
                                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
-                .andExpect(content().string(containsString("approve-btn")))
+                .andExpect(content().string(containsString("approve_btn")))
                 .andExpect(content().string(containsString("PENDING_APPROVAL")))
                 .andExpect(content().string(containsString("\"nextStep\":\"approval\"")))
                 .andExpect(content().string(containsString("\"@path\":\"/changeId\"")));
@@ -201,7 +201,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-submit-custom")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"migration","summary":"Cut over retry index on payments-api","notes":"Staging failed on the last run: unique constraint on retry_key.","rollback":"15-minute window; restore payments-api 2.3.","risk":"Customer-facing unique-key failure if we skip the backfill."}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"migration","summary":"Cut over retry index on payments-api","notes":"Staging failed on the last run: unique constraint on retry_key.","rollback":"15-minute window; restore payments-api 2.3.","risk":"Customer-facing unique-key failure if we skip the backfill."}}}
                                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -229,7 +229,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-submit-empty")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{}}}
                                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_USER_ACTION"));
@@ -243,7 +243,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-submit-pointers")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"/service","changeType":"/changeType","summary":"/summary","notes":"/notes"}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"/service","changeType":"/changeType","summary":"/summary","notes":"/notes"}}}
                                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_USER_ACTION"));
@@ -259,7 +259,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-action-approve")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve-btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
+                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve_btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
                                         """.formatted(changeId)))
                 .andExpect(status().isOk())
                 .andExpect(header().string(REQUEST_ID_HEADER, "req-e2e-action-approve"))
@@ -281,7 +281,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-submit-for-outcome")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"migration","summary":"Cut over retry index on payments-api","rollback":"15-minute window; restore payments-api 2.3."}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"payments-api","changeType":"migration","summary":"Cut over retry index on payments-api","rollback":"15-minute window; restore payments-api 2.3."}}}
                                         """))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -292,7 +292,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-approve-outcome")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve-btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
+                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve_btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
                                         """.formatted(changeId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -312,7 +312,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-action-reject")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"reject","surfaceId":"main","sourceComponentId":"reject-btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
+                                        {"version":"1.0","action":{"name":"reject","surfaceId":"main","sourceComponentId":"reject_btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
                                         """.formatted(changeId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -333,7 +333,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-approve-missing-id")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve-btn","timestamp":"2026-05-19T00:00:00Z","context":{}}}
+                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve_btn","timestamp":"2026-05-19T00:00:00Z","context":{}}}
                                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_USER_ACTION"));
@@ -354,7 +354,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, "req-e2e-action-approve-first")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve-btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
+                                        {"version":"1.0","action":{"name":"approve","surfaceId":"main","sourceComponentId":"approve_btn","timestamp":"2026-05-19T00:00:00Z","context":{"changeId":"%s"}}}
                                         """.formatted(firstId)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(firstId)));
@@ -462,7 +462,7 @@ class RuntimeSurfaceE2ETest {
                                 .header(REQUEST_ID_HEADER, requestId)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit-btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"%s","changeType":"%s","summary":"%s"}}}
+                                        {"version":"1.0","action":{"name":"submit_change","surfaceId":"main","sourceComponentId":"submit_btn","timestamp":"2026-05-19T00:00:00Z","context":{"service":"%s","changeType":"%s","summary":"%s"}}}
                                         """.formatted(service, changeType, summary)))
                 .andExpect(status().isOk())
                 .andReturn();

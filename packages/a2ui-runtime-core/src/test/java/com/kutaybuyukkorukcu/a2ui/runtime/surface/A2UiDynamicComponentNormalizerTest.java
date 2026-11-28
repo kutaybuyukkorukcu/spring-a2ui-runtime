@@ -135,6 +135,15 @@ class A2UiDynamicComponentNormalizerTest {
     }
 
     @Test
+    void shouldRejectComponentIdTheRendererRejects() {
+        assertThatThrownBy(() -> normalizer.normalize(List.of(
+                Map.of("id", "user-card", "component", "Text", "text", "Hello"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("user-card")
+                .hasMessageContaining("UAX #31");
+    }
+
+    @Test
     void shouldRejectUnknownChildReferences() {
         assertThatThrownBy(() -> normalizer.normalize(List.of(
                 Map.of("id", "root", "component", "Column", "children", List.of("missing")))))

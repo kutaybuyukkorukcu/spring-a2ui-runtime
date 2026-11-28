@@ -35,9 +35,9 @@ public final class ExampleTextCardTemplate {
 
     private static List<ComponentDefinition> components(Map<String, String> slots) {
         return List.of(
-                column("root", List.of("title-txt", "body-txt")),
-                text("title-txt", "/title", "body"),
-                text("body-txt", "/body", null));
+                column("root", List.of("title_txt", "body_txt")),
+                text("title_txt", "/title", "body"),
+                text("body_txt", "/body", null));
     }
 
     private static ComponentDefinition column(String id, List<String> childIds) {

@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifiers;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,8 +16,6 @@ public sealed interface A2UiMessage {
             @JsonProperty("surfaceId") String surfaceId,
             @JsonProperty("catalogId") String catalogId,
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            @JsonProperty("theme") Map<String, Object> theme,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
             @JsonProperty("sendDataModel") Boolean sendDataModel,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @JsonProperty("components") List<ComponentDefinition> components,
@@ -24,7 +23,7 @@ public sealed interface A2UiMessage {
             @JsonProperty("dataModel") Object dataModel
     ) implements A2UiMessage {
         public CreateSurface(String surfaceId, String catalogId) {
-            this(surfaceId, catalogId, null, null, null, null);
+            this(surfaceId, catalogId, null, null, null);
         }
 
         public CreateSurface {
@@ -123,6 +122,7 @@ public sealed interface A2UiMessage {
             if (id == null || id.isBlank()) {
                 throw new IllegalArgumentException("component id is required");
             }
+            A2UiIdentifiers.requireUax31(id, "component id");
             if (component == null || component.isBlank()) {
                 throw new IllegalArgumentException("component type is required");
             }

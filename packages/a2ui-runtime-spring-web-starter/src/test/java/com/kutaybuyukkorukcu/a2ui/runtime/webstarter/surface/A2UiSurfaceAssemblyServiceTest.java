@@ -105,11 +105,11 @@ class A2UiSurfaceAssemblyServiceTest {
                                         "go",
                                         "Button",
                                         Map.of(
-                                                "child", "go-label",
+                                                "child", "go_label",
                                                 "action", Map.of("event", Map.of("name", "submit")),
                                                 "variant", "primary")),
                                 new ComponentDefinition(
-                                        "go-label",
+                                        "go_label",
                                         "Text",
                                         Map.of("text", "Go"))))
                         .build());

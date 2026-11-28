@@ -64,9 +64,9 @@ class ShowcaseTemplateConfigurationTest {
                 .map(A2UiMessage.UpdateComponents.class::cast)
                 .findFirst()
                 .orElseThrow();
-        assertThat(update.components()).anyMatch(component -> "submit-btn".equals(component.id()));
+        assertThat(update.components()).anyMatch(component -> "submit_btn".equals(component.id()));
         A2UiMessage.ComponentDefinition submit = update.components().stream()
-                .filter(component -> "submit-btn".equals(component.id()))
+                .filter(component -> "submit_btn".equals(component.id()))
                 .findFirst()
                 .orElseThrow();
         @SuppressWarnings("unchecked")
@@ -121,7 +121,7 @@ class ShowcaseTemplateConfigurationTest {
                 .map(A2UiMessage.UpdateComponents.class::cast)
                 .findFirst()
                 .orElseThrow();
-        assertThat(update.components()).anyMatch(component -> "reject-btn".equals(component.id()));
+        assertThat(update.components()).anyMatch(component -> "reject_btn".equals(component.id()));
         assertDecisionButtonsBindChangeId(messages, true);
     }
 
@@ -147,7 +147,7 @@ class ShowcaseTemplateConfigurationTest {
                 .findFirst()
                 .orElseThrow();
         A2UiMessage.ComponentDefinition capture = update.components().stream()
-                .filter(component -> "capture-btn".equals(component.id()))
+                .filter(component -> "capture_btn".equals(component.id()))
                 .findFirst()
                 .orElseThrow();
         @SuppressWarnings("unchecked")
@@ -181,7 +181,7 @@ class ShowcaseTemplateConfigurationTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(update.components()).noneMatch(component -> "Button".equals(component.component()));
-        assertThat(update.components()).anyMatch(component -> "rollback-txt".equals(component.id()));
+        assertThat(update.components()).anyMatch(component -> "rollback_txt".equals(component.id()));
     }
 
     @SuppressWarnings("unchecked")
@@ -193,7 +193,7 @@ class ShowcaseTemplateConfigurationTest {
                 .findFirst()
                 .orElseThrow();
         A2UiMessage.ComponentDefinition approve = update.components().stream()
-                .filter(component -> "approve-btn".equals(component.id()))
+                .filter(component -> "approve_btn".equals(component.id()))
                 .findFirst()
                 .orElseThrow();
         Map<String, Object> approveAction = (Map<String, Object>) approve.componentProperties().get("action");
@@ -202,7 +202,7 @@ class ShowcaseTemplateConfigurationTest {
         assertThat(approveContext).containsEntry("changeId", Map.of("@path", "/changeId"));
         if (expectReject) {
             A2UiMessage.ComponentDefinition reject = update.components().stream()
-                    .filter(component -> "reject-btn".equals(component.id()))
+                    .filter(component -> "reject_btn".equals(component.id()))
                     .findFirst()
                     .orElseThrow();
             Map<String, Object> rejectAction = (Map<String, Object>) reject.componentProperties().get("action");

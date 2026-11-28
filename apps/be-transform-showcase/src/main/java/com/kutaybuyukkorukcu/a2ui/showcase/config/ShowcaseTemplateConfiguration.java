@@ -118,38 +118,38 @@ public class ShowcaseTemplateConfiguration {
     return List.of(
         column(
             "root",
-            List.of("title-txt", "intro-txt", "service-field", "type-field", "summary-field", "submit-btn")),
-        text("title-txt", "/title", "body"),
-        text("intro-txt", "/intro", "caption"),
-        textField("service-field", "/serviceLabel", "/service", "shortText"),
-        textField("type-field", "/changeTypeLabel", "/changeType", "shortText"),
-        textField("summary-field", "/summaryLabel", "/summary", "longText"),
+            List.of("title_txt", "intro_txt", "service_field", "type_field", "summary_field", "submit_btn")),
+        text("title_txt", "/title", "body"),
+        text("intro_txt", "/intro", "caption"),
+        textField("service_field", "/serviceLabel", "/service", "shortText"),
+        textField("type_field", "/changeTypeLabel", "/changeType", "shortText"),
+        textField("summary_field", "/summaryLabel", "/summary", "longText"),
         button(
-            "submit-btn",
-            "submit-label-txt",
+            "submit_btn",
+            "submit_label_txt",
             "submit_change",
             Map.of(
                 "service", "/service",
                 "changeType", "/changeType",
                 "summary", "/summary")),
-        text("submit-label-txt", "/submitLabel", null));
+        text("submit_label_txt", "/submitLabel", null));
   }
 
   private static List<ComponentDefinition> caseBriefComponents(Map<String, String> slots) {
     return List.of(
         column(
             "root",
-            List.of("title-txt", "flags-txt", "known-txt", "why-txt", "capture-btn")),
-        text("title-txt", "/title", "body"),
-        text("flags-txt", "/flags", "caption"),
-        text("known-txt", "/knownFacts", "body"),
-        text("why-txt", "/whyCompose", "body"),
+            List.of("title_txt", "flags_txt", "known_txt", "why_txt", "capture_btn")),
+        text("title_txt", "/title", "body"),
+        text("flags_txt", "/flags", "caption"),
+        text("known_txt", "/knownFacts", "body"),
+        text("why_txt", "/whyCompose", "body"),
         button(
-            "capture-btn",
-            "capture-label-txt",
+            "capture_btn",
+            "capture_label_txt",
             "capture_remaining",
             Map.of("recordId", "/recordId")),
-        text("capture-label-txt", "/continueLabel", null));
+        text("capture_label_txt", "/continueLabel", null));
   }
 
   private static List<ComponentDefinition> opsApprovalComponents(Map<String, String> slots) {
@@ -157,31 +157,31 @@ public class ShowcaseTemplateConfiguration {
     boolean hasMeta = hasSlotValue(slots, "meta");
 
     List<String> children = new ArrayList<>();
-    children.add("title-txt");
+    children.add("title_txt");
     if (hasMeta) {
-      children.add("meta-txt");
+      children.add("meta_txt");
     }
-    children.add("summary-txt");
-    children.add("risk-txt");
-    children.add("approve-btn");
+    children.add("summary_txt");
+    children.add("risk_txt");
+    children.add("approve_btn");
     if (hasReject) {
-      children.add("reject-btn");
+      children.add("reject_btn");
     }
 
     List<ComponentDefinition> components = new ArrayList<>();
     components.add(column("root", children));
-    components.add(text("title-txt", "/title", "body"));
+    components.add(text("title_txt", "/title", "body"));
     if (hasMeta) {
-      components.add(text("meta-txt", "/meta", "caption"));
+      components.add(text("meta_txt", "/meta", "caption"));
     }
-    components.add(text("summary-txt", "/summary", "body"));
-    components.add(text("risk-txt", "/risk", "caption"));
+    components.add(text("summary_txt", "/summary", "body"));
+    components.add(text("risk_txt", "/risk", "caption"));
     Map<String, String> decisionContext = Map.of("changeId", "/changeId");
-    components.add(button("approve-btn", "approve-label-txt", "approve", decisionContext));
-    components.add(text("approve-label-txt", "/approveLabel", null));
+    components.add(button("approve_btn", "approve_label_txt", "approve", decisionContext));
+    components.add(text("approve_label_txt", "/approveLabel", null));
     if (hasReject) {
-      components.add(button("reject-btn", "reject-label-txt", "reject", decisionContext));
-      components.add(text("reject-label-txt", "/rejectLabel", null));
+      components.add(button("reject_btn", "reject_label_txt", "reject", decisionContext));
+      components.add(text("reject_label_txt", "/rejectLabel", null));
     }
     return List.copyOf(components);
   }
@@ -191,24 +191,24 @@ public class ShowcaseTemplateConfiguration {
     boolean hasRollback = hasSlotValue(slots, "rollback");
 
     List<String> children = new ArrayList<>();
-    children.add("title-txt");
+    children.add("title_txt");
     if (hasMeta) {
-      children.add("meta-txt");
+      children.add("meta_txt");
     }
-    children.add("body-txt");
+    children.add("body_txt");
     if (hasRollback) {
-      children.add("rollback-txt");
+      children.add("rollback_txt");
     }
 
     List<ComponentDefinition> components = new ArrayList<>();
     components.add(column("root", children));
-    components.add(text("title-txt", "/title", "body"));
+    components.add(text("title_txt", "/title", "body"));
     if (hasMeta) {
-      components.add(text("meta-txt", "/meta", "caption"));
+      components.add(text("meta_txt", "/meta", "caption"));
     }
-    components.add(text("body-txt", "/body", "body"));
+    components.add(text("body_txt", "/body", "body"));
     if (hasRollback) {
-      components.add(text("rollback-txt", "/rollback", "caption"));
+      components.add(text("rollback_txt", "/rollback", "caption"));
     }
     return List.copyOf(components);
   }

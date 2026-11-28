@@ -1,9 +1,14 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.catalog;
 
+import com.networknt.schema.regex.JoniRegularExpressionFactory;
+import com.networknt.schema.regex.RegularExpression;
+
 /**
- * UAX #31 identifiers for catalog function names and argument keys.
- * Java's Unicode identifier predicates match {@code XID_Start} / {@code XID_Continue}
- * for the names this runtime accepts. Event names are schema strings and are not checked here.
+ * UAX #31 identifiers for catalog function names, argument keys, and component ids.
+ * The pattern is the one in vendored {@code Extensions.patternProperties} and in
+ * {@code @a2ui/web_core} {@code isValidUax31Identifier}: {@code XID_Start} or {@code _},
+ * then {@code XID_Continue}. Joni evaluates it because the JDK regex engine rejects
+ * {@code \p{XID_Start}}. Event names are schema strings and are not checked here.
  */
 public final class A2UiIdentifiers {
 
@@ -13,6 +18,9 @@ public final class A2UiIdentifiers {
     public static final String AGENT_ONLY = "agentOnly";
     public static final String RENDERER_OR_AGENT = "rendererOrAgent";
 
+    private static final RegularExpression UAX31 = JoniRegularExpressionFactory.getInstance()
+            .getRegularExpression("^[\\p{XID_Start}_][\\p{XID_Continue}]*$");
+
     private A2UiIdentifiers() {
     }
 
@@ -20,25 +28,13 @@ public final class A2UiIdentifiers {
         if (value == null || value.isEmpty()) {
             return false;
         }
-        int index = 0;
-        int first = value.codePointAt(index);
-        if (!Character.isUnicodeIdentifierStart(first)) {
-            return false;
-        }
-        index += Character.charCount(first);
-        while (index < value.length()) {
-            int point = value.codePointAt(index);
-            if (!Character.isUnicodeIdentifierPart(point)) {
-                return false;
-            }
-            index += Character.charCount(point);
-        }
-        return true;
+        return UAX31.matches(value);
     }
 
     public static void requireUax31(String value, String what) {
         if (!isUax31(value)) {
-            throw new IllegalArgumentException(what + " must be a Unicode identifier (UAX #31)");
+            throw new A2UiIdentifierException(
+                    what + " '" + value + "' must be a Unicode identifier (UAX #31)");
         }
     }
 }

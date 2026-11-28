@@ -3,6 +3,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifierException;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiDiagnostic;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiValidationContext;
@@ -145,6 +146,16 @@ public class A2UiDynamicAssemblyService {
         List<ComponentDefinition> components;
         try {
             components = componentNormalizer.normalize(sanitizedComponents);
+        } catch (A2UiIdentifierException ex) {
+            throw new SurfaceExecutionException(
+                    ex.getMessage(),
+                    SurfaceErrorCodes.A2UI_VALIDATION_FAILED,
+                    List.of(new A2UiDiagnostic(
+                            "components",
+                            A2UiErrorCode.INVALID_COMPONENT_ID.code(),
+                            A2UiErrorCode.INVALID_COMPONENT_ID.category().name(),
+                            ex.getMessage(),
+                            null)));
         } catch (IllegalArgumentException ex) {
             throw new SurfaceExecutionException(
                     ex.getMessage(),

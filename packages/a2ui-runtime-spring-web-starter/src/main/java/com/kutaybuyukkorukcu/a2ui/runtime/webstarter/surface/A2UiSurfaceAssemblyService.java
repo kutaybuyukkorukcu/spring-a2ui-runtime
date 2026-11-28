@@ -1,7 +1,9 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifierException;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiDiagnostic;
+import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiValidationContext;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.surface.A2UiSurfaceBuffer;
@@ -98,7 +100,19 @@ public class A2UiSurfaceAssemblyService {
 
         List<A2UiMessage> messages = new ArrayList<>();
         messages.add(new A2UiMessage.CreateSurface(surfaceId, catalogId));
-        messages.addAll(spec.buildMessages(surfaceId, slots));
+        try {
+            messages.addAll(spec.buildMessages(surfaceId, slots));
+        } catch (A2UiIdentifierException ex) {
+            throw new SurfaceExecutionException(
+                    ex.getMessage(),
+                    SurfaceErrorCodes.A2UI_VALIDATION_FAILED,
+                    List.of(new A2UiDiagnostic(
+                            "components",
+                            A2UiErrorCode.INVALID_COMPONENT_ID.code(),
+                            A2UiErrorCode.INVALID_COMPONENT_ID.category().name(),
+                            ex.getMessage(),
+                            Map.of("templateId", templateId))));
+        }
         rejectUnknownActions(messages, catalogId);
 
         A2UiSurfaceBuffer buffer = new A2UiSurfaceBuffer();
