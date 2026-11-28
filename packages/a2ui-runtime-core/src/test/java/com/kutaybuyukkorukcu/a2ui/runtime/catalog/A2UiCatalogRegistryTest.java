@@ -2,6 +2,8 @@ package com.kutaybuyukkorukcu.a2ui.runtime.catalog;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -114,7 +116,33 @@ class A2UiCatalogRegistryTest {
     void shouldReturnRequiredPropsForTextField() {
         A2UiCatalogRegistry registry = A2UiCatalogRegistry.shared();
         Set<String> required = registry.requiredProps(A2UiCatalogIds.BASIC_V1, "TextField");
-        assertThat(required).containsExactly("label");
+        assertThat(required).containsExactlyInAnyOrder("label", "value");
+    }
+
+    @Test
+    void flattenedCatalogUsesVendoredAtPrefixedEnvelopeKeys() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode defs = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(A2UiCatalogRegistry.class.getResourceAsStream("/META-INF/a2ui/v1/common_types.json"))
+                .get("$defs");
+        Set<String> envelope = propertyNames(defs.get("ComponentCommon"));
+        envelope.remove("id");
+        Set<String> checks = propertyNames(defs.get("Checkable"));
+
+        assertThat(envelope).containsExactlyInAnyOrder("@catalogId", "@accessibility", "@metadata");
+        assertThat(checks).containsExactly("@checks");
+        assertThat(defs.get("IndexSystemFunction").get("returnType").asText()).isEqualTo("number");
+
+        A2UiCatalogRegistry registry = A2UiCatalogRegistry.shared();
+        Set<String> text = registry.allowedProps(A2UiCatalogIds.BASIC_V1, "Text");
+        Set<String> textField = registry.allowedProps(A2UiCatalogIds.BASIC_V1, "TextField");
+        assertThat(text).containsAll(envelope);
+        assertThat(textField).containsAll(checks);
+        for (String key : envelope) {
+            assertThat(text).doesNotContain(bareEnvelopeKey(key));
+        }
+        for (String key : checks) {
+            assertThat(textField).doesNotContain(bareEnvelopeKey(key));
+        }
     }
 
     @Test
@@ -295,5 +323,15 @@ class A2UiCatalogRegistryTest {
         assertThat(digest).contains("StatusBadge");
         assertThat(digest).contains("required: text");
         assertThat(digest).contains("allowed: text, tone");
+    }
+
+    private static Set<String> propertyNames(JsonNode schema) {
+        Set<String> names = new LinkedHashSet<>();
+        schema.get("properties").fieldNames().forEachRemaining(names::add);
+        return names;
+    }
+
+    private static String bareEnvelopeKey(String key) {
+        return key.startsWith("@") ? key.substring(1) : key;
     }
 }

@@ -59,7 +59,7 @@ public final class A2UiAssembleGate {
             if (component == null) {
                 continue;
             }
-            String componentCatalog = text(component.properties().get("catalogId"));
+            String componentCatalog = text(component.properties().get("@catalogId"));
             String catalog = componentCatalog != null ? componentCatalog : surfaceCatalogId;
             Optional<Problem> problem = walk(component.properties(), allowList, catalogs, catalog);
             if (problem.isPresent()) {

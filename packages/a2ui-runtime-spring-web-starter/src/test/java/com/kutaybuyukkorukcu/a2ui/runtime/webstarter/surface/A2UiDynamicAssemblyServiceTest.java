@@ -16,6 +16,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSurfacePolicy;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiAction;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -130,15 +131,40 @@ class A2UiDynamicAssemblyServiceTest {
     }
 
     @Test
-    void shouldAcceptTextFieldWithLabelOnly() {
+    void shouldRejectTextFieldWithLabelOnly() {
         RenderA2UiArgs args = new RenderA2UiArgs(
                 "planner-surface",
                 "root",
                 List.of(Map.of("id", "root", "component", "TextField", "label", "Notes")),
                 null);
 
-        List<A2UiMessage> messages = assemblyService.assemble(args, A2UiCatalogIds.BASIC_V1, "main");
-        assertThat(messages).isNotEmpty();
+        assertThatThrownBy(() -> assemblyService.assemble(args, A2UiCatalogIds.BASIC_V1, "main"))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .satisfies(ex -> {
+                    SurfaceExecutionException failure = (SurfaceExecutionException) ex;
+                    assertThat(failure.getErrorCode()).isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+                    assertThat(failure.getDetails()).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+                            .anyMatch(item -> item instanceof A2UiDiagnostic diagnostic
+                                    && "MISSING_REQUIRED_PROP".equals(diagnostic.code()));
+                });
+    }
+
+    @Test
+    void shouldRejectBareChecksAndAcceptAtChecks() {
+        Map<String, Object> check = Map.of(
+                "condition", Map.of("@call", "required", "args", Map.of("value", Map.of("@path", "/notes"))),
+                "message", "Notes are required");
+        RenderA2UiArgs bare = textField(Map.of("checks", List.of(check)));
+        assertThatThrownBy(() -> assemblyService.assemble(bare, A2UiCatalogIds.BASIC_V1, "main"))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+
+        RenderA2UiArgs prefixed = textField(Map.of("@checks", List.of(check)));
+        List<A2UiMessage> messages = assemblyService.assemble(prefixed, A2UiCatalogIds.BASIC_V1, "main");
+        A2UiMessage.UpdateComponents update = (A2UiMessage.UpdateComponents) messages.get(1);
+        assertThat(update.components().get(0).componentProperties()).containsKey("@checks");
+        assertThat(update.components().get(0).componentProperties()).doesNotContainKey("checks");
     }
 
     @Test
@@ -281,6 +307,16 @@ class A2UiDynamicAssemblyServiceTest {
                 .isInstanceOf(SurfaceExecutionException.class)
                 .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
                 .isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+    }
+
+    private static RenderA2UiArgs textField(Map<String, Object> extra) {
+        Map<String, Object> component = new LinkedHashMap<>();
+        component.put("id", "root");
+        component.put("component", "TextField");
+        component.put("label", "Notes");
+        component.put("value", Map.of("@path", "/notes"));
+        component.putAll(extra);
+        return new RenderA2UiArgs("planner-surface", "root", List.of(component), null);
     }
 
     private static RenderA2UiArgs submitButtonArgs() {

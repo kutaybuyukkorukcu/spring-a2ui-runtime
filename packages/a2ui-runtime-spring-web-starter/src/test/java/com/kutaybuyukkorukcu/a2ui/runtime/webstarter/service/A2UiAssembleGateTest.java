@@ -70,6 +70,39 @@ class A2UiAssembleGateTest {
     }
 
     @Test
+    void componentFunctionCatalogComesFromAtCatalogId() {
+        assertThatCode(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "@catalogId", HOST,
+                "action", Map.of("functionCall", Map.of("@call", "quote"))))),
+                submitOnly, catalogs, A2UiCatalogIds.BASIC_V1))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void bareCatalogIdDoesNotSelectTheComponentCatalog() {
+        assertThatThrownBy(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "catalogId", HOST,
+                "action", Map.of("functionCall", Map.of("@call", "quote"))))),
+                submitOnly, catalogs, A2UiCatalogIds.BASIC_V1))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(A2UiErrorCode.UNKNOWN_FUNCTION.code());
+    }
+
+    @Test
+    void functionCallCatalogIdStaysBare() {
+        assertThatCode(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of(
+                        "@call", "quote",
+                        "catalogId", HOST))))),
+                submitOnly, catalogs, A2UiCatalogIds.BASIC_V1))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void emptyEventAllowListIsFailOpenForEvents() {
         assertThatCode(() -> A2UiAssembleGate.check(
                 List.of(button(Map.of(

@@ -66,7 +66,7 @@ class A2UiMessageParserTest {
     @Test
     void shouldLoadGoldenSimpleTextFixture() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
-        try (InputStream in = getClass().getResourceAsStream("/META-INF/a2ui/fixtures/00_simple-text.json")) {
+        try (InputStream in = getClass().getResourceAsStream("/META-INF/a2ui/fixtures/scaffold-simple-text.json")) {
             assertThat(in).isNotNull();
             JsonNode root = mapper.readTree(in);
             JsonNode messagesNode = root.get("messages");
@@ -87,7 +87,7 @@ class A2UiMessageParserTest {
             assertThat(uc.components()).hasSize(1);
             assertThat(uc.components().get(0).id()).isEqualTo("root");
             assertThat(uc.components().get(0).componentType()).isEqualTo("Text");
-            assertThat(uc.components().get(0).componentProperties()).containsEntry("text", "Hello, Minimal Catalog!");
+            assertThat(uc.components().get(0).componentProperties()).containsEntry("text", "# Hello, Minimal Catalog!");
         }
     }
 }

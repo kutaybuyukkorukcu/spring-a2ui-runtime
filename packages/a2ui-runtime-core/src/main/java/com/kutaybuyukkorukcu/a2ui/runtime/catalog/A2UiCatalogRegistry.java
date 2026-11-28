@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,6 +17,7 @@ public final class A2UiCatalogRegistry {
 
     public static final String BASIC_CATALOG_RESOURCE = "META-INF/a2ui/catalogs/basic/catalog.json";
     public static final String BASIC_CATALOG_RULES_RESOURCE = "META-INF/a2ui/catalogs/basic/rules.txt";
+    static final String COMMON_TYPES_RESOURCE = "META-INF/a2ui/v1/common_types.json";
 
     /** @deprecated use {@link #BASIC_CATALOG_RESOURCE} */
     @Deprecated
@@ -309,7 +311,8 @@ public final class A2UiCatalogRegistry {
                 throw new IllegalStateException("A2UI catalog is missing a non-blank catalogId: " + resourcePath);
             }
 
-            Map<String, Map<String, Object>> components = extractComponentSchemas(catalog.get("components"));
+            Map<String, Map<String, Object>> components = extractComponentSchemas(
+                    catalog.get("components"), loadCommonDefs());
             Map<String, A2UiCatalogFunction> functions = extractFunctions(catalog.get("functions"));
             Map<String, Map<String, Map<String, Object>>> componentCatalogs = new LinkedHashMap<>();
             componentCatalogs.put(catalogIdValue, components);
@@ -338,7 +341,30 @@ public final class A2UiCatalogRegistry {
         }
     }
 
-    private static Map<String, Map<String, Object>> extractComponentSchemas(Object componentsNode) {
+    private static Map<String, Map<String, Object>> loadCommonDefs() {
+        try (InputStream inputStream = A2UiCatalogRegistry.class.getResourceAsStream("/" + COMMON_TYPES_RESOURCE)) {
+            if (inputStream == null) {
+                throw new IllegalStateException("A2UI common types resource not found: " + COMMON_TYPES_RESOURCE);
+            }
+            Map<String, Object> document = OBJECT_MAPPER.readValue(inputStream, new TypeReference<>() {});
+            Object defsNode = document.get("$defs");
+            if (!(defsNode instanceof Map<?, ?> defs)) {
+                throw new IllegalStateException("A2UI common types are missing $defs");
+            }
+            Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : defs.entrySet()) {
+                if (entry.getValue() instanceof Map<?, ?> schema) {
+                    result.put(String.valueOf(entry.getKey()), A2UiMaps.copyOf(schema));
+                }
+            }
+            return result;
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to load A2UI common types", ex);
+        }
+    }
+
+    private static Map<String, Map<String, Object>> extractComponentSchemas(
+            Object componentsNode, Map<String, Map<String, Object>> commonDefs) {
         if (!(componentsNode instanceof Map<?, ?> components)) {
             throw new IllegalStateException("A2UI catalog is missing a components object");
         }
@@ -349,30 +375,31 @@ public final class A2UiCatalogRegistry {
                 continue;
             }
             if (entry.getValue() instanceof Map<?, ?> schemaMap) {
-                result.put(componentType, flattenComponentSchema(A2UiMaps.copyOf(schemaMap)));
+                result.put(componentType, flattenComponentSchema(A2UiMaps.copyOf(schemaMap), commonDefs));
             }
         }
         return Collections.unmodifiableMap(result);
     }
 
     /**
-     * Flatten v0.9 {@code allOf} component schemas into a single properties/required view
-     * for tool-schema generation and lightweight prop checks.
+     * Flatten a catalog component into one properties/required view for the tool schema and
+     * prop checks. {@code allOf} {@code $ref}s into {@code common_types.json} are followed, so
+     * {@code Checkable} contributes {@code @checks} from the vendored file. The envelope mixin
+     * ({@code @catalogId}, {@code @accessibility}, {@code @metadata}) comes from
+     * {@code ComponentCommon}. Bare {@code checks}, {@code catalogId}, {@code accessibility},
+     * and {@code metadata} are not added: the model must send the names the spec defines.
      */
-    private static Map<String, Object> flattenComponentSchema(Map<String, Object> schema) {
+    private static Map<String, Object> flattenComponentSchema(
+            Map<String, Object> schema, Map<String, Map<String, Object>> commonDefs) {
         Map<String, Object> flattened = new LinkedHashMap<>(schema);
         Map<String, Object> properties = new LinkedHashMap<>();
         Set<String> required = new LinkedHashSet<>();
 
-        mergeSchemaNode(schema, properties, required);
+        mergeSchemaNode(schema, properties, required, commonDefs);
+        mergeEnvelopeKeys(properties, commonDefs);
+        expandAtPrefixedRefs(properties);
 
         flattened.put("type", "object");
-        properties.putIfAbsent("catalogId", Map.of("type", "string"));
-        if (referencesCheckable(schema)) {
-            properties.putIfAbsent("checks", Map.of(
-                    "type", "array",
-                    "items", Map.of("type", "object", "additionalProperties", true)));
-        }
         flattened.put("properties", properties);
         flattened.put("required", List.copyOf(required));
         flattened.remove("allOf");
@@ -384,17 +411,70 @@ public final class A2UiCatalogRegistry {
         return flattened;
     }
 
-    private static boolean referencesCheckable(Map<String, Object> schema) {
-        Object allOf = schema.get("allOf");
-        if (!(allOf instanceof List<?> items)) {
-            return false;
+    private static void mergeEnvelopeKeys(
+            Map<String, Object> properties, Map<String, Map<String, Object>> commonDefs) {
+        Map<String, Object> common = commonDefs.get("ComponentCommon");
+        if (common == null) {
+            return;
         }
-        for (Object item : items) {
-            if (item instanceof Map<?, ?> map && String.valueOf(map.get("$ref")).contains("Checkable")) {
-                return true;
+        Object props = common.get("properties");
+        if (!(props instanceof Map<?, ?> propsMap)) {
+            return;
+        }
+        for (Map.Entry<?, ?> entry : propsMap.entrySet()) {
+            String key = String.valueOf(entry.getKey());
+            if (!key.startsWith("@") || !(entry.getValue() instanceof Map<?, ?> propSchema)) {
+                continue;
+            }
+            properties.putIfAbsent(key, A2UiMaps.deepCopy(propSchema));
+        }
+    }
+
+    private static void expandAtPrefixedRefs(Map<String, Object> properties) {
+        for (String key : List.copyOf(properties.keySet())) {
+            if (!key.startsWith("@")) {
+                continue;
+            }
+            Object value = properties.get(key);
+            if (value instanceof Map<?, ?> schema) {
+                properties.put(key, expandKnownRefs(A2UiMaps.deepCopy(schema)));
             }
         }
-        return false;
+    }
+
+    private static Map<String, Object> expandKnownRefs(Map<String, Object> schema) {
+        Object ref = schema.get("$ref");
+        if (ref instanceof String refString) {
+            Map<String, Object> inlined = A2UiCatalogRefSchemas.inline(refString);
+            if (inlined != null) {
+                Map<String, Object> merged = new LinkedHashMap<>(inlined);
+                for (Map.Entry<String, Object> entry : schema.entrySet()) {
+                    if (!"$ref".equals(entry.getKey())) {
+                        merged.put(entry.getKey(), expandValue(entry.getValue()));
+                    }
+                }
+                return merged;
+            }
+        }
+        Map<String, Object> expanded = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : schema.entrySet()) {
+            expanded.put(entry.getKey(), expandValue(entry.getValue()));
+        }
+        return expanded;
+    }
+
+    private static Object expandValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return expandKnownRefs(A2UiMaps.copyOf(map));
+        }
+        if (value instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            for (Object item : list) {
+                copy.add(expandValue(item));
+            }
+            return copy;
+        }
+        return value;
     }
 
     private static Map<String, A2UiCatalogFunction> extractFunctions(Object functionsNode) {
@@ -463,7 +543,15 @@ public final class A2UiCatalogRegistry {
     private static void mergeSchemaNode(
             Map<String, Object> node,
             Map<String, Object> properties,
-            Set<String> required) {
+            Set<String> required,
+            Map<String, Map<String, Object>> commonDefs) {
+        if (node.size() == 1 && node.get("$ref") instanceof String ref) {
+            Map<String, Object> resolved = resolveCommonDef(ref, commonDefs);
+            if (resolved != null) {
+                mergeSchemaNode(resolved, properties, required, commonDefs);
+            }
+            return;
+        }
         Object props = node.get("properties");
         if (props instanceof Map<?, ?> propsMap) {
             for (Map.Entry<?, ?> entry : propsMap.entrySet()) {
@@ -482,10 +570,20 @@ public final class A2UiCatalogRegistry {
         if (allOf instanceof List<?> allOfList) {
             for (Object item : allOfList) {
                 if (item instanceof Map<?, ?> child) {
-                    mergeSchemaNode(A2UiMaps.copyOf(child), properties, required);
+                    mergeSchemaNode(A2UiMaps.copyOf(child), properties, required, commonDefs);
                 }
             }
         }
+    }
+
+    private static Map<String, Object> resolveCommonDef(
+            String ref, Map<String, Map<String, Object>> commonDefs) {
+        int marker = ref.indexOf("#/$defs/");
+        if (marker < 0) {
+            return null;
+        }
+        String name = ref.substring(marker + "#/$defs/".length());
+        return name.isBlank() ? null : commonDefs.get(name);
     }
 
     private static Map<String, Map<String, Map<String, Object>>> deepCopy(
