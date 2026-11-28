@@ -43,12 +43,11 @@
             <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Official v1.0 schemas use \p{XID_Start}, which the JDK regex engine rejects. -->
+        <!-- Vendored Extensions patternProperties use \p{XID_Start}, which the JDK regex engine rejects. -->
         <dependency>
             <groupId>org.jruby.joni</groupId>
             <artifactId>joni</artifactId>
             <version>2.2.1</version>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

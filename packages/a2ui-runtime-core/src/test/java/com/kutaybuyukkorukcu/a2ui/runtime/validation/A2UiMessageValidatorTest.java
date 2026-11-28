@@ -161,14 +161,11 @@ class A2UiMessageValidatorTest {
     }
 
     @Test
-    void shouldAcceptTextFieldWithLabelOnly() {
+    void shouldRejectTextFieldWithLabelOnly() {
         ComponentDefinition textField = new ComponentDefinition(
                 "root", "TextField", Map.of("label", "Summary"));
-        List<A2UiMessage> messages = List.of(
-                new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1),
-                new A2UiMessage.UpdateComponents("main", List.of(textField)));
-        assertThat(validator.validate(messages, A2UiValidationContext.forCatalog(A2UiCatalogIds.BASIC_V1)))
-                .isEmpty();
+        List<A2UiDiagnostic> diagnostics = validateBasic(textField);
+        assertThat(diagnostics).anyMatch(d -> "MISSING_REQUIRED_PROP".equals(d.code()));
     }
 
     @Test
@@ -194,6 +191,67 @@ class A2UiMessageValidatorTest {
                 new A2UiMessage.UpdateComponents("main", List.of(textField)));
         assertThat(validator.validate(messages, A2UiValidationContext.forCatalog(A2UiCatalogIds.BASIC_V1)))
                 .isEmpty();
+    }
+
+    @Test
+    void shouldAcceptAtPrefixedEnvelopeKeysAndRejectBareOnes() {
+        assertThat(validateBasic(new ComponentDefinition(
+                "root", "Text", Map.of("text", "Hello", "catalogId", A2UiCatalogIds.BASIC_V1))))
+                .anyMatch(d -> "UNKNOWN_PROP".equals(d.code()));
+        assertThat(validateBasic(new ComponentDefinition(
+                "root", "Text", Map.of("text", "Hello", "accessibility", Map.of("label", "Greeting")))))
+                .anyMatch(d -> "UNKNOWN_PROP".equals(d.code()));
+        assertThat(validateBasic(new ComponentDefinition(
+                "root", "Text", Map.of("text", "Hello", "metadata", Map.of("extensions", Map.of())))))
+                .anyMatch(d -> "UNKNOWN_PROP".equals(d.code()));
+
+        assertThat(validateBasic(new ComponentDefinition(
+                "root",
+                "Text",
+                Map.of(
+                        "text", "Hello",
+                        "@catalogId", A2UiCatalogIds.BASIC_V1,
+                        "@accessibility", Map.of("label", "Greeting", "live", "polite"),
+                        "@metadata", Map.of("extensions", Map.of("hostFlag", true))))))
+                .isEmpty();
+        assertThat(validateBasic(new ComponentDefinition(
+                "root",
+                "Text",
+                Map.of(
+                        "text", "Hello",
+                        "@metadata", Map.of("extensions", Map.of("123start_with_number", true))))))
+                .anyMatch(d -> "UNKNOWN_PROP".equals(d.code()));
+    }
+
+    @Test
+    void shouldAcceptAtChecksAndRejectBareChecks() {
+        Map<String, Object> check = Map.of(
+                "condition", Map.of("@call", "required", "args", Map.of("value", Map.of("@path", "/summary"))),
+                "message", "Summary is required");
+        assertThat(validateBasic(new ComponentDefinition(
+                "root",
+                "TextField",
+                Map.of(
+                        "label", "Summary",
+                        "value", Map.of("@path", "/summary"),
+                        "checks", List.of(check)))))
+                .anyMatch(d -> "UNKNOWN_PROP".equals(d.code()));
+        assertThat(validateBasic(new ComponentDefinition(
+                "root",
+                "TextField",
+                Map.of(
+                        "label", "Summary",
+                        "value", Map.of("@path", "/summary"),
+                        "@checks", List.of(check)))))
+                .isEmpty();
+        assertThat(validateBasic(new ComponentDefinition(
+                "root",
+                "TextField",
+                Map.of(
+                        "label", "Summary",
+                        "value", Map.of("@path", "/summary"),
+                        "@checks", List.of(Map.of("message", "missing condition"))))))
+                .anyMatch(d -> "MISSING_REQUIRED_PROP".equals(d.code()));
     }
 
     @Test
@@ -338,6 +396,14 @@ class A2UiMessageValidatorTest {
                 new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1))))
                 .isEqualTo(A2UiCatalogIds.BASIC_V1);
         assertThat(A2UiMessageValidator.catalogIdFrom(List.of())).isNull();
+    }
+
+    private List<A2UiDiagnostic> validateBasic(ComponentDefinition component) {
+        return validator.validate(
+                List.of(
+                        new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1),
+                        new A2UiMessage.UpdateComponents("main", List.of(component))),
+                A2UiValidationContext.forCatalog(A2UiCatalogIds.BASIC_V1));
     }
 
     private static List<A2UiMessage> choicePickerMessages(Object value) {

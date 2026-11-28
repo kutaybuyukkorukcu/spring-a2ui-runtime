@@ -12,6 +12,7 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SchemaValidatorsConfig;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.regex.JoniRegularExpressionFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,7 +91,9 @@ public final class A2UiCatalogSchemaValidator {
         Map<String, Object> adapted = adaptSchemaForPropValidation(schemaMap);
         JsonNode schemaNode = objectMapper.valueToTree(adapted);
         JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
-        SchemaValidatorsConfig config = SchemaValidatorsConfig.builder().build();
+        SchemaValidatorsConfig config = SchemaValidatorsConfig.builder()
+                .regularExpressionFactory(JoniRegularExpressionFactory.getInstance())
+                .build();
         JsonSchema schema = factory.getSchema(schemaNode, config);
         schemaCache.put(cacheKey, schema);
         return schema;

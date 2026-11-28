@@ -16,7 +16,8 @@ v0.9.1 stays on the **`2.x`** line. There is no dual-protocol parser in `3.x`. A
 | Success body | `A2UiActionResponse` object (`accepted`, `messages`, …) | HTTP 200 JSON **array** of agent→renderer envelopes |
 | Data binding | `{"path":"/field"}` | `{"@path":"/field"}` |
 | Text `variant` | `h1` … `h5` | `caption` or `body` |
-| TextField `value` | schema-required | label is required; `value` is optional |
+| TextField `value` | schema-required | `label` and `value` are required. A label-only TextField fails `MISSING_REQUIRED_PROP` |
+| Component envelope keys | component fields use bare names where the catalog defines them | `@checks`, `@catalogId`, `@accessibility`, and `@metadata`. Bare `checks`, `catalogId`, `accessibility`, and `metadata` fail `UNKNOWN_PROP`. `@metadata.extensions` keys are UAX #31 identifiers; a key such as `123start_with_number` fails `UNKNOWN_PROP`. `createSurface.catalogId` and a function call's `catalogId` stay bare |
 | Button action | event name only, for routing | `action.event.name` is an event; `action.functionCall` is a catalog function (`@call`) |
 | Action fields | `sourceComponentId`, `timestamp`, and `context` may be omitted | All three are required. A missing one is HTTP 400 `INVALID_CLIENT_EVENT` |
 | Error details | `routeKey` (`surfaceId` + `:` + name) plus `surfaceId` and `actionName` | `routeKey` is removed. `surfaceId` and `actionName` stay separate fields |

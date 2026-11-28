@@ -1,5 +1,10 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.catalog;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +14,8 @@ import java.util.Map;
  * Used by prop validation and by tool-schema generation.
  */
 public final class A2UiCatalogRefSchemas {
+
+    private static final Map<String, Object> VENDORED_EXTENSIONS = vendoredDef("Extensions");
 
     private A2UiCatalogRefSchemas() {
     }
@@ -29,8 +36,10 @@ public final class A2UiCatalogRefSchemas {
             case "ChildList" -> childListSchema();
             case "Action" -> actionSchema();
             case "FunctionCall" -> functionCallSchema();
-            case "Checkable", "CheckRule" ->
-                    Map.of("type", "object", "additionalProperties", true);
+            case "CheckRule" -> checkRuleSchema();
+            case "Checkable" -> checkableSchema();
+            case "AccessibilityAttributes" -> accessibilitySchema();
+            case "Extensions" -> extensionsSchema();
             default -> null;
         };
     }
@@ -72,6 +81,9 @@ public final class A2UiCatalogRefSchemas {
     }
 
     public static Map<String, Object> functionCallSchema() {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("type", "object");
+        args.put("additionalProperties", true);
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("required", List.of("@call"));
@@ -79,7 +91,7 @@ public final class A2UiCatalogRefSchemas {
         schema.put("properties", Map.of(
                 "@call", Map.of("type", "string"),
                 "catalogId", Map.of("type", "string"),
-                "args", Map.of("type", "object")));
+                "args", args));
         return schema;
     }
 
@@ -121,6 +133,84 @@ public final class A2UiCatalogRefSchemas {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("oneOf", List.of(bareList, template));
         return schema;
+    }
+
+    public static Map<String, Object> checkRuleSchema() {
+        Map<String, Object> condition = new LinkedHashMap<>();
+        condition.put("oneOf", List.of(dataBindingSchema(), functionCallSchema()));
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("additionalProperties", false);
+        schema.put("required", List.of("condition"));
+        schema.put("properties", Map.of(
+                "condition", condition,
+                "message", Map.of("type", "string")));
+        return schema;
+    }
+
+    public static Map<String, Object> checkableSchema() {
+        Map<String, Object> checks = new LinkedHashMap<>();
+        checks.put("type", "array");
+        checks.put("items", checkRuleSchema());
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("additionalProperties", false);
+        schema.put("properties", Map.of("@checks", checks));
+        return schema;
+    }
+
+    public static Map<String, Object> accessibilitySchema() {
+        Map<String, Object> live = new LinkedHashMap<>();
+        live.put("type", "string");
+        live.put("enum", List.of("off", "polite", "assertive"));
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("label", dynamicStringSchema());
+        properties.put("description", dynamicStringSchema());
+        properties.put("live", live);
+        properties.put("hidden", dynamicBooleanSchema());
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("additionalProperties", false);
+        schema.put("properties", properties);
+        return schema;
+    }
+
+    /**
+     * {@code @metadata.extensions} uses the vendored {@code Extensions} def: UAX #31
+     * {@code patternProperties} and {@code additionalProperties: false}. A handwritten
+     * open object would accept keys the spec rejects, such as {@code 123start_with_number}.
+     */
+    public static Map<String, Object> extensionsSchema() {
+        Object patterns = VENDORED_EXTENSIONS.get("patternProperties");
+        if (!(patterns instanceof Map<?, ?> patternMap) || patternMap.isEmpty()) {
+            throw new IllegalStateException("vendored Extensions is missing patternProperties");
+        }
+        Object additional = VENDORED_EXTENSIONS.get("additionalProperties");
+        if (!Boolean.FALSE.equals(additional)) {
+            throw new IllegalStateException("vendored Extensions must set additionalProperties to false");
+        }
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("additionalProperties", false);
+        schema.put("patternProperties", A2UiMaps.deepCopy(patternMap));
+        return schema;
+    }
+
+    private static Map<String, Object> vendoredDef(String name) {
+        try (InputStream inputStream = A2UiCatalogRefSchemas.class.getResourceAsStream(
+                "/META-INF/a2ui/v1/common_types.json")) {
+            if (inputStream == null) {
+                throw new IllegalStateException("A2UI common types resource not found");
+            }
+            Map<String, Object> document = new ObjectMapper().readValue(inputStream, new TypeReference<>() {});
+            Object defsNode = document.get("$defs");
+            if (!(defsNode instanceof Map<?, ?> defs) || !(defs.get(name) instanceof Map<?, ?> def)) {
+                throw new IllegalStateException("A2UI common types are missing $defs." + name);
+            }
+            return A2UiMaps.copyOf(def);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to load A2UI common types", ex);
+        }
     }
 
     public static Map<String, Object> actionSchema() {
