@@ -18,7 +18,7 @@ Merges rest on deterministic evidence and a consistent, scalable way to run any 
 
 | Module | Tests | Kinds of test |
 |--------|------:|---------------|
-| `a2ui-runtime-core` | 150 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `825beac` against the vendored schemas, plus hand-built `CallRendererFunction`, `AgentFunctionResponse`, and `CreateSurface` / `UpdateComponents` messages. |
+| `a2ui-runtime-core` | 150 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `7a776e7a4` against the vendored schemas, plus hand-built `CallRendererFunction`, `AgentFunctionResponse`, and `CreateSurface` / `UpdateComponents` messages. |
 | `a2ui-runtime-spring-starter` | 16 | Auto-configuration and policy unit tests. |
 | `a2ui-runtime-spring-web-starter` | 187 | Spring integration tests over MockMvc with a Mockito `ChatModel` / `ChatClient` (`A2UiTestConfiguration`). `ForcedToolChoiceWireTest` captures the provider request body with a JDK `HttpServer`. `A2UiIngressIdempotencyTest` covers single-flight and the 30-second waiter timeout. `A2UiIngressDeduperReleaseTest` is a reflective check that no non-private deduper method can claim a slot without a work callback. |
 | `a2ui-showcase-host` | 34 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `ArchitectureRulesTest` has three ArchUnit rules, all scoped to `com.kutaybuyukkorukcu.a2ui.showcase`. `V1WebRendererE2ETest` is disabled until a web v1.0 renderer exists (ADR 004). |

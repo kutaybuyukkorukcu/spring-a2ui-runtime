@@ -73,9 +73,9 @@ Send `X-A2UI-Idempotency-Key` when a retry must not run the handler again. The s
 
 ## Functions
 
-Basic-catalog functions (`openUrl`, `required`, `formatDate`, …) stay on the host frontend. They are `rendererOnly`. A `callAgentFunction` for one of them is HTTP **200** with `agentFunctionResponse.error.code` `INVALID_FUNCTION_CALL`, whether or not the client sends `catalogId`. That is not `UNKNOWN_ACTION`. If the same `@call` is `rendererOnly` in one supported catalog and a registered agent function in another, omitting `catalogId` is also `INVALID_FUNCTION_CALL`. The runtime does not guess the agent function.
+Basic-catalog functions (`openUrl`, `required`, `formatDate`, …) stay on the host frontend when the renderer runs them locally. They default to `rendererOnly`. A conforming renderer without a local implementation sends `callAgentFunction` with a required `catalogId` ([#3735](https://github.com/a2ui-project/a2ui/pull/3735)). Omitted `catalogId` is `INVALID_FUNCTION_CALL`. A registered `A2UiAgentFunction` for that pair executes; otherwise HTTP **200** carries `INVALID_FUNCTION_CALL`. That is not `UNKNOWN_ACTION`.
 
-A server function is a catalog entry with `allowedCallers: rendererOrAgent` plus an `A2UiAgentFunction` bean. Identity is the pair `(catalogId, @call)`, not a colon-joined string.
+A server function is a catalog entry with `allowedCallers: rendererOrAgent`, or `rendererOnly` when you rely on renderer forwarding, plus an `A2UiAgentFunction` bean. Identity is the pair `(catalogId, @call)`, not a colon-joined string.
 
 ```java
 @Bean
@@ -94,7 +94,7 @@ A2UiAgentFunction quote() {
 }
 ```
 
-The frontend calls it with `callAgentFunction`. The runtime returns one `agentFunctionResponse` that copies `functionCallId`. Unknown functions are HTTP 200 `UNKNOWN_FUNCTION`. A bean that throws is HTTP 200 `FUNCTION_FAILED` with message `Function execution failed`, not HTTP 500 `ACTION_FAILED`. A bean that is `rendererOnly`, `agentOnly`, missing from the catalog, or duplicated fails startup.
+The frontend calls it with `callAgentFunction` and a required `catalogId`. The runtime returns one `agentFunctionResponse` that copies `functionCallId`. Unknown functions are HTTP 200 `UNKNOWN_FUNCTION`. A bean that throws is HTTP 200 `FUNCTION_FAILED` with message `Function execution failed`, not HTTP 500 `ACTION_FAILED`. A bean that is `agentOnly`, missing from the catalog, or duplicated fails startup. A `rendererOnly` or `rendererOrAgent` bean is allowed when the catalog entry matches.
 
 `agentOnly` inside a component fails assemble with `INVALID_FUNCTION_CALL`. `rendererOnly` and `rendererOrAgent` inside a component are valid and are not checked against `eventNames()`.
 
@@ -104,8 +104,8 @@ To ask the frontend to run a function, return `callRendererFunction` (or emit it
 
 ## Frontend
 
-`apps/fe-a2ui-demo` stays on `@a2ui/react` and `@a2ui/web_core` v0.9. `App.tsx` posts `{ action: <A2uiClientAction> }` with no envelope `"version":"1.0"`, and `api.ts` still builds data-model messages with `"version":"v0.9"`. Against this backend that POST is HTTP 400. A body with no `version` is `INVALID_CLIENT_EVENT`. A body with `"version":"v0.9"` or `"v0.9.1"` is `UNSUPPORTED_VERSION`. React, Lit, and Angular v1.0 renderers are still Planned, so the showcase + Vite browser test is skipped. Do not point `@a2ui/react/v0_9` at these envelopes and treat that as a v1.0 client.
+`apps/fe-a2ui-demo` still pins `@a2ui/react` and `@a2ui/web_core` v0.9. `App.tsx` posts `{ action: <A2uiClientAction> }` with no envelope `"version":"1.0"`, and `api.ts` still builds data-model messages with `"version":"v0.9"`. Against this backend that POST is HTTP 400. Official web renderers ship at **0.16.1** (A2UI v1.0 Current); migrating the demo is on the [BACKLOG](../../BACKLOG.md#upcoming--v10-web-demo-on-a2uireact-0161). Until then, `V1WebRendererE2ETest` stays skipped. Do not point `@a2ui/react/v0_9` at these envelopes and treat that as a v1.0 client.
 
 ## Stay on 2.x
 
-Keep the `2.2.0` coordinates when the client still speaks v0.9.1. This candidate does not retarget that line and is not on Maven Central.
+Keep the `2.2.0` coordinates when the client still speaks v0.9.1. The **`3.0.0`** line does not retarget that branch.

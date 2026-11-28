@@ -150,7 +150,7 @@ Accept: application/json
 
 This endpoint serves the **bootstrap** catalog. Hosts author production catalogs that match their design system and register those schemas with the runtime via `A2UiCatalogContribution` for validate/generate ([registering catalogs](guides/registering-catalogs.md), [catalog ownership](platform.md#catalog-ownership-a2ui-aligned)).
 
-Optional `createSurface.sendDataModel` (default `false`): when `true`, clients should attach the surface data model as transport metadata on subsequent `POST /a2ui/actions` requests. MVP apps can leave this unset.
+Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0 messages spec](https://a2ui.org/concepts/messages/) requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. This HTTP API accepts a single envelope in the POST body and does not define that metadata carrier yet; leave the flag unset until the backlog slice lands ([ADR 004](adr/004-action-and-function-identity.md), [BACKLOG](../BACKLOG.md)).
 
 ---
 
