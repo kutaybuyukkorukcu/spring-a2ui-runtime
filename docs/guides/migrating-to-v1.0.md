@@ -2,6 +2,8 @@
 
 This guide covers the **hard cutover** from A2UI v0.9.1 (library `2.x`) to **v1.0** (library **`3.0.0-SNAPSHOT`**, not published) in spring-a2ui — a Spring GenUI backend runtime.
 
+The protocol pin is A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit [7a776e7a4](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). Checked on 2026-11-28: [versions.json](https://a2ui.org/specification/versions.json) still marks v1.0 current, and 0.16.1 is still the npm `latest` for both packages.
+
 v0.9.1 stays on the **`2.x`** line. There is no dual-protocol parser in `3.x`. A body with `"version":"v0.9.1"` fails `UNSUPPORTED_VERSION`.
 
 ## What breaks
@@ -18,6 +20,8 @@ v0.9.1 stays on the **`2.x`** line. There is no dual-protocol parser in `3.x`. A
 | Text `variant` | `h1` … `h5` | `caption` or `body` |
 | TextField `value` | schema-required | `label` and `value` are required. A label-only TextField fails `MISSING_REQUIRED_PROP` |
 | Component envelope keys | component fields use bare names where the catalog defines them | `@checks`, `@catalogId`, `@accessibility`, and `@metadata`. Bare `checks`, `catalogId`, `accessibility`, and `metadata` fail `UNKNOWN_PROP`. `@metadata.extensions` keys are UAX #31 identifiers; a key such as `123start_with_number` fails `UNKNOWN_PROP`. `createSurface.catalogId` and a function call's `catalogId` stay bare |
+| Component `id` | any non-blank string (`title-txt`, `user-card`) | a UAX #31 identifier. `user_card` and `_id` are valid. `user-card` fails `INVALID_COMPONENT_ID` at compose and at template assemble |
+| `createSurface.theme` | accepted on the message | removed. A payload that still sends `theme` fails parse |
 | Button action | event name only, for routing | `action.event.name` is an event; `action.functionCall` is a catalog function (`@call`) |
 | Action fields | `sourceComponentId`, `timestamp`, and `context` may be omitted | All three are required. A missing one is HTTP 400 `INVALID_CLIENT_EVENT` |
 | Error details | `routeKey` (`surfaceId` + `:` + name) plus `surfaceId` and `actionName` | `routeKey` is removed. `surfaceId` and `actionName` stay separate fields |
@@ -37,7 +41,7 @@ v0.9.1 stays on the **`2.x`** line. There is no dual-protocol parser in `3.x`. A
   "action": {
     "name": "approve",
     "surfaceId": "main",
-    "sourceComponentId": "btn-approve",
+    "sourceComponentId": "btn_approve",
     "timestamp": "2026-10-31T12:00:00Z",
     "context": {}
   }

@@ -49,11 +49,11 @@ public class TextCardTemplateConfiguration {
     private static List<A2UiMessage.ComponentDefinition> textCardComponents(Map<String, String> slots) {
         return List.of(
                 new A2UiMessage.ComponentDefinition(
-                        "root", "Column", Map.of("children", List.of("title-txt", "body-txt"), "justify", "start")),
+                        "root", "Column", Map.of("children", List.of("title_txt", "body_txt"), "justify", "start")),
                 new A2UiMessage.ComponentDefinition(
-                        "title-txt", "Text", Map.of("text", Map.of("path", "/title"), "variant", "h2")),
+                        "title_txt", "Text", Map.of("text", Map.of("path", "/title"), "variant", "h2")),
                 new A2UiMessage.ComponentDefinition(
-                        "body-txt", "Text", Map.of("text", Map.of("path", "/body"))));
+                        "body_txt", "Text", Map.of("text", Map.of("path", "/body"))));
     }
 }
 ```

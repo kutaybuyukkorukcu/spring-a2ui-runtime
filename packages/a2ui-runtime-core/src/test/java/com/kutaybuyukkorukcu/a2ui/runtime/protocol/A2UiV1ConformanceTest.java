@@ -22,7 +22,9 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Official v1.0 fixtures at pin 7a776e7a4, validated the way the spec runner does:
+ * Official v1.0 fixtures at pin 7a776e7a4 (A2UI v1.0, current/stable per a2ui.org
+ * versions.json, as shipped in @a2ui/web_core / @a2ui/react 0.16.1), validated the way
+ * the spec runner does:
  * {@code catalog.json} is an alias whose {@code $id} sits beside the protocol schemas.
  */
 class A2UiV1ConformanceTest {
