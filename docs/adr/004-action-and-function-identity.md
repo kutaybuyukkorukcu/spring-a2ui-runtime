@@ -6,9 +6,11 @@
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (native SSE, fail-fast) · [ADR 002](002-in-product-surfaces.md) (in-product steps and slots; host-owned writes) · [ADR 003](003-catalog-scoped-fail-fast.md) (catalog inferred for response validation; no `catalogId` on the inbound event) |
 
-Library **`3.0.0` candidate**. Protocol A2UI **v1.0 Candidate**. This ADR decides identity and the event/function execution split before any wire code. It does not reopen ADR 001, 002, or 003.
+Library **`3.0.0`** line on `main`. Protocol A2UI **v1.0** ([versions.json](https://a2ui.org/specification/versions.json) status **current**). This ADR decides identity and the event/function execution split. It does not reopen ADR 001, 002, or 003.
 
-The implementation pin is A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit 7a776e7a4. Checked on 2026-11-28 against [versions.json](https://a2ui.org/specification/versions.json) and [that commit](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). It does not float `main`.
+The implementation pin is A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in `@a2ui/web_core` / `@a2ui/react` 0.16.1, built from upstream commit `7a776e7a476b61215ec68c6511f3b8f1921d6e24`. Checked on 2026-11-28 against [versions.json](https://a2ui.org/specification/versions.json) and [that commit](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). It does not float `main`.
+
+**Component envelope keys (v1.0 Current).** Mixin keys on a component use `@checks`, `@catalogId`, `@accessibility`, and `@metadata` only. Bare `checks`, `catalogId`, `accessibility`, and `metadata` are rejected. `createSurface.catalogId` and a function call's `catalogId` on the wire stay bare ([evolution guide §2.9](https://a2ui.org/specification/v1.0-evolution-guide/)). Compose and validation follow the vendored schemas at the pin; we do not accept bare mixin keys.
 
 ## Context
 
@@ -66,15 +68,13 @@ Resolution:
 
 1. Use `catalogId` on the call when it is present.
 2. At **assemble**, if it is absent, use the surface `catalogId` being assembled (component override, then surface default). If neither exists, fail with the existing `MISSING_CATALOG_ID`. Do not fall back to the basic catalog or to advertised capabilities.
-3. At **ingress** (`callAgentFunction`), this process has no surface table. Do not invent a session store to remember the surface catalog. If `catalogId` is present, resolve that catalog. If it is absent:
+3. At **ingress** (`callAgentFunction`), `catalogId` is **required**. Conforming v1.0 renderers always set it, including when the surface default applied on the client ([a2ui-project/a2ui#3735](https://github.com/a2ui-project/a2ui/pull/3735)). If it is absent or blank, respond `INVALID_FUNCTION_CALL`. There is no fallback to a surface default, advertised capabilities, or omission heuristics. This process has no surface table (ADR 002).
 
-- Two or more registered agent functions use that `@call`: `INVALID_FUNCTION_CALL`. The client must send `catalogId`.
-- Exactly one registered agent function uses that `@call`, and no other supported catalog defines it: execute that function.
-- Exactly one registered agent function uses that `@call`, and another supported catalog also defines it: `INVALID_FUNCTION_CALL`. Do not execute the agent function. The client must send `catalogId`.
-- No registered agent function, and every catalog definition of that `@call` is `rendererOnly` or `agentOnly`: `INVALID_FUNCTION_CALL`. This includes every basic-catalog function, with or without `catalogId`.
-- No registered agent function, exactly one supported catalog defines it as `rendererOrAgent`, and no other catalog defines it: `UNKNOWN_FUNCTION`.
-- No registered agent function, and more than one catalog defines it, or the catalogs disagree (`rendererOnly` in one and `rendererOrAgent` in another): `INVALID_FUNCTION_CALL`. The client must send `catalogId`.
-- No supported catalog defines it: `UNKNOWN_FUNCTION`.
+After `catalogId` is present, resolve the pair `(catalogId, @call)`:
+
+- A registered `A2UiAgentFunction` for that pair executes.
+- No bean, and the catalog defines the function: apply `allowedCallers` per the table below. A `rendererOnly` definition with no registered bean is `INVALID_FUNCTION_CALL` (the renderer should have run it locally). An `agentOnly` definition on this path is `INVALID_FUNCTION_CALL`. A `rendererOrAgent` definition with no bean is `UNKNOWN_FUNCTION`.
+- No supported catalog defines the `@call` under that `catalogId`: `UNKNOWN_FUNCTION`.
 
 `@index` is the system function in `common_types.json`. It is not a catalog function and cannot be registered as an agent function.
 
@@ -86,11 +86,11 @@ The event allow-list does not contain function ids. A button `functionCall` whos
 
 | `allowedCallers` | Component `functionCall`, checks, dynamic `@call` | `callRendererFunction` (renderer runs it) | `callAgentFunction` (this runtime) |
 |------------------|----------------------------------------------------|--------------------------------------------|------------------------------------|
-| `rendererOnly` (default) | Allowed when the catalog defines it. The host FE runs it. | This runtime must not emit it. | `agentFunctionResponse.error` code `INVALID_FUNCTION_CALL`, with or without `catalogId`. No Java body. |
+| `rendererOnly` (default) | Allowed when the catalog defines it. The host FE runs it when it has a local implementation. | This runtime must not emit it. | The renderer sends `callAgentFunction` when it has no local implementation ([#3735](https://github.com/a2ui-project/a2ui/pull/3735)). Execute a registered `A2UiAgentFunction` when one exists. No bean → `INVALID_FUNCTION_CALL`. The renderer must not dispatch `agentOnly` or an unactivated `requiresUserActivation` function. |
 | `agentOnly` | Assemble fails `INVALID_FUNCTION_CALL`. The spec forbids binding these into UI. | This runtime may emit it. The FE runs it. | `INVALID_FUNCTION_CALL`. This is not the agent-executed direction. |
 | `rendererOrAgent` | Allowed. The FE runs it when the FE has a local implementation; otherwise the FE sends `callAgentFunction`. | This runtime may emit it. | Execute the registered `A2UiAgentFunction`. No bean → `UNKNOWN_FUNCTION`. |
 
-Basic-catalog functions stay on the host FE. This runtime does not ship JVM implementations of `required`, `formatDate`, `openUrl`, or the rest of that list.
+Basic-catalog functions stay on the host FE by default. This runtime does not ship JVM implementations of `required`, `formatDate`, `openUrl`, or the rest of that list. A host may register a bean for a schema-only `rendererOnly` entry when server execution is intended.
 
 Confirmation policy (`A2UiActionPolicy.requiresConfirmation`) applies to event names only. An agent function is not an event, so the 409 gate does not wrap it. A host that needs a confirm step for a write uses an event, or enforces it inside the function body.
 
@@ -101,7 +101,7 @@ Sketch only. Not implemented in this ADR.
 Catalog schema and the Java body stay two artifacts, checked against each other at startup:
 
 - `A2UiCatalogContribution` gains `functions()`, defaulting to an empty map. Shape matches the v1.0 catalog `functions` map (name → definition, including `allowedCallers` and the args schema).
-- A host who wants this runtime to run a function registers one Spring bean per function. The bean's id must equal a catalog function whose `allowedCallers` is `rendererOrAgent`. Any other `allowedCallers`, a missing catalog entry, a UAX #31 failure, or a second bean with the same `A2UiFunctionId` fails startup. Agent functions do not first-match the way event handlers do.
+- A host who wants this runtime to run a function registers one Spring bean per function. The bean's `A2UiFunctionId` must match a catalog entry whose `allowedCallers` is `rendererOrAgent`, or `rendererOnly` (the schema default). `agentOnly` beans, beans for functions with `requiresUserActivation: true`, a missing catalog entry, a UAX #31 failure, or a second bean with the same `A2UiFunctionId` fails startup. Agent functions do not first-match the way event handlers do.
 
 ```java
 public record A2UiEventName(String value) {
@@ -153,7 +153,7 @@ public interface A2UiAgentFunction {
 }
 ```
 
-`A2UiAction` has no `catalogId`. Response-envelope validation keeps ADR 003: infer the catalog from the first `CreateSurface` in the handler messages, otherwise the basic catalog for that wire version.
+`A2UiAction` has no `catalogId`. The renderer may send `action.catalogId` on the wire; this runtime's parser ignores unknown keys, so it is dropped and does not affect routing. Response-envelope validation keeps ADR 003: infer the catalog from the first `CreateSurface` in the handler messages, otherwise the basic catalog for that wire version.
 
 `eventNames()` replaces `actionNames()`. The old method is removed on 3.0.0 so a function `@call` cannot be dropped into the event set by habit.
 
@@ -161,7 +161,9 @@ Lookup of an agent function is exact on `A2UiFunctionId` after the resolution ru
 
 ### Renderer-executed functions
 
-`callRendererFunction` runs on the host FE. `catalogId` is required on that envelope; emitters in this runtime always set it. `allowedCallers` must be `agentOnly` or `rendererOrAgent`. Emitting `rendererOnly` fails before the frame is sent.
+`callRendererFunction` runs on the host FE. `catalogId` is required on that envelope; emitters in this runtime always set it. `allowedCallers` must be `agentOnly` or `rendererOrAgent`. Emitting `rendererOnly` at the top level fails before the frame is sent. The same caller-boundary check applies to nested `@call` objects and `${...}` invocations inside `args` ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)): a nested `rendererOnly` or unactivated `requiresUserActivation` call fails before send, with the same error as a top-level forbidden emit.
+
+When `createSurface.sendDataModel` is `true`, the v1.0 messages spec requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. `POST /a2ui/actions` today accepts exactly one envelope in the HTTP body and does not define an HTTP carrier for that metadata. Assembly records the flag; full data-model sync on HTTP is tracked separately in the backlog until a carrier matches the spec.
 
 SSE is server→client, and the renderer comes back on a new POST. A blocking client that waited for `rendererFunctionResponse` inside the request that is supposed to carry `callRendererFunction` cannot complete. This runtime does not offer that client.
 
@@ -278,13 +280,13 @@ No `surfaceId`, `functionCallId`, `requestId`, or `catalogId` tag. `catalogId` i
 - Parse v1.0 envelopes: version const `1.0`, exactly one renderer→agent key, required action fields, `@call` accepted, legacy `call` rejected.
 - `A2UiEventName` and `A2UiFunctionId` do not compare equal. A URL catalog id round-trips without splitting on `:`.
 - Event allow-list: declared name admitted; unknown name `UNKNOWN_ACTION`; empty list fail-open; a `functionCall` is invisible to that list.
-- Function registry: exact pair; duplicate bean fails startup; `rendererOnly` / `agentOnly` bean fails startup; omitted ingress `catalogId` resolves only when one agent function owns that `@call`.
+- Function registry: exact pair; duplicate bean fails startup; `agentOnly` bean fails startup; omitted ingress `catalogId` is `INVALID_FUNCTION_CALL`; `rendererOnly` bean is allowed when the catalog entry is `rendererOnly` or `rendererOrAgent`.
 - Assemble: unknown event and unknown function produce different codes; `agentOnly` on a button is `INVALID_FUNCTION_CALL`; a basic-catalog `openUrl` action is allowed and does not hit an event handler.
 - Idempotency keys: absent event header executes twice; same idempotency key and the same event fingerprint replays; the same key with a different name, surface, source component, or context is `INVALID_CLIENT_EVENT`; confirmed retry is a second `handle`; same surface and `functionCallId` replays; the same id on another surface runs again; same id with different args is `INVALID_FUNCTION_CALL`. A thrown agent function is HTTP 200 `FUNCTION_FAILED`, and the retry replays it.
 
 **Golden / conformance**
 
-Vendor, at the pinned commit, `specification/v1_0/json/{renderer_to_agent,agent_to_renderer,common_types,catalog_definition}.json`, `specification/v1_0/test/cases/{renderer_messages,call_agent_function_message,call_function_message,function_response,contact_form_example.jsonl}`, and `catalogs/basic/v1/catalog.json`. Validate official fixtures against those schemas (mapping `catalog.json` to the basic catalog where the envelope schema references it). Validate a small surface this runtime assembles. Negative fixtures: `version` `v0.9.1`, `userAction`, `surfaceUpdate`, and a function call that uses `call` instead of `@call`.
+Vendor, at the pinned commit, `specification/v1_0/json/{renderer_to_agent,agent_to_renderer,common_types,catalog_definition}.json`, `specification/v1_0/test/cases/{renderer_messages,call_agent_function_message,call_function_message,function_response,contact_form_example.jsonl}`, and `catalogs/basic/v1/catalog.json`. Validate official fixtures against those schemas (mapping `catalog.json` to the basic catalog where the envelope schema references it). Validate a small surface this runtime assembles. Also validate vendored copies of `button_checks.json`, `checkable_components.json`, and `initial_state_validation.json` from `specification/v1_0/test/cases/`. Negative fixtures: `version` `v0.9.1`, `userAction`, `surfaceUpdate`, bare component mixin keys where the pin schema requires `@` forms, and a function call that uses `call` instead of `@call`.
 
 **Spring integration**
 
@@ -292,14 +294,14 @@ Vendor, at the pinned commit, `specification/v1_0/json/{renderer_to_agent,agent_
 - Unknown event → 400 `UNKNOWN_ACTION`.
 - `callAgentFunction` for a registered function → 200 array of one `agentFunctionResponse`, same `functionCallId`.
 - Unknown function → 200 `agentFunctionResponse.error.code` `UNKNOWN_FUNCTION`, not 400 `UNKNOWN_ACTION`.
-- `rendererOnly` target → `INVALID_FUNCTION_CALL` inside that response, with or without `catalogId`.
+- Missing `catalogId` on `callAgentFunction` → `INVALID_FUNCTION_CALL`. `rendererOnly` target with no registered bean → `INVALID_FUNCTION_CALL`.
 - SSE: a stream frame `event: callRendererFunction`; a later POST `rendererFunctionResponse` with that `functionCallId` completes the pending call; a different id does not.
 
 **Browser**
 
 One showcase + Vite test (`apps/be-transform-showcase` and `apps/fe-a2ui-demo`) only if the FE can mount a **web** v1.0 renderer that renders a surface and POSTs an `action` validating against `renderer_to_agent.json`.
 
-As of 2026-11-01, [the renderer matrix](https://a2ui.org/reference/renderers/) lists React, Lit, and Angular v1.0 as Planned. The Vite demo depends on `@a2ui/react` v0.9 and still posts v0.9 action bodies. SwiftUI v1.0 Alpha is not that demo. `@a2ui/web_core` has a v1.0 path. [Issue 3486](https://github.com/a2ui-project/a2ui/issues/3486) was closed on 2026-10-27 by [pull request 3665](https://github.com/a2ui-project/a2ui/pull/3665). That change fixes a web_core RPC payload (`@call` sent as `call`). It is not a JSON Schema fix, and it is not in a released `@a2ui/web_core` (latest 0.14.0). Until a web renderer clears that bar, the test is skipped and the report names this paragraph. `@a2ui/react/v0_9` against v1.0 envelopes is not a passing e2e.
+As of 2026-11-28, the [renderer SDKs page](https://a2ui.org/concepts/sdks/#renderer-sdk) lists React, Lit, and Angular v1.0 implementations. `@a2ui/web_core` and `@a2ui/react` **0.16.1** (pin commit `7a776e7a4`) publish v1.0 paths and post `{"version":"1.0","action":{...}}` with unified outbound handling. `apps/fe-a2ui-demo` still pins v0.9 imports and does not exercise that renderer. Until the demo migrates to 0.16.1 and ADR 005 confirmation 7 allows Playwright for Java, `V1WebRendererE2ETest` stays disabled. `@a2ui/react/v0_9` against v1.0 envelopes is not a passing e2e.
 
 **2.x regression**
 
@@ -315,9 +317,9 @@ As of 2026-11-01, [the renderer matrix](https://a2ui.org/reference/renderers/) l
 
 **Colon-joined `catalogId:call`.** Catalog ids in the spec are absolute URLs. The pair is a record so the two fields cannot be sliced back apart, and so an event name cannot be passed where a function id is required.
 
-**A server-side surface session so omitted `catalogId` can use the surface default.** That is a datastore this runtime does not own (ADR 002). Omitted `catalogId` resolves to a single registered agent function only when no other supported catalog defines that `@call`. A `rendererOnly` definition is `INVALID_FUNCTION_CALL` even when `catalogId` is absent.
+**A server-side surface session so omitted `catalogId` can use the surface default on ingress.** That is a datastore this runtime does not own (ADR 002). Ingress requires `catalogId` on every `callAgentFunction`.
 
-**Executing `rendererOnly` functions on the JVM, including the basic catalog.** The evolution guide puts `openUrl` and validation helpers on the renderer, and `requiresUserActivation` cannot be honored on a POST. The spec also says a renderer that lacks a local implementation may send `callAgentFunction`. We still refuse `rendererOnly` with `INVALID_FUNCTION_CALL`. A host that wants server execution declares `rendererOrAgent` and registers a bean. Running `formatDate` inside the runtime would build a second renderer.
+**Refusing every `callAgentFunction` for a schema-default `rendererOnly` function.** The spec routes those calls to the agent when the renderer has no local implementation ([#3735](https://github.com/a2ui-project/a2ui/pull/3735)). This runtime executes a registered bean when present and answers `INVALID_FUNCTION_CALL` when the renderer should have run the function locally and no bean exists. It does not ship default JVM bodies for the basic catalog.
 
 **First-match `supports(name)` for functions.** Event handlers legitimately split one name by `surfaceId`. Functions are catalog definitions with one body per id. Duplicate ids fail startup.
 
@@ -333,7 +335,7 @@ As of 2026-11-01, [the renderer matrix](https://a2ui.org/reference/renderers/) l
 
 - Host event handlers keep stable button names (`approve`, `submit_change`). They do not prefix `surfaceId`. They update `supports` / `handle` to `A2UiAction` and declare `eventNames()`. A host that declared nothing stays fail-open for events.
 - Hosts that want a server function add it to the catalog `functions` map with `allowedCallers: rendererOrAgent` and register `A2UiAgentFunction`. The FE calls it with `callAgentFunction`. It does not arrive at `A2UiActionHandler`.
-- Basic functions such as `openUrl` stay in the FE. A POST of those calls gets `INVALID_FUNCTION_CALL`, with or without `catalogId`, not a write.
+- Basic functions such as `openUrl` stay in the FE when the renderer implements them. A `callAgentFunction` for a `rendererOnly` function with no registered bean gets `INVALID_FUNCTION_CALL`, not a write.
 - `POST` success bodies become a JSON array of v1.0 envelopes. Clients that read `A2UiActionResponse` change with the 3.0.0 bump. The showcase FE changes in the same phase, or the browser test stays skipped until a v1.0 web renderer exists.
 - Operators tag `kind` and `name`, not `surfaceId`. Unknown names collapse to `unknown`.
 - Two instances do not share function-call replay or pending renderer calls. Hosts who run more than one instance treat function execution as at-least-once, which they already must do across restarts.
@@ -342,20 +344,24 @@ As of 2026-11-01, [the renderer matrix](https://a2ui.org/reference/renderers/) l
 
 ## Confirmation
 
-These are decided above. The maintainer should confirm them before the implementation PR merges:
+Decided for the v1.0 Current pin:
 
-1. `callAgentFunction` for a `rendererOnly` function is `INVALID_FUNCTION_CALL`, including every basic-catalog function, with or without `catalogId`. If the same `@call` is `rendererOnly` in one supported catalog and a registered agent function in another, omitting `catalogId` is also `INVALID_FUNCTION_CALL`. The runtime does not pick the agent function.
-2. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes, and `A2UiActionResponse` goes away on 3.0.0.
-3. Idempotency state is process-local. No shared cache.
-4. The envelope version const is `1.0`, matching the schema, not `v1.0`.
-5. `3.0.0` is not blocked on the React/Lit/Angular v1.0 renderers leaving Planned. The Vite e2e skips until one of them can post a valid `action`.
-6. `POST /a2ui/actions` stays the only renderer→agent ingress.
+1. A conforming renderer always sends `catalogId` on `callAgentFunction`. Ingress treats a missing value as `INVALID_FUNCTION_CALL`. There is no omission fallback.
+2. A conforming renderer sends `callAgentFunction` for a `rendererOnly` catalog function when it has no local implementation. This runtime executes a registered `A2UiAgentFunction` when one exists; otherwise it answers `INVALID_FUNCTION_CALL`. A host may register a bean whose catalog entry is `rendererOnly` (default) or `rendererOrAgent`.
+3. Before emitting `callRendererFunction`, reject nested `@call` / `${...}` invocations in `args` that violate the agent caller boundary ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)), the same way a top-level `rendererOnly` emit is rejected.
+4. Component mixin keys are `@` forms only on the wire we validate and emit.
+5. With `sendDataModel: true`, data-model sync follows the v1.0 transport-metadata rule; HTTP carrier work is backlog, not a private REST shape.
+6. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes, and `A2UiActionResponse` is gone on 3.0.0.
+7. Idempotency state is process-local. No shared cache.
+8. The envelope version const is `1.0`, matching the schema, not `v1.0`.
+9. `3.0.0` is not blocked on published web renderers. The Vite e2e skips until `fe-a2ui-demo` runs `@a2ui/react` 0.16.1 and Playwright is approved.
+10. `POST /a2ui/actions` stays the only renderer→agent ingress.
 
 ## References
 
 - [ADR 001](001-streaming-surface-generation.md), [ADR 002](002-in-product-surfaces.md), [ADR 003](003-catalog-scoped-fail-fast.md)
 - [BACKLOG — A2UI v1.0 actions / functions](../../BACKLOG.md#done--a2ui-v10-actions--functions)
 - [Implementation plan](../plans/a2ui-v1-actions-functions.md)
-- [A2UI v1.0 protocol](https://a2ui.org/specification/v1.0-a2ui/), [evolution guide](https://a2ui.org/specification/v1.0-evolution-guide/), [renderer matrix](https://a2ui.org/reference/renderers/)
+- [A2UI v1.0 protocol](https://a2ui.org/specification/v1.0-a2ui/), [evolution guide](https://a2ui.org/specification/v1.0-evolution-guide/), [messages](https://a2ui.org/concepts/messages/), [actions and functions](https://a2ui.org/concepts/actions-and-functions/), [renderer SDKs](https://a2ui.org/concepts/sdks/#renderer-sdk)
 - Pin: A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit [7a776e7a4](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). Checked 2026-11-28: npm `latest` for both packages is still 0.16.1, published 2026-11-23 from that release commit, and the v1.0 JSON schemas there match upstream `main`.
 - [Hosting actions](../guides/hosting-actions.md), [action round-trip](../guides/action-round-trip.md)

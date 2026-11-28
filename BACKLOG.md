@@ -1,6 +1,6 @@
 # Backlog
 
-Execution order: **Phase 0–2.5** ✅ → **v0.8 / Maven Central `1.1.0`** ✅ → **patch `1.1.1` (dynamic fail-fast)** ✅ → **Phase X (A2UI v0.9.1 / Central `2.0.0`)** ✅ → **utilization layer (our SSE vocabulary)** ✅ → **Platform builder batteries (OSS DX)** ✅ → **Central `2.1.0` (Template + Catalog SPI)** ✅ → **Architecture revisions** ✅ → **Generate / govern / execute** ✅ → **Central `2.2.0` (v0.9.1 line)** ✅ → **MVP demo (sample apps)** ✅ → **A2UI v1.0 actions / functions** ✅ → **Verification framework** → **Parallel two-hop generation** → **Later (facts hop → Spring AI 2.1 / Boot 4 → progressive rendering; residual)**.
+Execution order: **Phase 0–2.5** ✅ → **v0.8 / Maven Central `1.1.0`** ✅ → **patch `1.1.1` (dynamic fail-fast)** ✅ → **Phase X (A2UI v0.9.1 / Central `2.0.0`)** ✅ → **utilization layer (our SSE vocabulary)** ✅ → **Platform builder batteries (OSS DX)** ✅ → **Central `2.1.0` (Template + Catalog SPI)** ✅ → **Architecture revisions** ✅ → **Generate / govern / execute** ✅ → **Central `2.2.0` (v0.9.1 line)** ✅ → **MVP demo (sample apps)** ✅ → **A2UI v1.0 actions / functions** ✅ → **v1.0 Current function routing** → **v1.0 web demo (`fe-a2ui-demo`)** → **Verification framework** → **Parallel two-hop generation** → **Later (facts hop → Spring AI 2.1 / Boot 4 → progressive rendering; residual)**.
 
 ADR: `[docs/adr/001-streaming-surface-generation.md](docs/adr/001-streaming-surface-generation.md)` · `[docs/adr/002-in-product-surfaces.md](docs/adr/002-in-product-surfaces.md)` · `[docs/adr/003-catalog-scoped-fail-fast.md](docs/adr/003-catalog-scoped-fail-fast.md)` · `[docs/adr/004-action-and-function-identity.md](docs/adr/004-action-and-function-identity.md)` · `[docs/adr/005-verification-framework.md](docs/adr/005-verification-framework.md)`
 
@@ -83,7 +83,9 @@ Near-term **execution order stays locked** (see header). This section only expla
 | **Central `2.2.0`** ✅ | Closes the v0.9.1 product line (architecture + generate/govern/execute). GitHub Release / Maven Central after this cut |
 | **MVP demo (sample apps)** ✅ | Sample slot in `apps/`: compose then assemble — [ADR 002](docs/adr/002-in-product-surfaces.md) |
 | **A2UI v1.0 actions / functions** ✅ | v1.0 wire, event vs function, idempotency, routing meters — **`3.0.0`** line on `main`; Central release pending ([ADR 004](docs/adr/004-action-and-function-identity.md)) |
-| **Parallel two-hop generation** | Next: overlap planner with hop 1; live `toolProgress` on SSE |
+| **v1.0 Current function routing** | Next: amended ADR 004 ingress and nested `callRendererFunction` guard ([#3735](https://github.com/a2ui-project/a2ui/pull/3735), [#4336](https://github.com/a2ui-project/a2ui/pull/4336)) |
+| **v1.0 web demo (`fe-a2ui-demo`)** | Next: `@a2ui/react` / `@a2ui/web_core` 0.16.1; `V1WebRendererE2ETest` when Playwright is approved |
+| **Parallel two-hop generation** | Overlap planner with hop 1; live `toolProgress` on SSE |
 | **Later (residual)** | After parallel two-hop: host compose tools (facts hop), then Spring AI 2.1 / Boot 4 (facts hop vs upgrade **TBD by Kutay**), then progressive rendering; **dynamic compose tool forcing beyond OpenAI ships on the `3.0.0` line with this stack, paused** for Gemini, Bedrock, native Azure OpenAI, and native Ollama; multi-surface, Spring AI hop adapter, provider prompt cache |
 
 ---
@@ -302,7 +304,7 @@ Tracked here so they do not block utilization sequencing, but should not be forg
 - ~~Rename Java type `A2UiUserAction`~~ → **A2UI v1.0 actions / functions** ✅ (**`3.0.0`** line on `main`)
 - ~~Remove deprecated buffer / `A2UiClientEvent.userAction()` shims~~ → removed. Call `action()` and `isCreated()`. `getRootComponentId()` still reports id `root`.
 - ~~Tighten planner retry feedback to protocol-shaped `VALIDATION_FAILED`~~ → the one retry sends `code`, `surfaceId`, `path`, and `message`. SSE after the retry stays `A2UI_VALIDATION_FAILED`. Fail-fast and the single retry are unchanged.
-- `sendDataModel` is modeled on `createSurface` but is **not** a full bidirectional data-sync product yet — keep docs honest (default `false`)
+- `sendDataModel` on `createSurface` is wired in assembly; the v1.0 spec's `a2uiRendererDataModel` transport metadata on renderer→agent messages is **not** carried on `POST /a2ui/actions` yet — default `false`; see ADR 004
 - Catalog validation: flattened local `allOf` props work for tool schema + lightweight checks; full networknt resolution of remote `common_types.json` `$ref`s is still weaker than an upstream JSON Schema suite
 - Historical Phase 0–2 docs still describe v0.8 sequences (intentional) — new contributors start from [migrating to v0.9.1](docs/guides/migrating-to-v0.9.1.md)
 
@@ -473,15 +475,38 @@ Next: **Parallel two-hop generation** (below).
 
 **Status:** ✅ Merged to `main` as the **`3.0.0`** line (hard cutover, same pattern as **`2.0.0`** for v0.9.1). Maven Central **`3.0.0`** release pending.  
 **Docs:** [ADR 004](docs/adr/004-action-and-function-identity.md) · [Migrating to v1.0](docs/guides/migrating-to-v1.0.md)  
-**Protocol:** A2UI **v1.0** ([spec](https://a2ui.org/specification/v1.0-a2ui/)). Envelope `version` const is **`1.0`**, not `v1.0`. The **`2.x`** line remains v0.9.1 for builders who have not moved.  
+**Protocol:** A2UI **v1.0** ([spec](https://a2ui.org/specification/v1.0-a2ui/), [versions.json](https://a2ui.org/specification/versions.json) status **current**). Pin: upstream commit `7a776e7a4` as shipped in `@a2ui/web_core` / `@a2ui/react` 0.16.1. Envelope `version` const is **`1.0`**, not `v1.0`. The **`2.x`** line remains v0.9.1 for builders who have not moved.  
 **Does not reopen** [ADR 001](docs/adr/001-streaming-surface-generation.md) / [ADR 002](docs/adr/002-in-product-surfaces.md) / [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md): native SSE, fail-fast, in-product surfaces, catalog-scoped validation stay.
 
-Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `eventNames()`, `(catalogId, @call)` for `A2UiAgentFunction`); process-local idempotency; routing meters with `kind`, `outcome`, and `name`. Decisions and test strategy live in ADR 004.
+Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `eventNames()`, `(catalogId, @call)` for `A2UiAgentFunction`); process-local idempotency; routing meters with `kind`, `outcome`, and `name`; vendored v1.0 Current schemas and `@` mixin keys (PRs #43, #44). Decisions and test strategy live in [ADR 004](docs/adr/004-action-and-function-identity.md) (amended for the Current pin).
 
-**Honest gaps**
+**Still open (tracked as Next above)**
 
-- Browser e2e `V1WebRendererE2ETest` stays disabled until an official web renderer ships v1.0. The renderer matrix lists React, Lit, and Angular v1.0 as **Planned**.
-- [a2ui-project/a2ui#3486](https://github.com/a2ui-project/a2ui/issues/3486) was closed on 2026-10-27 by [a2ui-project/a2ui#3665](https://github.com/a2ui-project/a2ui/pull/3665). That pull request fixes a web_core RPC payload (`@call` sent as `call`). It is not a JSON Schema fix, and it is not in a released `@a2ui/web_core` (latest 0.14.0).
+- **Function routing** — Implement amended ADR 004: required `catalogId` on ingress (no fallback), `rendererOnly` → `callAgentFunction` when the renderer has no local impl ([#3735](https://github.com/a2ui-project/a2ui/pull/3735)), nested `@call` guard on `callRendererFunction` ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)).
+- **Demo FE** — `apps/fe-a2ui-demo` still imports `@a2ui/react` v0.9. Migrate to **0.16.1** to match the pin; then exercise `V1WebRendererE2ETest`.
+- **Data-model sync on HTTP** — With `sendDataModel: true`, the spec attaches `a2uiRendererDataModel` in transport metadata on every renderer→agent message. `POST /a2ui/actions` has no metadata carrier yet; see ADR 004.
+
+**Honest gaps (renderer)**
+
+- Official web renderers at **0.16.1** meet the ADR 004 browser bar on paper. This repository has not run them against the showcase backend until the demo migrates.
+
+---
+
+## Upcoming — v1.0 Current function routing
+
+**Status:** Next, before parallel two-hop generation if ingress behavior is in scope for your release.  
+**Docs:** amended [ADR 004](docs/adr/004-action-and-function-identity.md)
+
+Implement the amended caller rules: required `catalogId` on `callAgentFunction`, execute registered beans for schema-default `rendererOnly` when the renderer forwards the call, allow those beans at startup, and walk nested `@call` / `${...}` in `callRendererFunction` `args` before send.
+
+---
+
+## Upcoming — v1.0 web demo on `@a2ui/react` 0.16.1
+
+**Status:** Next after function routing or in parallel when Playwright is approved.  
+**Does not reopen** ADR 001: same SSE and `POST /a2ui/actions` pipe.
+
+Move `apps/fe-a2ui-demo` from v0.9 imports to `@a2ui/react` and `@a2ui/web_core` **0.16.1** (pin commit `7a776e7a4`). Enable `V1WebRendererE2ETest` when [ADR 005](docs/adr/005-verification-framework.md) confirmation 7 allows Playwright for Java. Runs only when the owner names `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`).
 
 ---
 
@@ -651,4 +676,4 @@ Where Spring AI `ChatOptions` already supports a provider prompt cache, we can e
 | X     | v0.9 wire format, validation-failed loop, syntax healer (no semantic repair) |
 | Batteries C/C2 | Template `Builder` registration, `A2UiFixedSurfaceSpec`, `A2UiCatalogContribution` merge + validate, host-catalog negotiation, showcase `ops-approval` assembly |
 | Generation context | Planner digest + prune, generation-context builder, `examplesText()`, `a2ui.generation.context.chars` |
-| v1.0 actions / functions | **`3.0.0`**: event vs function ingress, process-local idempotency, kind/outcome/name meters, guides. Browser e2e `V1WebRendererE2ETest` disabled until an official web v1.0 renderer ships. [ADR 004](docs/adr/004-action-and-function-identity.md) · [migrating to v1.0](docs/guides/migrating-to-v1.0.md) |
+| v1.0 actions / functions | **`3.0.0`**: event vs function ingress, process-local idempotency, kind/outcome/name meters, v1.0 Current vendored schemas (`7a776e7a4`), guides. Browser e2e `V1WebRendererE2ETest` disabled until `fe-a2ui-demo` runs `@a2ui/react` 0.16.1. [ADR 004](docs/adr/004-action-and-function-identity.md) · [migrating to v1.0](docs/guides/migrating-to-v1.0.md) |

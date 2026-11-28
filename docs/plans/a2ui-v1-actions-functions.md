@@ -32,7 +32,7 @@ ADR 004 is the decision. This file is the order of work. Do not reopen event-nam
 ## Constraints
 
 - ADR 001, 002, and 003 stay as they are. `A2UiAction` has no `catalogId`. Response validation still infers the catalog from the first `CreateSurface`.
-- Pin `a2ui-project/a2ui` at `825beac2813a6d0ccef3b6fb4124ad6c3c8419f0` or record a newer pin in the implementation PR. Do not float `main`.
+- Pin `a2ui-project/a2ui` at `7a776e7a476b61215ec68c6511f3b8f1921d6e24` (v1.0 Current / `@a2ui/web_core` 0.16.1). Do not float `main`.
 - Empty event allow-list stays fail-open. Function lookup never fail-opens.
 - `UNKNOWN_ACTION` and `UNKNOWN_FUNCTION` stay distinct codes.
 - Publish `3.0.0` only after every slice below is done or explicitly waived. The next implementation PR is slices 1 and 2.
