@@ -122,7 +122,7 @@ The body is version `1.0` plus exactly one of `action`, `callAgentFunction`, `re
 
 **Response (200) for an event or a renderer-error ack:** a JSON array of v1.0 agent→renderer envelopes. An empty handler result is `[]`. A renderer `error` ack is also `[]`.
 
-**Response (200) for a function:** one `agentFunctionResponse` copying `functionCallId`, whether the call succeeded or the runtime rejected it (`UNKNOWN_FUNCTION`, `INVALID_FUNCTION_CALL`, `UNSUPPORTED_CATALOG_ID`, or the host `Failed` code).
+**Response (200) for a function:** one `agentFunctionResponse` copying `functionCallId`, whether the call succeeded or the runtime rejected it (`UNKNOWN_FUNCTION`, `INVALID_FUNCTION_CALL`, `UNSUPPORTED_CATALOG_ID`, or the host `Failed` code). A call without `callFunction.catalogId` is `INVALID_FUNCTION_CALL`. A `rendererOnly` function runs only when the host registered an `A2UiAgentFunction` for it. Without one, the call is `INVALID_FUNCTION_CALL`.
 
 | Status | Code | When |
 | ------ | ---- | ---- |

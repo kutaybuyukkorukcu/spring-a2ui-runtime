@@ -94,7 +94,7 @@ A2UiAgentFunction quote() {
 }
 ```
 
-The frontend calls it with `callAgentFunction` and a required `catalogId`. The runtime returns one `agentFunctionResponse` that copies `functionCallId`. Unknown functions are HTTP 200 `UNKNOWN_FUNCTION`. A bean that throws is HTTP 200 `FUNCTION_FAILED` with message `Function execution failed`, not HTTP 500 `ACTION_FAILED`. A bean that is `agentOnly`, missing from the catalog, or duplicated fails startup. A `rendererOnly` or `rendererOrAgent` bean is allowed when the catalog entry matches.
+The frontend calls it with `callAgentFunction` and a required `catalogId`. A call without `catalogId` gets `INVALID_FUNCTION_CALL`. The runtime returns one `agentFunctionResponse` that copies `functionCallId`. Unknown functions are HTTP 200 `UNKNOWN_FUNCTION`. A bean that throws is HTTP 200 `FUNCTION_FAILED` with message `Function execution failed`, not HTTP 500 `ACTION_FAILED`. A bean that is `agentOnly`, requires user activation, is missing from the catalog, or is duplicated fails startup. A `rendererOnly` or `rendererOrAgent` bean is allowed when the catalog entry matches.
 
 `agentOnly` inside a component fails assemble with `INVALID_FUNCTION_CALL`. `rendererOnly` and `rendererOrAgent` inside a component are valid and are not checked against `eventNames()`.
 

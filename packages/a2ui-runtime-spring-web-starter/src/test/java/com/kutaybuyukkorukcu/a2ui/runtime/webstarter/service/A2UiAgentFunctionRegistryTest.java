@@ -33,50 +33,23 @@ class A2UiAgentFunctionRegistryTest {
                     return Map.of(
                             "quote", Map.of("allowedCallers", "rendererOrAgent"),
                             "lockAccount", Map.of("allowedCallers", "agentOnly"),
-                            "formatDate", Map.of("allowedCallers", "rendererOnly"));
+                            "formatDate", Map.of("allowedCallers", "rendererOnly"),
+                            "lookupZip", Map.of());
                 }
             }));
 
     @Test
-    void exactPairResolvesAndOmittedCatalogIdResolvesOnlyOneOwner() {
-        A2UiAgentFunction quote = function(HOST, "quote");
-        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(List.of(quote), catalogs);
+    void exactPairResolves() {
+        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(List.of(function(HOST, "quote")), catalogs);
 
-        assertThat(registry.classify(HOST, "quote", catalogs)).isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
-        A2UiAgentFunctionRegistry.Resolved omitted = registry.classify(null, "quote", catalogs);
-        assertThat(omitted).isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
-        assertThat(((A2UiAgentFunctionRegistry.Resolved.Ready) omitted).id().catalogId()).isEqualTo(HOST);
+        assertThat(registry.classify(new A2UiFunctionId(HOST, "quote")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
+        assertThat(registry.classify(new A2UiFunctionId(A2UiCatalogIds.BASIC_V1, "quote")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Unknown.class);
     }
 
     @Test
-    void omittedCatalogIdIsAmbiguousWhenTwoFunctionsShareTheCall() {
-        A2UiCatalogRegistry both = A2UiCatalogRegistry.withContributions(catalogs, List.of(new A2UiCatalogContribution() {
-            @Override
-            public String catalogId() {
-                return A2UiCatalogIds.BASIC_V1;
-            }
-
-            @Override
-            public Map<String, Map<String, Object>> componentSchemas() {
-                return Map.of();
-            }
-
-            @Override
-            public Map<String, Map<String, Object>> functions() {
-                return Map.of("quote", Map.of("allowedCallers", "rendererOrAgent"));
-            }
-        }));
-        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(
-                List.of(function(HOST, "quote"), function(A2UiCatalogIds.BASIC_V1, "quote")), both);
-
-        assertThat(registry.classify(null, "quote", both)).isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ambiguous.class);
-        assertThat(registry.classify(HOST, "quote", both)).isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
-    }
-
-    @Test
-    void rendererOnlyAgentOnlyAndDuplicateBeansFailStartup() {
-        assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(List.of(function(HOST, "formatDate")), catalogs))
-                .isInstanceOf(IllegalStateException.class);
+    void agentOnlyUserActivationAndDuplicateBeansFailStartup() {
         assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(List.of(function(HOST, "lockAccount")), catalogs))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(
@@ -87,42 +60,30 @@ class A2UiAgentFunctionRegistryTest {
     }
 
     @Test
-    void explicitRendererOnlyCallIsForbidden() {
-        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(List.of(), catalogs);
+    void rendererOnlyBeanRunsAndRendererOnlyWithoutBeanIsForbidden() {
+        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(
+                List.of(function(HOST, "lookupZip"), function(HOST, "formatDate")), catalogs);
 
-        assertThat(registry.classify(A2UiCatalogIds.BASIC_V1, "openUrl", catalogs))
+        assertThat(registry.classify(new A2UiFunctionId(HOST, "lookupZip")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
+        assertThat(registry.classify(new A2UiFunctionId(HOST, "formatDate")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
+        assertThat(registry.classify(new A2UiFunctionId(A2UiCatalogIds.BASIC_V1, "openUrl")))
                 .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
-        assertThat(registry.classify(null, "openUrl", catalogs))
-                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
-        assertThat(registry.classify(null, "formatDate", catalogs))
+        assertThat(registry.classify(new A2UiFunctionId(A2UiCatalogIds.BASIC_V1, "formatDate")))
                 .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
     }
 
     @Test
-    void omittedCatalogIdIsAmbiguousWhenAnotherCatalogAlsoDefinesTheCall() {
-        String other = "https://example.com/catalogs/other/1.0";
-        A2UiCatalogRegistry both = A2UiCatalogRegistry.withContributions(catalogs, List.of(new A2UiCatalogContribution() {
-            @Override
-            public String catalogId() {
-                return other;
-            }
+    void agentOnlyIsForbiddenAndRendererOrAgentWithoutBeanIsUnknown() {
+        A2UiAgentFunctionRegistry registry = A2UiAgentFunctionRegistry.empty(catalogs);
 
-            @Override
-            public Map<String, Map<String, Object>> componentSchemas() {
-                return Map.of("Note", Map.of("type", "object"));
-            }
-
-            @Override
-            public Map<String, Map<String, Object>> functions() {
-                return Map.of("quote", Map.of("allowedCallers", "rendererOnly"));
-            }
-        }));
-        A2UiAgentFunctionRegistry registry = new A2UiAgentFunctionRegistry(List.of(function(HOST, "quote")), both);
-
-        assertThat(registry.classify(null, "quote", both))
-                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ambiguous.class);
-        assertThat(registry.classify(HOST, "quote", both))
-                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Ready.class);
+        assertThat(registry.classify(new A2UiFunctionId(HOST, "lockAccount")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
+        assertThat(registry.classify(new A2UiFunctionId(HOST, "quote")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Unknown.class);
+        assertThat(registry.classify(new A2UiFunctionId("https://example.com/unknown", "quote")))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.UnsupportedCatalog.class);
     }
 
     private static A2UiAgentFunction function(String catalogId, String call) {

@@ -238,7 +238,9 @@ public class A2UiActionService {
 
     private A2UiIngressResult handleFunction(
             A2UiRendererToAgentMessage.CallAgentFunction call, String requestId, long started) {
-        A2UiAgentFunctionRegistry.Resolved resolved = agentFunctions.classify(call.catalogId(), call.call(), catalogRegistry);
+        A2UiAgentFunctionRegistry.Resolved resolved = call.catalogId() == null
+                ? new A2UiAgentFunctionRegistry.Resolved.MissingCatalogId(call.call())
+                : agentFunctions.classify(new A2UiFunctionId(call.catalogId(), call.call()));
         String fingerprint = fingerprint(resolved, call.args());
         String meterName = meterFunctionName(resolved);
         LOGGER.info(
@@ -302,12 +304,12 @@ public class A2UiActionService {
                         A2UiErrorCode.INVALID_FUNCTION_CALL.code(),
                         "Function cannot be called with callAgentFunction");
             }
-            case A2UiAgentFunctionRegistry.Resolved.Ambiguous ignored -> {
-                record(started, "function", "rejected", meterName, "invalid_function_call");
+            case A2UiAgentFunctionRegistry.Resolved.MissingCatalogId ignored -> {
+                record(started, "function", "rejected", "unknown", "invalid_function_call");
                 return functionError(
                         call.functionCallId(),
                         A2UiErrorCode.INVALID_FUNCTION_CALL.code(),
-                        "catalogId is required to resolve this call");
+                        "callAgentFunction requires catalogId");
             }
             case A2UiAgentFunctionRegistry.Resolved.Invalid ignored -> {
                 record(started, "function", "rejected", "unknown", "invalid_function_call");
@@ -461,7 +463,6 @@ public class A2UiActionService {
         return switch (resolved) {
             case A2UiAgentFunctionRegistry.Resolved.Ready ready -> ready.id().call();
             case A2UiAgentFunctionRegistry.Resolved.Forbidden forbidden -> forbidden.id().call();
-            case A2UiAgentFunctionRegistry.Resolved.Ambiguous ambiguous -> ambiguous.call();
             default -> "unknown";
         };
     }
@@ -477,7 +478,7 @@ public class A2UiActionService {
             case A2UiAgentFunctionRegistry.Resolved.Forbidden forbidden -> forbidden.id().catalogId();
             case A2UiAgentFunctionRegistry.Resolved.Unknown unknown -> unknown.catalogId() == null ? "" : unknown.catalogId();
             case A2UiAgentFunctionRegistry.Resolved.UnsupportedCatalog unsupported -> unsupported.catalogId();
-            case A2UiAgentFunctionRegistry.Resolved.Ambiguous ignored -> "\0ambiguous";
+            case A2UiAgentFunctionRegistry.Resolved.MissingCatalogId ignored -> "\0missing";
             case A2UiAgentFunctionRegistry.Resolved.Invalid ignored -> "\0invalid";
         };
         String call = switch (resolved) {
@@ -485,7 +486,7 @@ public class A2UiActionService {
             case A2UiAgentFunctionRegistry.Resolved.Forbidden forbidden -> forbidden.id().call();
             case A2UiAgentFunctionRegistry.Resolved.Unknown unknown -> unknown.call();
             case A2UiAgentFunctionRegistry.Resolved.UnsupportedCatalog unsupported -> unsupported.call();
-            case A2UiAgentFunctionRegistry.Resolved.Ambiguous ambiguous -> ambiguous.call();
+            case A2UiAgentFunctionRegistry.Resolved.MissingCatalogId missing -> missing.call();
             case A2UiAgentFunctionRegistry.Resolved.Invalid invalid -> invalid.call() == null ? "" : invalid.call();
         };
         return catalogId + "\n" + call + "\n" + A2UiCanonicalJson.args(args);
