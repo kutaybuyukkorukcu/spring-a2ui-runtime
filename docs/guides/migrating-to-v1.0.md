@@ -1,6 +1,6 @@
 # Migrating to A2UI v1.0
 
-This guide covers the **hard cutover** from A2UI v0.9.1 (library `2.x`) to **v1.0** (library **`3.0.0-SNAPSHOT`**, not published) in spring-a2ui — a Spring GenUI backend runtime.
+This guide covers the hard cutover from A2UI v0.9.1 (library `2.2.x`) to v1.0 (library **`3.0.0`**). spring-a2ui is a Spring GenUI backend runtime. Stay on **`2.2.x`** for A2UI v0.9.1.
 
 The protocol pin is A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit [7a776e7a4](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). Checked on 2026-11-28: [versions.json](https://a2ui.org/specification/versions.json) still marks v1.0 current, and 0.16.1 is still the npm `latest` for both packages.
 
@@ -8,7 +8,7 @@ v0.9.1 stays on the **`2.x`** line. There is no dual-protocol parser in `3.x`. A
 
 ## What breaks
 
-| Area | v0.9.1 (`2.x`) | v1.0 (`3.0.0` candidate) |
+| Area | v0.9.1 (`2.2.x`) | v1.0 (`3.0.0`) |
 | ---- | -------------- | ------------------------ |
 | Envelope version | `"version":"v0.9.1"` | `"version":"1.0"` |
 | Basic catalog id | `https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json` | `https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json` |
@@ -106,6 +106,6 @@ To ask the frontend to run a function, return `callRendererFunction` (or emit it
 
 `apps/fe-a2ui-demo` pins `@a2ui/react` and `@a2ui/web_core` **0.16.1**. `MessageProcessor` is constructed with `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1` and `unifiedOutbound: true`. The outbound listener posts the renderer's envelope unchanged: an action is `{"version":"1.0","action":...}`, and `callAgentFunction` / `rendererFunctionResponse` use the same POST. Data-model seeds the demo applies after compose are `updateDataModel` messages with `"version":"1.0"`. The sample client is not part of `mvn verify`; use it for manual smoke when the owner names `mvp-demo-fe`.
 
-## Stay on 2.x
+## Stay on 2.2.x
 
-Keep the `2.2.0` coordinates when the client still speaks v0.9.1. The **`3.0.0`** line does not retarget that branch.
+Keep the `2.2.0` coordinates when the client still speaks A2UI v0.9.1. The **`3.0.0`** line does not retarget that branch.

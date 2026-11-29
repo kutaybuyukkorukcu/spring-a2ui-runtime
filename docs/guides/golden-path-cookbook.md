@@ -23,9 +23,11 @@ Maven Central, with A2UI-native SSE and fail-fast catalog validation.
 <dependency>
   <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
   <artifactId>a2ui-runtime-spring-web-starter</artifactId>
-  <version>3.0.0-SNAPSHOT</version>
+  <version>3.0.0</version>
 </dependency>
 ```
+
+`3.0.0` speaks A2UI v1.0. Stay on `2.2.0` when the client still speaks A2UI v0.9.1.
 
 ```yaml
 a2ui:

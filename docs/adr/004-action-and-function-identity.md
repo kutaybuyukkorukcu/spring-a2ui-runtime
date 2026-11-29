@@ -359,7 +359,7 @@ Decided for the v1.0 Current pin:
 
 - [ADR 001](001-streaming-surface-generation.md), [ADR 002](002-in-product-surfaces.md), [ADR 003](003-catalog-scoped-fail-fast.md)
 - [BACKLOG — A2UI v1.0 actions / functions](../../BACKLOG.md#done--a2ui-v10-actions--functions)
-- [Implementation plan](../plans/a2ui-v1-actions-functions.md)
+- [Migrating to v1.0](../guides/migrating-to-v1.0.md)
 - [A2UI v1.0 protocol](https://a2ui.org/specification/v1.0-a2ui/), [evolution guide](https://a2ui.org/specification/v1.0-evolution-guide/), [messages](https://a2ui.org/concepts/messages/), [actions and functions](https://a2ui.org/concepts/actions-and-functions/), [renderer SDKs](https://a2ui.org/concepts/sdks/#renderer-sdk)
 - Pin: A2UI v1.0 (current/stable per a2ui.org versions.json), as shipped in @a2ui/web_core / @a2ui/react 0.16.1, built from upstream commit [7a776e7a4](https://github.com/a2ui-project/a2ui/commit/7a776e7a476b61215ec68c6511f3b8f1921d6e24). Checked 2026-11-28: npm `latest` for both packages is still 0.16.1, published 2026-11-23 from that release commit, and the v1.0 JSON schemas there match upstream `main`.
 - [Hosting actions](../guides/hosting-actions.md), [action round-trip](../guides/action-round-trip.md)

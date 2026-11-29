@@ -1,7 +1,7 @@
 # Getting started
 
 This guide walks a Spring Boot app from dependency to a first A2UI SSE stream
-using **spring-a2ui-runtime** (A2UI **v1.0**, library `3.0.0-SNAPSHOT`, not published).
+using **spring-a2ui-runtime** **`3.0.0`** (A2UI **v1.0**). Stay on **`2.2.x`** when the client still speaks A2UI v0.9.1.
 
 The runtime owns **compose → validate → stream → fail-fast → actions**. Your app
 keeps product logic, design system, and FE renderer. For positioning and roadmap
@@ -24,7 +24,7 @@ For dynamic-mode internals, see [Dynamic generative UI](dynamic-generative-ui.md
 <dependency>
   <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
   <artifactId>a2ui-runtime-spring-web-starter</artifactId>
-  <version>3.0.0-SNAPSHOT</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 

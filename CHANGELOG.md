@@ -5,23 +5,28 @@ All notable changes to spring-a2ui-runtime are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/).
 
-Library **`3.0.0-SNAPSHOT`** speaks A2UI **protocol** v1.0. It is a candidate and is not published. The `2.x` line remains A2UI v0.9.1. The `1.1.x` line remains A2UI v0.8 Legacy.
+Library **`3.0.0`** is the A2UI **v1.0** line. It breaks **`2.2.x`**, which speaks A2UI v0.9.1. Stay on **`2.2.x`** for A2UI v0.9.1. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md). The `1.1.x` line remains A2UI v0.8 Legacy.
 
 ## [Unreleased]
+
+## [3.0.0] — 2026-11-29
+
+Breaking release of the A2UI **v1.0** line. Wire, actions, and functions break **`2.2.x`** (A2UI v0.9.1).
 
 ### Changed
 
 - **Sample FE** — `apps/fe-a2ui-demo` uses `@a2ui/react` and `@a2ui/web_core` **0.16.1** with the v1.0 basic catalog. Actions, `callAgentFunction`, and `rendererFunctionResponse` are the renderer's outbound envelopes (`"version":"1.0"`). Demo apps are not in the library test suite.
 - **`callAgentFunction` routing follows A2UI v1.0 Current** ([ADR 004](docs/adr/004-action-and-function-identity.md), [a2ui-project/a2ui#3735](https://github.com/a2ui-project/a2ui/pull/3735)). `callFunction.catalogId` is required. A call without it is `INVALID_FUNCTION_CALL`, and the runtime no longer guesses the catalog from registered beans or catalog definitions. A `rendererOnly` function that the renderer forwards runs the registered `A2UiAgentFunction`. With no bean, it stays `INVALID_FUNCTION_CALL`. An `A2UiAgentFunction` bean may target a `rendererOnly` catalog entry. Beans for `agentOnly` or `requiresUserActivation` entries still fail startup. `A2UiAgentFunctionRegistry.classify` takes an `A2UiFunctionId`.
 - **Nested calls in `callRendererFunction` follow the agent caller boundary** ([ADR 004](docs/adr/004-action-and-function-identity.md), [a2ui-project/a2ui#4336](https://github.com/a2ui-project/a2ui/pull/4336)). Before a frame is sent, the runtime checks every `@call` object in `args` and every `${...}` call in a `formatString` template. A nested `rendererOnly` or `requiresUserActivation` call fails with `INVALID_FUNCTION_CALL`, the same error as a forbidden target. A nested call without `catalogId` runs in the surface default from an earlier `createSurface` in the same response or stream, or in the call's catalog when the call names no surface. `A2UiRendererCallGuard.prepareOne` is removed. Use `prepare` or `batch()`.
-- **A2UI v1.0 actions and functions** (`3.0.0-SNAPSHOT`). Envelope version is `1.0`. The basic catalog id is the v1.0 URL, served at `GET /a2ui/catalogs/basic`. `A2UiUserAction` is `A2UiAction`. `actionNames()` is `eventNames()`. HTTP 200 success is a JSON array of agent→renderer envelopes. `A2UiActionResponse` is removed. Event identity is the event name. Function identity is `(catalogId, @call)`. Host `rendererOrAgent` functions are `A2UiAgentFunction` beans. Basic-catalog functions stay on the frontend. `POST /a2ui/actions` accepts `action`, `callAgentFunction`, `rendererFunctionResponse`, and `error`. `UNKNOWN_ACTION` and `UNKNOWN_FUNCTION` are different codes. Idempotency is process-local (`X-A2UI-Idempotency-Key` for events, `functionCallId` for functions). A confirmed retry is a new call. Routing meters gain `kind`, `outcome`, and `name`. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
+- **A2UI v1.0 actions and functions.** Envelope version is `1.0`. The basic catalog id is the v1.0 URL, served at `GET /a2ui/catalogs/basic`. `A2UiUserAction` is `A2UiAction`. `actionNames()` is `eventNames()`. HTTP 200 success is a JSON array of agent→renderer envelopes. `A2UiActionResponse` is removed. Event identity is the event name. Function identity is `(catalogId, @call)`. Host `rendererOrAgent` functions are `A2UiAgentFunction` beans. Basic-catalog functions stay on the frontend. `POST /a2ui/actions` accepts `action`, `callAgentFunction`, `rendererFunctionResponse`, and `error`. `UNKNOWN_ACTION` and `UNKNOWN_FUNCTION` are different codes. Idempotency is process-local (`X-A2UI-Idempotency-Key` for events, `functionCallId` for functions). A confirmed retry is a new call. Routing meters gain `kind`, `outcome`, and `name`. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
+- **v1.0 component ids and mixin keys.** Component ids are UAX #31 identifiers. `user_card` is valid. `user-card` fails `INVALID_COMPONENT_ID` at compose and at template assemble. Mixin keys on a component are `@checks`, `@catalogId`, `@accessibility`, and `@metadata`. Bare `checks`, `catalogId`, `accessibility`, and `metadata` fail `UNKNOWN_PROP`. `@metadata.extensions` keys are UAX #31 identifiers. `createSurface.theme` is removed. A payload that still sends `theme` fails parse. `createSurface.catalogId` and a function call's `catalogId` stay bare.
 - **Dynamic compose tool forcing is partially done and paused.** One-shot `generateA2Ui` / `renderA2Ui` stay forced and `returnDirect`. The Spring AI BOM is **1.1.8** (GA), still on Spring Boot 3.4.1. OpenAI, including OpenAI-compatible servers, sends a named `tool_choice` (`ToolChoiceBuilder.function`; the old `FUNCTION` helper is gone). Anthropic sends `tool_choice` `{"type":"tool","name":...}`. Native Mistral sends `any` (still no function name). Vertex Gemini, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama fail the stream with `TOOL_CHOICE_UNAVAILABLE`. No Boot 3 Spring AI release exposes tool choice for those clients. Google GenAI forcing and the removal of the Vertex Gemini and native Azure OpenAI chat modules are in Spring AI 2.x, which needs Boot 4 and is not taken. Bedrock and Ollama still have no tool choice there either. The active provider is the configured chat model property, or the only provider `ChatOptions` type on the classpath. Google documents an OpenAI-compatible Gemini base URL (`https://generativelanguage.googleapis.com/v1beta/openai/`) as an interim route; their function-calling sample sends `tool_choice` `auto`. Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
 - **Planner retry feedback.** The one validation retry sends `VALIDATION_FAILED` objects (`code`, `surfaceId`, `path`, `message`) to the planner. The catalog code stays in `message`. SSE after a second failure stays `A2UI_VALIDATION_FAILED`. Fail-fast and the single retry are unchanged. The runtime passes the negotiated surface id.
 - **Identity language** — we are a **runtime**, not a platform. Page placements are **slots**, not islands ([ADR 002](docs/adr/002-in-product-surfaces.md), [CONTEXT.md](CONTEXT.md))
 - **Catalog few-shots** — vendored basic catalog ships no `examples.txt`; planner few-shots are host-owned via `A2UiCatalogContribution.examplesText()`. Showcase registers a closed Button + Text sibling graph (complete `components` array) as a host contribution
 - **Showcase** — slot workspace lists only composed record `mig-311`; `cfg-204` is no longer selectable; `submit_change` still host-assembles `ops-approval` (no model)
 - **Sample FE** — slot workspace only (compose then assemble); pin basic-catalog tokens to the light host chrome and render Text markdown so headings are not raw `##`
-- **Docs** — MVP demo plan folded; next is A2UI v1.0 actions / functions
+- **Docs** — MVP demo plan folded
 - **Response format** — `ResponseFormatMode` stays `NONE` and `JSON_OBJECT`. `JSON_SCHEMA` is not a mode and does not bind. Dynamic compose still uses the `renderA2Ui` tool schema.
 
 ### Fixed
@@ -32,6 +37,18 @@ Library **`3.0.0-SNAPSHOT`** speaks A2UI **protocol** v1.0. It is a candidate an
 ### Removed
 
 - **v0.8 buffer and client-event shims.** `A2UiClientEvent.userAction()`, `SurfaceState.isRenderingBegun()`, `setRenderingBegun(boolean)`, and `setRootComponentId(String)` are gone. Use `action()` and `isCreated()`. This is a source break for any host that still called those methods. The action payload stays on JSON property `action`.
+
+### Migration
+
+See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md). Stay on **`2.2.x`** for A2UI v0.9.1.
+
+### Packages
+
+Published to Maven Central:
+
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-core:3.0.0`
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-spring-starter:3.0.0`
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-spring-web-starter:3.0.0`
 
 ## [2.2.0] — 2026-08-29
 
@@ -177,6 +194,7 @@ Published to Maven Central:
 Early publish of this repository to Maven Central (pre–Phase 0–2.5 GA).
 Kept for history; use **2.0.0** for v0.9.1 (or **1.1.1** for Legacy v0.8).
 
+[3.0.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/3.0.0
 [2.2.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/2.2.0
 [2.1.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/2.1.0
 [2.0.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/2.0.0

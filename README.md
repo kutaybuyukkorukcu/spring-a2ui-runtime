@@ -6,17 +6,13 @@
 
 Canonical GitHub repository: [`kutaybuyukkorukcu/spring-a2ui-runtime`](https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime).
 
-A Spring Boot **GenUI backend runtime** for [A2UI](https://a2ui.org/): validate catalog components, assemble surfaces, and stream them to clients over native SSE.
+A Spring Boot runtime for reliable, deterministic UI from model output. [A2UI](https://a2ui.org/) is the envelope format. The catalog is the contract. You register the component types and props. The runtime validates every envelope against that catalog before it streams the surface.
 
-**Vision:** abstract GenUI backend infrastructure so OSS / Spring product builders can focus on product. You keep your design system and frontend; we own compose → validate → stream → fail-fast → actions. Catalog-bounded **steps and slots** in a product you own — not a chat shell and not a page generator. Generative UI becomes a Maven Central dependency, not a research project. The product pipe is **A2UI-native SSE**; optional foreign-client bridges are demand-gated later and never core identity.
-
-If you are building generative UI on Spring, you should not have to hand-roll prompts, parsers, and fail-open demos. This runtime owns the hard reliability path so your app can ship product behavior. Identity: [ADR 002](docs/adr/002-in-product-surfaces.md).
+You keep the design system and the frontend. The runtime owns compose, validate, stream, fail-fast, and actions. A surface is a process step or a page slot in a product you already ship. Identity: [ADR 002](docs/adr/002-in-product-surfaces.md).
 
 ## Status
 
-This branch is library **`3.0.0-SNAPSHOT`**, a hard cutover to **A2UI v1.0** actions and functions. It is not published. Maven Central **`2.2.0`** remains the A2UI **v0.9.1** line. **`1.1.x`** remains the v0.8 Legacy patch line.
-
-**Core MVP + builder batteries are shipped** on `2.x` (compose → validate → stream → fail-fast → actions, utilization, basic catalog, Template SPI, host A2UI catalog SPI, in-product surface docs/showcase, ops). This candidate moves events and functions to v1.0. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md) and [`BACKLOG.md`](BACKLOG.md). The phase stays Next until it is on `main`.
+Library **`3.0.0`** is the A2UI **v1.0** line. It breaks **`2.2.x`**, which stays the A2UI **v0.9.1** line. **`1.1.x`** stays the v0.8 Legacy patch line. Stay on **`2.2.x`** when the client still speaks v0.9.1. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
 
 Both generation modes ship. **When to use them** is [ADR 002](docs/adr/002-in-product-surfaces.md):
 
@@ -29,17 +25,17 @@ Surfaces are streamed as **A2UI v1.0 envelopes over SSE** (`"version":"1.0"`, `c
 
 ## Getting started
 
-You do not need to build this repository to use the runtime that is on Maven Central. Add the web starter to a Spring Boot 3.4+ application (Java 21) that already configures Spring AI chat:
+Add the web starter to a Spring Boot 3.4+ application (Java 21) that already configures Spring AI chat:
 
 ```xml
 <dependency>
   <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
   <artifactId>a2ui-runtime-spring-web-starter</artifactId>
-  <version>2.2.0</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
-`2.2.0` speaks A2UI v0.9.1. `3.0.0` (A2UI v1.0, this branch) is not released. Build from source to run it. The sample request below is the published v0.9.1 client.
+`3.0.0` speaks A2UI v1.0. Stay on `2.2.0` when the client still speaks A2UI v0.9.1.
 
 Set a generation mode explicitly (library default is `dynamic` if omitted). Use **dynamic** when this case’s tree is not predetermined; use **template** only if you still want LLM slot-fill of a registered spec. Known acks should **assemble** in the host with no model call.
 
@@ -87,7 +83,7 @@ Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for loca
 ## What the runtime does
 
 * Streams A2UI v1.0 envelopes (`createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`, `callRendererFunction`, `agentFunctionResponse`) over SSE
-* Negotiates catalogs from client capabilities and pins `catalogId` on `createSurface`
+* Sets `catalogId` on `createSurface` from the catalog the client and the server negotiate
 * Validates messages against the **active** catalog (vendored basic v1.0, plus host-registered catalogs via [`A2UiCatalogContribution`](docs/guides/registering-catalogs.md))
 * Fails fast with SSE `event: error` — no silent fallback surfaces
 * Offers template tools for deterministic UX and a two-hop dynamic path for catalog composition
