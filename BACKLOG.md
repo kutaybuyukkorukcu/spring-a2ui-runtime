@@ -84,9 +84,10 @@ Near-term **execution order stays locked** (see header). This section only expla
 | **MVP demo (sample apps)** ✅ | Sample slot in `apps/`: compose then assemble — [ADR 002](docs/adr/002-in-product-surfaces.md) |
 | **A2UI v1.0 actions / functions** ✅ | v1.0 wire, event vs function, idempotency, routing meters — **`3.0.0`** line on `main`; Central release pending ([ADR 004](docs/adr/004-action-and-function-identity.md)) |
 | **v1.0 Current function routing** ✅ | Required ingress `catalogId`, forwarded `rendererOnly` calls run a registered bean, nested `callRendererFunction` caller check ([ADR 004](docs/adr/004-action-and-function-identity.md); upstream [#3735](https://github.com/a2ui-project/a2ui/pull/3735), [#4336](https://github.com/a2ui-project/a2ui/pull/4336)) |
-| **v1.0 web demo (`fe-a2ui-demo`)** ✅ | Sample client renders showcase surfaces with `@a2ui/react` and `@a2ui/web_core` 0.16.1. `V1WebRendererE2ETest` stays disabled until Playwright is approved ([ADR 005](docs/adr/005-verification-framework.md)) |
+| **v1.0 web demo (`fe-a2ui-demo`)** ✅ | Sample client on `@a2ui/react` / `@a2ui/web_core` 0.16.1 (PR #50). Library tests do not cover demo apps. |
+| **Verification framework** | Merge gate, review guide, risk tiers — [ADR 005](docs/adr/005-verification-framework.md) accepted; [plan](docs/plans/verification-framework.md) |
 | **Parallel two-hop generation** | Overlap planner with hop 1; live `toolProgress` on SSE |
-| **Later (residual)** | After parallel two-hop: host compose tools (facts hop), then Spring AI 2.1 / Boot 4 (facts hop vs upgrade **TBD by Kutay**), then progressive rendering; **dynamic compose tool forcing beyond OpenAI ships on the `3.0.0` line with this stack, paused** for Gemini, Bedrock, native Azure OpenAI, and native Ollama; multi-surface, Spring AI hop adapter, provider prompt cache |
+| **Later (residual)** | After parallel two-hop: host compose tools (facts hop), then Spring AI 2.1 / Boot 4 (facts hop vs upgrade **TBD by Kutay**), then progressive rendering; **provider tool forcing paused** for Gemini, Bedrock, native Azure OpenAI, and native Ollama until Boot 4; multi-surface, Spring AI hop adapter, provider prompt cache |
 
 ---
 
@@ -467,7 +468,7 @@ Do **not** mix prompt quality with security in one PR.
 
 Slot sample in `apps/` only (no library SemVer / wire bump): one composed record (`mig-311`) → host-assembled approval → ledger. cfg-204 is not a selectable record. The sample FE has no chat composer; chat remains an equal **placement** of the same pipe ([ADR 002](docs/adr/002-in-product-surfaces.md)).
 
-Next: **Parallel two-hop generation** (below).
+Next: **Verification framework** (below), then parallel two-hop generation.
 
 ---
 
@@ -484,10 +485,6 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 
 - **Data-model sync on HTTP** — With `sendDataModel: true`, the spec attaches `a2uiRendererDataModel` in transport metadata on every renderer→agent message. `POST /a2ui/actions` has no metadata carrier yet; see ADR 004.
 
-**Honest gaps (renderer)**
-
-- The sample client runs `@a2ui/react` 0.16.1 against the showcase for host-assembled surfaces. `V1WebRendererE2ETest` stays disabled until [ADR 005](docs/adr/005-verification-framework.md) confirmation 7 allows Playwright for Java.
-
 ---
 
 ## Done — v1.0 web demo on `@a2ui/react` 0.16.1
@@ -495,18 +492,18 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 **Status:** ✅ Sample client on `@a2ui/react` and `@a2ui/web_core` **0.16.1** (pin commit `7a776e7a4`).  
 **Does not reopen** ADR 001: same SSE and `POST /a2ui/actions` pipe.
 
-`apps/fe-a2ui-demo` imports `MessageProcessor` from `@a2ui/web_core`, `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1`, and `A2uiSurface` from `@a2ui/react`. Button events leave through the processor's unified outbound listener as `{"version":"1.0","action":...}`. `callAgentFunction` and `rendererFunctionResponse` use that same listener. `V1WebRendererE2ETest` stays disabled until [ADR 005](docs/adr/005-verification-framework.md) confirmation 7 allows Playwright for Java. The demo runs when the owner names `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`).
+`apps/fe-a2ui-demo` imports `MessageProcessor` from `@a2ui/web_core`, `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1`, and `A2uiSurface` from `@a2ui/react`. Button events leave through the processor's unified outbound listener as `{"version":"1.0","action":...}`. `callAgentFunction` and `rendererFunctionResponse` use that same listener. The demo runs when the owner names `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`). Browser checks are manual, not part of `mvn verify`.
 
 ---
 
 ## Next — Verification framework
 
 **Status:** Next, top priority. **Before** parallel two-hop generation, which adds threads to compose.  
-**Docs:** [ADR 005](docs/adr/005-verification-framework.md) (proposed) · [plan](docs/plans/verification-framework.md)
+**Docs:** [ADR 005](docs/adr/005-verification-framework.md) (accepted) · [plan](docs/plans/verification-framework.md)
 
 A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk (tier 3 precedent: large-model review on PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
 
-**First steps:** CI on every pull request (stacked PRs get no CI today), the merge-gate rule and PR template, then emitted-envelope conformance and the docs check. The plan has twelve steps, each at most about 400 lines.
+**First steps:** CI on every pull request (today only PRs whose base is `main` run Actions; step 1 widens the trigger), the merge-gate rule and PR template, then emitted-envelope conformance and the docs check. The plan has twelve steps, each at most about 400 lines.
 
 ---
 
@@ -543,7 +540,7 @@ Items below stay **after** parallel two-hop (or never, if they fail the extensio
 
 **Sequencing (locked):** parallel two-hop generation (Next) → host compose tools (facts hop) → Spring AI 2.1 / Boot 4 upgrade → progressive rendering. Facts hop vs the upgrade: **TBD by Kutay**. The upgrade before progressive rendering is decided (tool-argument deltas). The facts hop adds wall-clock to `POST /a2ui/surface/stream`; do not stack it on serial hops.
 
-**Independent of that pair (ships on the `3.0.0` line with this stack, paused):** [dynamic compose tool forcing beyond OpenAI](#dynamic-compose-tool-forcing-beyond-openai). OpenAI, Anthropic, and native Mistral force on Spring AI 1.1.8. Gemini, Bedrock, native Azure OpenAI, and native Ollama wait for the Boot 4 line.
+**Independent of that pair:** [dynamic compose tool forcing beyond OpenAI](#dynamic-compose-tool-forcing-beyond-openai). OpenAI, Anthropic, and native Mistral ✅ on `main`. Gemini, Bedrock, native Azure OpenAI, and native Ollama wait for the Boot 4 line.
 
 ### Host compose tools (facts hop)
 
@@ -597,7 +594,7 @@ Own plan file if starting. Not the architecture-revisions Spring AI hop adapter 
 
 ### Dynamic compose tool forcing beyond OpenAI
 
-**Status:** ships on the **`3.0.0`** line with this stack, paused. OpenAI named `tool_choice`, Anthropic named `tool_choice`, and native Mistral `any` ship on Spring AI **1.1.8** / Boot 3.4.1. **Independent** of the parallel two-hop → facts hop pair. It does not live on a `2.x` branch.
+**Status:** ✅ OpenAI, Anthropic, and native Mistral on `main` (Spring AI **1.1.8** / Boot 3.4.1). **Paused** for Gemini, Bedrock, native Azure OpenAI, and native Ollama until the Boot 4 line. **Independent** of the parallel two-hop → facts hop pair.
 
 **Follow-up (paused, revisit with the Boot 4 line):**
 - Gemini via native Google GenAI needs Spring AI 2.x / Boot 4 (`GoogleGenAiChatOptions.ToolChoice` mode `ANY` plus `allowedFunctionNames`). Vertex Gemini chat options have no force on 1.1.8, and Spring AI 2.0.2 removes that chat module.
@@ -609,11 +606,7 @@ Own plan file if starting. Not the architecture-revisions Spring AI hop adapter 
 
 `A2UiForcedToolChoiceFactory` builds a forced `ChatOptions` for the active provider and fail-closes with `TOOL_CHOICE_UNAVAILABLE` when that provider cannot force. Empty options are not returned. OpenAI (and OpenAI-compatible servers, including Groq) send a named `tool_choice`. Anthropic sends a named `tool_choice` (`type` `tool`) on Spring AI 1.1.8. Native Mistral sends `any`. Vertex Gemini, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama stay fail-closed: no Boot 3 Spring AI `ChatOptions` type exposes a force for them. Google GenAI forcing exists only in Spring AI 2.x (Boot 4).
 
-**In (ships on the `3.0.0` line with this stack):**
-- Classpath-conditional forced tool choice for Anthropic (named `tool_choice`) and native Mistral (`any`)
-- Fail-closed when the active provider cannot force — `TOOL_CHOICE_UNAVAILABLE` on the stream, no silent skip
-- Keep one-shot `returnDirect` (do not reopen TPM tool loops)
-- Tests that construct provider options when those types are present, that an Anthropic reply with no tool call fails closed, and that a configured fail-closed provider emits `TOOL_CHOICE_UNAVAILABLE` from the stream endpoint
+**Shipped on `main`:** named OpenAI `tool_choice`, Anthropic `tool_choice` (`type` `tool`), native Mistral `any`, fail-closed `TOOL_CHOICE_UNAVAILABLE` elsewhere, one-shot `returnDirect`, and provider wire tests (`A2UiForcedToolChoiceFactoryTest`, `ForcedToolChoiceWireTest`).
 
 **Out:**
 - A new provider abstraction layer
@@ -665,4 +658,4 @@ Where Spring AI `ChatOptions` already supports a provider prompt cache, we can e
 | X     | v0.9 wire format, validation-failed loop, syntax healer (no semantic repair) |
 | Batteries C/C2 | Template `Builder` registration, `A2UiFixedSurfaceSpec`, `A2UiCatalogContribution` merge + validate, host-catalog negotiation, showcase `ops-approval` assembly |
 | Generation context | Planner digest + prune, generation-context builder, `examplesText()`, `a2ui.generation.context.chars` |
-| v1.0 actions / functions | **`3.0.0`**: event vs function ingress, process-local idempotency, kind/outcome/name meters, v1.0 Current vendored schemas (`7a776e7a4`), guides. `fe-a2ui-demo` runs `@a2ui/react` 0.16.1. Browser e2e `V1WebRendererE2ETest` stays disabled until Playwright is approved. [ADR 004](docs/adr/004-action-and-function-identity.md) · [migrating to v1.0](docs/guides/migrating-to-v1.0.md) |
+| v1.0 actions / functions | **`3.0.0`**: event vs function ingress, process-local idempotency, kind/outcome/name meters, v1.0 Current vendored schemas (`7a776e7a4`), guides. `fe-a2ui-demo` on `@a2ui/react` 0.16.1. Library suite only — no demo browser tests. [ADR 004](docs/adr/004-action-and-function-identity.md) · [migrating to v1.0](docs/guides/migrating-to-v1.0.md) |
