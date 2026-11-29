@@ -104,7 +104,7 @@ To ask the frontend to run a function, return `callRendererFunction` (or emit it
 
 ## Frontend
 
-`apps/fe-a2ui-demo` still pins `@a2ui/react` and `@a2ui/web_core` v0.9. `App.tsx` posts `{ action: <A2uiClientAction> }` with no envelope `"version":"1.0"`, and `api.ts` still builds data-model messages with `"version":"v0.9"`. Against this backend that POST is HTTP 400. Official web renderers ship at **0.16.1** (A2UI v1.0 Current); migrating the demo is on the [BACKLOG](../../BACKLOG.md#upcoming--v10-web-demo-on-a2uireact-0161). Until then, `V1WebRendererE2ETest` stays skipped. Do not point `@a2ui/react/v0_9` at these envelopes and treat that as a v1.0 client.
+`apps/fe-a2ui-demo` pins `@a2ui/react` and `@a2ui/web_core` **0.16.1**. `MessageProcessor` is constructed with `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1` and `unifiedOutbound: true`. The outbound listener posts the renderer's envelope unchanged: an action is `{"version":"1.0","action":...}`, and `callAgentFunction` / `rendererFunctionResponse` use the same POST. Data-model seeds the demo applies after compose are `updateDataModel` messages with `"version":"1.0"`. `V1WebRendererE2ETest` stays skipped until [ADR 005](../adr/005-verification-framework.md) confirmation 7 allows Playwright for Java.
 
 ## Stay on 2.x
 

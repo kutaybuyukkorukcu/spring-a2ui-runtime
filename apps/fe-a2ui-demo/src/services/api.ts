@@ -1,3 +1,12 @@
+import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import {
+  AgentToRendererMessageSchema,
+  type AgentToRendererMessage,
+  type DeleteSurfaceMessage,
+  type OutboundMessageListener,
+  type UpdateDataModelMessage,
+} from '@a2ui/web_core/v1_0';
+
 export interface StreamUtilizationEvent {
   type: string;
   data: unknown;
@@ -5,7 +14,6 @@ export interface StreamUtilizationEvent {
 
 export interface StreamContext {
   intent?: string;
-  preferredComponents?: string[];
   instructions?: string;
 }
 
@@ -14,7 +22,6 @@ interface A2UiSurfaceRequest {
   context?: StreamContext;
   a2uiClientCapabilities: {
     supportedCatalogIds: string[];
-    inlineCatalogs?: Record<string, unknown>[];
   };
 }
 
@@ -33,7 +40,7 @@ export interface DemoSurface {
   recordId: string;
   step: string;
   caption: string;
-  messages: unknown[];
+  messages: AgentToRendererMessage[];
 }
 
 export interface DemoRecord {
@@ -75,24 +82,82 @@ export interface ActionResultPayload {
   changeType?: string;
   summary?: string;
   recordId?: string;
-  nextStep?: 'compose' | 'approval' | 'outcome' | string;
+  nextStep?: string;
 }
 
-const CATALOG_ID = 'https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json';
+/** Renderer→agent envelopes the processor posts. Error envelopes stay on the page. */
+export type RendererToAgentEnvelope = Exclude<
+  Parameters<OutboundMessageListener>[0],
+  { readonly error: unknown }
+>;
 
-const A2UI_SURFACE_EVENTS = new Set([
+const AGENT_TO_RENDERER_EVENTS = new Set([
   'createSurface',
   'updateComponents',
   'updateDataModel',
   'deleteSurface',
+  'callRendererFunction',
+  'agentFunctionResponse',
 ]);
+
+export function parseAgentToRendererMessage(value: unknown): AgentToRendererMessage {
+  const parsed = AgentToRendererMessageSchema.safeParse(value);
+  if (!parsed.success) {
+    const detail = parsed.error.issues.map((issue) => issue.message).join('; ');
+    throw new Error(detail || 'Invalid A2UI message');
+  }
+  return parsed.data;
+}
+
+export function parseAgentToRendererMessages(value: unknown): AgentToRendererMessage[] {
+  if (!Array.isArray(value)) {
+    throw new Error('A2UI response was not a list of messages');
+  }
+  return value.map((item) => parseAgentToRendererMessage(item));
+}
+
+export function deleteSurfaceMessage(surfaceId: string): DeleteSurfaceMessage {
+  const message = {
+    version: '1.0',
+    deleteSurface: { surfaceId },
+  } satisfies DeleteSurfaceMessage;
+  return message;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function readErrorMessage(body: unknown, status: number): string {
+  if (isRecord(body)) {
+    const error = readString(body, 'error');
+    if (error) {
+      const code = readString(body, 'code');
+      return code ? `${code}: ${error}` : error;
+    }
+  }
+  return `Action failed: ${status}`;
+}
+
+function isDemoInfo(value: unknown): value is DemoInfo {
+  return isRecord(value) && Array.isArray(value.records) && typeof value.productName === 'string';
+}
 
 export async function fetchDemoInfo(): Promise<DemoInfo> {
   const response = await fetch('/api/demo/info');
   if (!response.ok) {
     throw new Error(`Failed to load demo info: ${response.status}`);
   }
-  return response.json() as Promise<DemoInfo>;
+  const body: unknown = await response.json();
+  if (!isDemoInfo(body)) {
+    throw new Error('Demo info response did not match the workspace shape');
+  }
+  return body;
 }
 
 export async function fetchDemoSurface(recordId: string): Promise<DemoSurface> {
@@ -100,12 +165,27 @@ export async function fetchDemoSurface(recordId: string): Promise<DemoSurface> {
   if (!response.ok) {
     throw new Error(`Failed to open record: ${response.status}`);
   }
-  return response.json() as Promise<DemoSurface>;
+  const body: unknown = await response.json();
+  if (!isRecord(body)) {
+    throw new Error('Record open response was not an object');
+  }
+  const recordIdValue = readString(body, 'recordId');
+  const step = readString(body, 'step');
+  const caption = readString(body, 'caption');
+  if (!recordIdValue || !step || !caption) {
+    throw new Error('Record open response was missing recordId, step, or caption');
+  }
+  return {
+    recordId: recordIdValue,
+    step,
+    caption,
+    messages: parseAgentToRendererMessages(body.messages),
+  };
 }
 
 export async function streamSurface(
   content: string,
-  onMessage: (message: unknown) => void,
+  onMessage: (message: AgentToRendererMessage) => void,
   onError: (error: string) => void,
   onUtilizationEvent?: (event: StreamUtilizationEvent) => void,
   context?: StreamContext,
@@ -114,7 +194,7 @@ export async function streamSurface(
     content,
     context,
     a2uiClientCapabilities: {
-      supportedCatalogIds: [CATALOG_ID],
+      supportedCatalogIds: [basicCatalog.id],
     },
   };
 
@@ -128,8 +208,8 @@ export async function streamSurface(
   });
 
   if (!response.ok) {
-    const errorBody = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(errorBody.error || `Stream failed: ${response.status}`);
+    const errorBody: unknown = await response.json().catch(() => null);
+    throw new Error(readErrorMessage(errorBody, response.status));
   }
 
   const reader = response.body?.getReader();
@@ -162,8 +242,12 @@ export async function streamSurface(
 
         if (currentEventType === 'error') {
           try {
-            const parsed = JSON.parse(data) as { error?: string; errorCode?: string };
-            onError(parsed.error || parsed.errorCode || 'Stream error');
+            const parsed: unknown = JSON.parse(data);
+            if (isRecord(parsed)) {
+              onError(readString(parsed, 'error') || readString(parsed, 'errorCode') || 'Stream error');
+            } else {
+              onError(`Stream error: ${data}`);
+            }
           } catch {
             onError(`Stream error: ${data}`);
           }
@@ -171,10 +255,10 @@ export async function streamSurface(
         }
 
         try {
-          const parsed = JSON.parse(data);
-          if (A2UI_SURFACE_EVENTS.has(currentEventType)) {
+          const parsed: unknown = JSON.parse(data);
+          if (AGENT_TO_RENDERER_EVENTS.has(currentEventType)) {
             try {
-              onMessage(parsed);
+              onMessage(parseAgentToRendererMessage(parsed));
             } catch (processingError) {
               const detail = processingError instanceof Error ? processingError.message : String(processingError);
               onError(`Invalid A2UI message from server: ${detail}`);
@@ -190,72 +274,41 @@ export async function streamSurface(
   }
 }
 
-/**
- * A2UI DynamicValue strings are literals. A planner often emits "notes": "/notes"
- * meaning a path; the client must look that up in the surface data model or the
- * host receives the path string instead of the typed text.
- */
-export function isJsonPointerString(value: unknown): value is string {
-  return typeof value === 'string' && /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value);
-}
-
-export function resolveContextValue(
-  value: unknown,
-  getValue: (path: string) => unknown,
-): unknown {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const path = (value as { path?: unknown }).path;
-    if (typeof path === 'string') {
-      const resolved = getValue(path);
-      return resolved === undefined ? '' : resolved;
-    }
-  }
-  if (isJsonPointerString(value)) {
-    const resolved = getValue(value);
-    return resolved === undefined ? '' : resolved;
-  }
-  return value;
-}
-
-export function resolveActionContext<T extends { surfaceId?: string; context?: Record<string, unknown> }>(
-  action: T,
-  getValue: (surfaceId: string, path: string) => unknown,
-): T {
-  const context = action.context;
-  if (!context || typeof context !== 'object') {
-    return action;
-  }
-  const surfaceId = action.surfaceId ?? 'main';
-  const resolved: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(context)) {
-    resolved[key] = resolveContextValue(value, (path) => getValue(surfaceId, path));
-  }
-  return { ...action, context: resolved };
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function sendAction(event: any): Promise<{ accepted: boolean; messages?: unknown[]; eventType?: string; errorCode?: string }> {
+export async function postRendererToAgent(
+  envelope: RendererToAgentEnvelope,
+): Promise<AgentToRendererMessage[]> {
   const response = await fetch('/a2ui/actions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'X-Request-Id': crypto.randomUUID(),
     },
-    body: JSON.stringify(event),
+    body: JSON.stringify(envelope),
   });
-
-  return response.json();
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(readErrorMessage(body, response.status));
+  }
+  return parseAgentToRendererMessages(body);
 }
 
-type A2uiLikeMessage = Record<string, unknown>;
-
-export function extractActionResult(messages: unknown[] | undefined): ActionResultPayload | null {
-  if (!messages) return null;
+export function extractActionResult(
+  messages: readonly AgentToRendererMessage[],
+): ActionResultPayload | null {
   for (const message of messages) {
-    const update = message as { updateDataModel?: { path?: string; value?: ActionResultPayload } };
-    if (update.updateDataModel?.path === '/actionResult') {
-      return update.updateDataModel.value ?? null;
-    }
+    if (!('updateDataModel' in message)) continue;
+    const update = message.updateDataModel;
+    if (update.path !== '/actionResult' || !isRecord(update.value)) continue;
+    return {
+      action: readString(update.value, 'action'),
+      status: readString(update.value, 'status'),
+      changeId: readString(update.value, 'changeId'),
+      service: readString(update.value, 'service'),
+      changeType: readString(update.value, 'changeType'),
+      summary: readString(update.value, 'summary'),
+      recordId: readString(update.value, 'recordId'),
+      nextStep: readString(update.value, 'nextStep'),
+    };
   }
   return null;
 }
@@ -264,20 +317,16 @@ export function extractActionResult(messages: unknown[] | undefined): ActionResu
 export function applyDataModelSeeds(
   seeds: Record<string, string>,
   surfaceId = 'main',
-): A2uiLikeMessage[] {
-  return Object.entries(seeds).map(([key, value]) => ({
-    version: 'v0.9',
-    updateDataModel: {
-      surfaceId,
-      path: `/${key}`,
-      value,
-    },
-  }));
-}
-
-export function messagesWithoutDelete(messages: unknown[]): A2uiLikeMessage[] {
-  return messages.filter((message) => {
-    const candidate = message as { deleteSurface?: unknown };
-    return candidate.deleteSurface == null;
-  }) as A2uiLikeMessage[];
+): UpdateDataModelMessage[] {
+  return Object.entries(seeds).map(([key, value]) => {
+    const message = {
+      version: '1.0',
+      updateDataModel: {
+        surfaceId,
+        path: `/${key}`,
+        value,
+      },
+    } satisfies UpdateDataModelMessage;
+    return message;
+  });
 }

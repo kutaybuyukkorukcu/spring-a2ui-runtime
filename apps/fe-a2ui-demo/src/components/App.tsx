@@ -1,43 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  MessageProcessor,
-  Catalog,
-  type SurfaceModel,
-  type A2uiClientAction,
-  type A2uiMessage,
-} from '@a2ui/web_core/v0_9';
-import {
-  A2uiSurface,
-  MarkdownContext,
-  basicCatalog,
-  type ReactComponentImplementation,
-} from '@a2ui/react/v0_9';
+import { A2uiSurface, MarkdownContext, type ReactCatalogComponent } from '@a2ui/react';
 import { renderMarkdown } from '@a2ui/markdown-it';
+import { MessageProcessor, type SurfaceModel } from '@a2ui/web_core';
+import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import type { AgentToRendererMessage, OutboundMessageListener } from '@a2ui/web_core/v1_0';
 import {
   streamSurface,
-  sendAction,
+  postRendererToAgent,
   fetchDemoInfo,
   fetchDemoSurface,
   extractActionResult,
-  messagesWithoutDelete,
   applyDataModelSeeds,
-  resolveActionContext,
+  deleteSurfaceMessage,
+  type RendererToAgentEnvelope,
   type StreamUtilizationEvent,
   type DemoInfo,
   type DemoRecord,
   type LedgerEntry,
+  type ActionResultPayload,
 } from '../services/api';
-import '@a2ui/react-v0_9-css';
 
-const SERVER_CATALOG_ID = 'https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json';
-
-function createServerAlignedCatalog(): Catalog<ReactComponentImplementation> {
-  return new Catalog(
-    SERVER_CATALOG_ID,
-    Array.from(basicCatalog.components.values()),
-    Array.from(basicCatalog.functions.values()),
-  );
-}
+type DemoSurfaceModel = SurfaceModel<ReactCatalogComponent>;
 
 function isRawPayload(text: string | null): boolean {
   if (!text) return true;
@@ -45,7 +28,7 @@ function isRawPayload(text: string | null): boolean {
   return trimmed.startsWith('{') || trimmed.startsWith('[');
 }
 
-function ledgerFromAction(result: ReturnType<typeof extractActionResult>): LedgerEntry | null {
+function ledgerFromAction(result: ActionResultPayload | null): LedgerEntry | null {
   if (!result?.changeId || !result.status) return null;
   const status = result.status === 'approved' || result.status === 'rejected'
     ? result.status.toUpperCase()
@@ -63,7 +46,28 @@ function mergeLedger(current: LedgerEntry[], incoming: LedgerEntry): LedgerEntry
   return [incoming, ...rest];
 }
 
+function isRendererToAgentEnvelope(
+  message: Parameters<OutboundMessageListener>[0],
+): message is RendererToAgentEnvelope {
+  return !('error' in message);
+}
+
 export function App() {
+  const outboundRef = useRef<OutboundMessageListener>(async () => {});
+  const processorRef = useRef<MessageProcessor<ReactCatalogComponent> | null>(null);
+  if (processorRef.current === null) {
+    processorRef.current = new MessageProcessor(
+      [basicCatalog],
+      undefined,
+      {
+        version: '1.0',
+        unifiedOutbound: true,
+        outboundListener: (message) => outboundRef.current(message),
+      },
+    );
+  }
+  const processor = processorRef.current;
+
   const [demoInfo, setDemoInfo] = useState<DemoInfo | null>(null);
   const [demoInfoError, setDemoInfoError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,12 +77,30 @@ export function App() {
   const [runStatus, setRunStatus] = useState<string | null>(null);
   const [toolProgress, setToolProgress] = useState<string | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [surfaces, setSurfaces] = useState<SurfaceModel<ReactComponentImplementation>[]>([]);
+  const [surfaces, setSurfaces] = useState<DemoSurfaceModel[]>(() =>
+    Array.from(processor.model.surfacesMap.values()),
+  );
   const [currentStep, setCurrentStep] = useState<string | null>(null);
-  const processorRef = useRef<MessageProcessor<ReactComponentImplementation> | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const demoInfoRef = useRef<DemoInfo | null>(null);
   const composeRecordRef = useRef<(record: DemoRecord) => Promise<void>>(async () => {});
+
+  const syncSurfaces = useCallback(() => {
+    setSurfaces(Array.from(processor.model.surfacesMap.values()));
+  }, [processor]);
+
+  const applyMessages = useCallback((messages: readonly AgentToRendererMessage[], replace: boolean) => {
+    if (replace) {
+      const ids = Array.from(processor.model.surfacesMap.keys());
+      if (ids.length > 0) {
+        processor.processMessages(ids.map((surfaceId) => deleteSurfaceMessage(surfaceId)));
+      }
+    }
+    if (messages.length > 0) {
+      processor.processMessages(messages);
+    }
+    syncSurfaces();
+  }, [processor, syncSurfaces]);
 
   const refreshLedger = useCallback(async () => {
     try {
@@ -89,78 +111,53 @@ export function App() {
     }
   }, []);
 
-  const applyMessages = useCallback((processor: MessageProcessor<ReactComponentImplementation>, messages: A2uiMessage[]) => {
-    for (const surfaceId of Array.from(processor.model.surfacesMap.keys())) {
-      processor.processMessages([{ version: 'v0.9', deleteSurface: { surfaceId } }]);
+  outboundRef.current = async (message) => {
+    if (!isRendererToAgentEnvelope(message)) {
+      setError(message.error.message);
+      return;
     }
-    if (messages.length > 0) {
-      processor.processMessages(messages);
-    }
-    setSurfaces(Array.from(processor.model.surfacesMap.values()));
-  }, []);
+    try {
+      const inbound = await postRendererToAgent(message);
+      const actionResult = extractActionResult(inbound);
+      if (actionResult?.nextStep !== 'compose' && inbound.length > 0) {
+        applyMessages(inbound, false);
+      }
 
-  if (processorRef.current === null) {
-    processorRef.current = new MessageProcessor(
-      [createServerAlignedCatalog()],
-      async (action: A2uiClientAction) => {
-        try {
-          const processor = processorRef.current;
-          const resolved = processor
-            ? resolveActionContext(action, (surfaceId, path) => {
-                const surface = processor.model.surfacesMap.get(surfaceId)
-                  ?? Array.from(processor.model.surfacesMap.values())[0];
-                return surface?.dataModel.get(path);
-              })
-            : action;
-          const result = await sendAction({ action: resolved });
-          if (!processor) return;
+      const row = ledgerFromAction(actionResult);
+      if (row) {
+        setLedger((current) => mergeLedger(current, row));
+      }
+      void refreshLedger();
 
-          const actionResult = extractActionResult(result.messages);
-          const inbound = messagesWithoutDelete(result.messages ?? []) as unknown as A2uiMessage[];
-          if (actionResult?.nextStep !== 'compose' && inbound.length > 0) {
-            applyMessages(processor, inbound);
-          }
-
-          const row = ledgerFromAction(actionResult);
-          if (row) {
-            setLedger((current) => mergeLedger(current, row));
-          }
-          void refreshLedger();
-
-          if (actionResult?.nextStep === 'compose') {
-            const recordId = actionResult.recordId ?? selectedIdRef.current;
-            const record = demoInfoRef.current?.records.find((item) => item.id === recordId);
-            if (record) {
-              setSlotCaption(record.caption);
-              setCurrentStep('compose');
-              void composeRecordRef.current(record);
-            }
-          } else if (actionResult?.nextStep === 'approval') {
-            setSlotCaption('Layout was not generated.');
-            setCurrentStep('approval');
-            setRunStatus('Host persisted the draft and returned the approval surface.');
-          } else if (
-            actionResult?.nextStep === 'outcome'
-            || actionResult?.status === 'approved'
-            || actionResult?.status === 'rejected'
-          ) {
-            setSlotCaption('Layout was not generated.');
-            setCurrentStep('outcome');
-            setRunStatus(
-              actionResult.status === 'approved'
-                ? `Change ${actionResult.changeId ?? ''} approved in the host ledger.`
-                : `Change ${actionResult.changeId ?? ''} rejected — write was not applied.`,
-            );
-          }
-        } catch (err) {
-          console.error('Action failed:', err);
-          setError(err instanceof Error ? err.message : 'Action failed');
+      if (actionResult?.nextStep === 'compose') {
+        const recordId = actionResult.recordId ?? selectedIdRef.current;
+        const record = demoInfoRef.current?.records.find((item) => item.id === recordId);
+        if (record) {
+          setSlotCaption(record.caption);
+          setCurrentStep('compose');
+          void composeRecordRef.current(record);
         }
-      },
-    );
-  }
-
-  const processor = processorRef.current;
+      } else if (actionResult?.nextStep === 'approval') {
+        setSlotCaption('Layout was not generated.');
+        setCurrentStep('approval');
+        setRunStatus('Host persisted the draft and returned the approval surface.');
+      } else if (
+        actionResult?.nextStep === 'outcome'
+        || actionResult?.status === 'approved'
+        || actionResult?.status === 'rejected'
+      ) {
+        setSlotCaption('Layout was not generated.');
+        setCurrentStep('outcome');
+        setRunStatus(
+          actionResult.status === 'approved'
+            ? `Change ${actionResult.changeId ?? ''} approved in the host ledger.`
+            : `Change ${actionResult.changeId ?? ''} rejected — write was not applied.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Action failed');
+    }
+  };
 
   useEffect(() => {
     void fetchDemoInfo()
@@ -175,24 +172,23 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const sync = () => setSurfaces(Array.from(processor.model.surfacesMap.values()));
-    const createdSub = processor.onSurfaceCreated(sync);
-    const deletedSub = processor.onSurfaceDeleted(sync);
+    const createdSub = processor.onSurfaceCreated(syncSurfaces);
+    const deletedSub = processor.onSurfaceDeleted(syncSurfaces);
     return () => {
       createdSub.unsubscribe();
       deletedSub.unsubscribe();
     };
-  }, [processor]);
+  }, [processor, syncSurfaces]);
 
   const clearSurfaces = useCallback(() => {
-    applyMessages(processor, []);
+    applyMessages([], true);
     setError(null);
     setRunStatus(null);
     setToolProgress(null);
     setSelectedId(null);
     setSlotCaption(null);
     setCurrentStep(null);
-  }, [processor, applyMessages]);
+  }, [applyMessages]);
 
   const handleUtilizationEvent = useCallback((event: StreamUtilizationEvent) => {
     switch (event.type) {
@@ -207,10 +203,17 @@ export function App() {
         setRunStatus('Run failed');
         break;
       case 'toolProgress': {
-        const payload = event.data as { toolName?: string; phase?: string };
-        if (payload.toolName) {
-          const phaseLabel = payload.phase === 'end' ? 'finished' : 'running';
-          setToolProgress(`${payload.toolName} ${phaseLabel}`);
+        if (event.data !== null && typeof event.data === 'object') {
+          const toolName = 'toolName' in event.data && typeof event.data.toolName === 'string'
+            ? event.data.toolName
+            : undefined;
+          const phase = 'phase' in event.data && typeof event.data.phase === 'string'
+            ? event.data.phase
+            : undefined;
+          if (toolName) {
+            const phaseLabel = phase === 'end' ? 'finished' : 'running';
+            setToolProgress(`${toolName} ${phaseLabel}`);
+          }
         }
         break;
       }
@@ -227,7 +230,7 @@ export function App() {
     }
     setLoading(true);
     setError(null);
-    applyMessages(processor, []);
+    applyMessages([], true);
 
     let streamFailed = false;
     try {
@@ -235,8 +238,8 @@ export function App() {
         content,
         (message) => {
           try {
-            processor.processMessages([message as A2uiMessage]);
-            setSurfaces(Array.from(processor.model.surfacesMap.values()));
+            processor.processMessages([message]);
+            syncSurfaces();
           } catch (processingError) {
             const detail = processingError instanceof Error
               ? processingError.message
@@ -257,17 +260,15 @@ export function App() {
       );
 
       if (!streamFailed && record.dataModelSeeds) {
-        processor.processMessages(
-          applyDataModelSeeds(record.dataModelSeeds) as unknown as A2uiMessage[],
-        );
-        setSurfaces(Array.from(processor.model.surfacesMap.values()));
+        processor.processMessages(applyDataModelSeeds(record.dataModelSeeds));
+        syncSurfaces();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setLoading(false);
     }
-  }, [processor, applyMessages, handleUtilizationEvent]);
+  }, [processor, applyMessages, handleUtilizationEvent, syncSurfaces]);
   composeRecordRef.current = composeRecord;
 
   const openRecord = useCallback(async (record: DemoRecord) => {
@@ -279,20 +280,20 @@ export function App() {
     setToolProgress(null);
     setRunStatus(null);
     setCurrentStep('brief');
-    applyMessages(processor, []);
+    applyMessages([], true);
     setLoading(true);
 
     try {
       const surface = await fetchDemoSurface(record.id);
-      applyMessages(processor, surface.messages as unknown as A2uiMessage[]);
+      applyMessages(surface.messages, true);
       setSlotCaption(surface.caption);
-      setCurrentStep(surface.step ?? 'brief');
+      setCurrentStep(surface.step);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open record');
     } finally {
       setLoading(false);
     }
-  }, [loading, processor, applyMessages]);
+  }, [loading, applyMessages]);
 
   const records = demoInfo?.records ?? [];
   const currentStepIndex = demoInfo?.steps?.findIndex((item) => item.id === currentStep) ?? -1;
