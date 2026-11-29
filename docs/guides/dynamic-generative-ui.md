@@ -21,7 +21,7 @@ Dynamic mode always produces the same envelope sequence as template mode:
 2. `updateComponents` — flat adjacency-list components (`"component":"Text"` + sibling props); root id must be `"root"`
 3. `updateDataModel` (optional) — `path` + JSON `value`
 
-The runtime pins `catalogId` from request negotiation (`a2uiClientCapabilities.supportedCatalogIds`). Planner tool args may include a `surfaceId` hint; the negotiated client surface id wins.
+The runtime sets `catalogId` from request negotiation (`a2uiClientCapabilities.supportedCatalogIds`). Planner tool args may include a `surfaceId` hint. The negotiated client surface id wins.
 
 Dynamic values are native JSON or `{"path":"/..."}` — not BoundValue wrappers.
 

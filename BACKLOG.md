@@ -82,7 +82,7 @@ Near-term **execution order stays locked** (see header). This section only expla
 | **Generate / govern / execute** ✅ | Catalog-aware planner context, action allow-list, application policy — not another agent framework |
 | **Central `2.2.0`** ✅ | Closes the v0.9.1 product line (architecture + generate/govern/execute). GitHub Release / Maven Central after this cut |
 | **MVP demo (sample apps)** ✅ | Sample slot in `apps/`: compose then assemble — [ADR 002](docs/adr/002-in-product-surfaces.md) |
-| **A2UI v1.0 actions / functions** ✅ | v1.0 wire, event vs function, idempotency, routing meters — **`3.0.0`** line on `main`; Central release pending ([ADR 004](docs/adr/004-action-and-function-identity.md)) |
+| **A2UI v1.0 actions / functions** ✅ | v1.0 wire, event vs function, idempotency, routing meters. Library **`3.0.0`**. The GitHub release tag `3.0.0` on `main` publishes the three library artifacts ([ADR 004](docs/adr/004-action-and-function-identity.md)) |
 | **v1.0 Current function routing** ✅ | Required ingress `catalogId`, forwarded `rendererOnly` calls run a registered bean, nested `callRendererFunction` caller check ([ADR 004](docs/adr/004-action-and-function-identity.md); upstream [#3735](https://github.com/a2ui-project/a2ui/pull/3735), [#4336](https://github.com/a2ui-project/a2ui/pull/4336)) |
 | **v1.0 web demo (`fe-a2ui-demo`)** ✅ | Sample client on `@a2ui/react` / `@a2ui/web_core` 0.16.1 (PR #50). Library tests do not cover demo apps. |
 | **Verification framework** | Merge gate, review guide, risk tiers — [ADR 005](docs/adr/005-verification-framework.md) accepted; [plan](docs/plans/verification-framework.md) |
@@ -474,7 +474,7 @@ Next: **Verification framework** (below), then parallel two-hop generation.
 
 ## Done — A2UI v1.0 actions / functions
 
-**Status:** ✅ Merged to `main` as the **`3.0.0`** line (hard cutover, same pattern as **`2.0.0`** for v0.9.1). Maven Central **`3.0.0`** release pending.  
+**Status:** ✅ On `main` as library **`3.0.0`** (hard cutover, same pattern as **`2.0.0`** for v0.9.1). Publishing the GitHub release tag `3.0.0` on `main` runs `.github/workflows/publish-packages.yml`.  
 **Docs:** [ADR 004](docs/adr/004-action-and-function-identity.md) · [Migrating to v1.0](docs/guides/migrating-to-v1.0.md)  
 **Protocol:** A2UI **v1.0** ([spec](https://a2ui.org/specification/v1.0-a2ui/), [versions.json](https://a2ui.org/specification/versions.json) status **current**). Pin: upstream commit `7a776e7a4` as shipped in `@a2ui/web_core` / `@a2ui/react` 0.16.1. Envelope `version` const is **`1.0`**, not `v1.0`. The **`2.x`** line remains v0.9.1 for builders who have not moved.  
 **Does not reopen** [ADR 001](docs/adr/001-streaming-surface-generation.md) / [ADR 002](docs/adr/002-in-product-surfaces.md) / [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md): native SSE, fail-fast, in-product surfaces, catalog-scoped validation stay.
@@ -536,7 +536,7 @@ Own plan file if starting.
 
 ## Later — residual runtime maturity
 
-Items below stay **after** parallel two-hop (or never, if they fail the extension filter). **A2UI v1.0 actions / functions** ✅ merged on `main` as the **`3.0.0`** line (Central release pending). **Parallel two-hop generation** is Next (above).
+Items below stay **after** parallel two-hop (or never, if they fail the extension filter). **A2UI v1.0 actions / functions** ✅ is library **`3.0.0`** on `main`. **Verification framework** is Next, then parallel two-hop generation.
 
 **Sequencing (locked):** parallel two-hop generation (Next) → host compose tools (facts hop) → Spring AI 2.1 / Boot 4 upgrade → progressive rendering. Facts hop vs the upgrade: **TBD by Kutay**. The upgrade before progressive rendering is decided (tool-argument deltas). The facts hop adds wall-clock to `POST /a2ui/surface/stream`; do not stack it on serial hops.
 
