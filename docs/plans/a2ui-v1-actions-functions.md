@@ -1,6 +1,6 @@
 # A2UI v1.0 actions / functions
 
-**Status:** implemented on `cursor/a2ui-v1-actions-functions-6e50` (stacked on `cursor/a2ui-v1-action-identity-ab47`). Not on `main`. The `2.x` line is not retargeted.
+**Status:** shipped on `main` (`3.0.0` line). The `2.x` line is not retargeted. Fold this file into ADR 004 and delete per `.cursor/rules/docs-plans.mdc` when the maintainer records the outcome.
 **Branch:** `cursor/a2ui-v1-actions-functions-6e50`.
 **Backlog:** [A2UI v1.0 actions / functions](../../BACKLOG.md#done--a2ui-v10-actions--functions)
 **Library:** `3.0.0` candidate. Hard cutover. Envelope `"version": "1.0"`.

@@ -1,7 +1,7 @@
 # Verification framework
 
-**Status:** proposed, not started (design in [ADR 005](../adr/005-verification-framework.md))
-**Branch:** design on `cursor/verification-framework-adr-8c69` (stacked on PR #40, `cursor/ingress-dedupe-slot-guardrail-45a1`). Each step below is its own PR.
+**Status:** accepted, not started (design confirmed in [ADR 005](../adr/005-verification-framework.md))
+**Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
 ## In
@@ -15,7 +15,7 @@
 - An evaluation layer, an LLM-as-judge, or scored benchmarks (ADR 005 decision 1).
 - Runtime behavior, wire, or public API changes. A layer that finds a product bug reports it, and the fix is a separate PR with its own guardrail.
 - Mutation testing and coverage thresholds.
-- Browser end-to-end before a web v1.0 renderer exists (ADR 004, confirmation 5).
+- Browser end-to-end tests against demo apps in the library suite.
 
 ## Constraints
 
@@ -31,9 +31,9 @@ Steps are ordered by risk removed first, then by how much model-assisted work th
 
 ### 1. Run CI on every pull request
 
-- **Goal:** stacked PRs get a CI run. Today `ci.yml` filters `pull_request` to base `main`, and PRs #37 to #40 never ran CI.
+- **Goal:** every pull request gets a CI run, not only those targeting `main`. Today `ci.yml` under `pull_request` lists `branches: [main]`, so PRs whose base is another feature branch may not run Actions (PR #48 noted this while stacked). PRs **targeting `main` already run CI** (for example #47, #48, #50, each with a successful `build (21)` check).
 - **Files:** `.github/workflows/ci.yml`. Remove the `branches` filter under `pull_request`. Remove the `mvn test` step, because `mvn verify` runs the same tests again.
-- **Acceptance:** the PR shows one CI run with one test pass of 387 tests (or the count on its base). A PR based on another feature branch shows a CI check. GitHub may read the trigger from the base branch. If no run appears on the PR itself, the check passes on the first stacked PR after merge.
+- **Acceptance:** the PR shows one CI run with one `mvn verify` pass and per-module test counts on the current `main` head. A PR based on another feature branch shows a CI check after the trigger change. Until then, evidence from a PR targeting `main` or a local `mvn verify` on the stack head remains valid.
 - **Model:** small. **Cost risk:** low.
 
 ### 2. Add the merge-gate rule and the PR template
@@ -120,15 +120,14 @@ Steps are ordered by risk removed first, then by how much model-assisted work th
 
 ### Later, gated
 
-- **Browser end-to-end.** Turn on `V1WebRendererE2ETest` with Playwright for Java (owner approval) once a web v1.0 renderer can post a valid `action`. Path-filter the CI job to FE and wire changes.
-- **Spotless.** One mechanical PR runs `mvn spotless:apply` and binds `spotless:check` to `verify`, after the open stack merges. It exceeds the 400-line cap by nature. Or drop Spotless (ADR 005, confirmation 6).
+- **Spotless.** One mechanical PR runs `mvn spotless:apply` and binds `spotless:check` to `verify`, after conflicting open stacks clear. It exceeds the 400-line cap by nature. Or drop Spotless (ADR 005, confirmation 6).
 - **Live prompt smoke.** A manual script that runs fixed intents against a live provider and prints the validation meters, for PRs that change `DynamicA2UiPromptProvider` or the `renderA2Ui` schema.
 - **Portable user-level skill.** After three PRs have used the merge gate, copy the checklist, review guide, and tier table into a user-level skill for other repositories.
 - **First maintenance passes.** `maintain-verification-skill` at the first release cut after step 11. `maintain-formal-verification-skill` on the first PR that touches the step 9 coverage record.
 
 ## Done
 
-- [ ] ADR 005 accepted by the owner
+- [x] ADR 005 accepted by the owner
 - [ ] Steps 1 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

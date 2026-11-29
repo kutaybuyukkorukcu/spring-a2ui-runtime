@@ -299,9 +299,7 @@ Vendor, at the pinned commit, `specification/v1_0/json/{renderer_to_agent,agent_
 
 **Browser**
 
-One showcase + Vite test (`apps/be-transform-showcase` and `apps/fe-a2ui-demo`) only if the FE can mount a **web** v1.0 renderer that renders a surface and POSTs an `action` validating against `renderer_to_agent.json`.
-
-As of 2026-11-28, the [renderer SDKs page](https://a2ui.org/concepts/sdks/#renderer-sdk) lists React, Lit, and Angular v1.0 implementations. `@a2ui/web_core` and `@a2ui/react` **0.16.1** (pin commit `7a776e7a4`) publish v1.0 paths and post `{"version":"1.0","action":{...}}` with unified outbound handling. `apps/fe-a2ui-demo` uses that renderer. `V1WebRendererE2ETest` stays disabled until ADR 005 confirmation 7 allows Playwright for Java. `@a2ui/react/v0_9` against v1.0 envelopes is not a passing e2e.
+The library suite does not run browser tests against demo apps. Hosts prove renderer integration in their own FE. Manual proof for the sample client uses `apps/fe-a2ui-demo` with `@a2ui/react` / `@a2ui/web_core` **0.16.1** when the owner names `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`). `@a2ui/react/v0_9` against v1.0 envelopes is not a passing client.
 
 **2.x regression**
 
@@ -354,7 +352,7 @@ Decided for the v1.0 Current pin:
 6. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes, and `A2UiActionResponse` is gone on 3.0.0.
 7. Idempotency state is process-local. No shared cache.
 8. The envelope version const is `1.0`, matching the schema, not `v1.0`.
-9. `3.0.0` is not blocked on published web renderers. `fe-a2ui-demo` runs `@a2ui/react` 0.16.1. The Vite e2e skips until Playwright is approved.
+9. `3.0.0` is not blocked on published web renderers. `fe-a2ui-demo` runs `@a2ui/react` 0.16.1. Browser checks stay outside `mvn verify`.
 10. `POST /a2ui/actions` stays the only renderer→agent ingress.
 
 ## References

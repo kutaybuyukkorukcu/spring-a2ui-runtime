@@ -104,7 +104,7 @@ To ask the frontend to run a function, return `callRendererFunction` (or emit it
 
 ## Frontend
 
-`apps/fe-a2ui-demo` pins `@a2ui/react` and `@a2ui/web_core` **0.16.1**. `MessageProcessor` is constructed with `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1` and `unifiedOutbound: true`. The outbound listener posts the renderer's envelope unchanged: an action is `{"version":"1.0","action":...}`, and `callAgentFunction` / `rendererFunctionResponse` use the same POST. Data-model seeds the demo applies after compose are `updateDataModel` messages with `"version":"1.0"`. `V1WebRendererE2ETest` stays skipped until [ADR 005](../adr/005-verification-framework.md) confirmation 7 allows Playwright for Java.
+`apps/fe-a2ui-demo` pins `@a2ui/react` and `@a2ui/web_core` **0.16.1**. `MessageProcessor` is constructed with `basicCatalog` from `@a2ui/web_core/catalogs/basic/v1` and `unifiedOutbound: true`. The outbound listener posts the renderer's envelope unchanged: an action is `{"version":"1.0","action":...}`, and `callAgentFunction` / `rendererFunctionResponse` use the same POST. Data-model seeds the demo applies after compose are `updateDataModel` messages with `"version":"1.0"`. The sample client is not part of `mvn verify`; use it for manual smoke when the owner names `mvp-demo-fe`.
 
 ## Stay on 2.x
 

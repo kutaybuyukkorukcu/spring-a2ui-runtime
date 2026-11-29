@@ -1,6 +1,6 @@
 # ADR 005: Verification framework and merge gate
 
-| Status | Proposed |
+| Status | Accepted |
 |--------|----------|
 | Date | 2026-11-02 |
 | Deciders | spring-a2ui maintainers |
@@ -21,7 +21,7 @@ Merges rest on deterministic evidence and a consistent, scalable way to run any 
 | `a2ui-runtime-core` | 150 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `7a776e7a4` against the vendored schemas, plus hand-built `CallRendererFunction`, `AgentFunctionResponse`, and `CreateSurface` / `UpdateComponents` messages. |
 | `a2ui-runtime-spring-starter` | 16 | Auto-configuration and policy unit tests. |
 | `a2ui-runtime-spring-web-starter` | 187 | Spring integration tests over MockMvc with a Mockito `ChatModel` / `ChatClient` (`A2UiTestConfiguration`). `ForcedToolChoiceWireTest` captures the provider request body with a JDK `HttpServer`. `A2UiIngressIdempotencyTest` covers single-flight and the 30-second waiter timeout. `A2UiIngressDeduperReleaseTest` is a reflective check that no non-private deduper method can claim a slot without a work callback. |
-| `a2ui-showcase-host` | 34 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `ArchitectureRulesTest` has three ArchUnit rules, all scoped to `com.kutaybuyukkorukcu.a2ui.showcase`. `V1WebRendererE2ETest` is disabled until a web v1.0 renderer exists (ADR 004). |
+| `a2ui-showcase-host` | 33 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `ArchitectureRulesTest` has three ArchUnit rules, all scoped to `com.kutaybuyukkorukcu.a2ui.showcase`. Library verification does not include demo-app browser tests. |
 
 ### What it missed
 
@@ -36,7 +36,7 @@ A large-model review of PR #39 found problems after `mvn verify` was green:
 
 The repository has other gaps of the same kind:
 
-- `.github/workflows/ci.yml` runs only for pull requests whose base is `main`. Stacked PRs #37, #38, #39, and #40 have no CI run. Only the owner's local `mvn verify` or the agent's own run covered them.
+- `.github/workflows/ci.yml` runs on `pull_request` when the **base branch is `main`** (see PRs #47, #48, #50). A PR whose base is another feature branch does not match that filter and may show no workflow run until it targets `main`. Older stacked work (#37–#40) predates that pattern. Step 1 of the [phased plan](../plans/verification-framework.md) widens the trigger to every pull request.
 - CI runs `mvn test` and then `mvn verify`. There is no Failsafe split, so the second step runs every test again.
 - `CONTRIBUTING.md` says "Formatting is enforced with Spotless." The Spotless plugin has no execution bound to a phase and CI does not call it. `mvn spotless:check` fails today on all 50 Java files in `a2ui-runtime-core`.
 - `apps/fe-a2ui-demo` has an `eslint` script and no tests. CI does not build it.
@@ -76,7 +76,7 @@ Each layer has one question it answers. A layer is listed even when it does not 
 | Formal verification (optional) | Can any order of steps break the dedupe promise, within stated bounds? | None | One small model of the dedupe slot states, generated with pstack `create-formal-verification-skill`. Run when its covered files change, not on every PR. |
 | Guardrail lints | Does the build reject a pattern that caused a past bug? | Reflective deduper check; ArchUnit on showcase packages only | ArchUnit rules over `com.kutaybuyukkorukcu.a2ui.runtime..` from the showcase test module, which already has ArchUnit and depends on every library module. Each rule cites the bug or decision it encodes (per `.cursor/rules/guardrails.mdc`). |
 | Docs accuracy | Do names, error codes, defaults, and versions in docs match the code? | Reviewer reading | A JUnit test that reads Markdown and fails on a backticked `A2Ui*` type, or an error code, that does not exist in code. Upstream claims carry a date and a link. |
-| Real browser end-to-end | Does a real renderer in a real browser render our surface and post an action the backend accepts? | `V1WebRendererE2ETest` disabled | Stays gated on a web v1.0 renderer (ADR 004, confirmation 5). Until then, a cloud agent can record a browser proof only when the owner names `mvp-demo-host` / `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`). |
+| Real browser end-to-end | Does a real renderer in a real browser render our surface and post an action the backend accepts? | Out of scope for the library suite | Not a CI gate. `mvn verify` covers library modules only. A cloud agent may record a manual demo proof when the owner names `mvp-demo-host` / `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`). |
 
 ### What runs where
 
@@ -89,7 +89,7 @@ Compute is CPU time on a laptop, a cloud agent VM, or GitHub Actions. Standard G
 | Formal verification | Optional | When a PR touches covered files | Not at first. A later CI step may only flag that covered files changed. | None to run. Building and updating the model is medium-to-large model work. |
 | Stored model responses | Inside `mvn verify` | Inside `mvn verify` | Yes | None in CI. Recording costs provider tokens once, on the owner's key. |
 | Live prompt smoke | Owner's choice | Only with an owner-provided key | Never | Provider tokens on the owner's key. No Cursor model usage beyond starting the run. |
-| Real browser end-to-end | Optional | Only when the owner names the demo apps | Later, path-filtered to FE and wire changes, once a v1.0 web renderer exists | Small model for a scripted run; screen recording review costs more. |
+| Real browser end-to-end | Optional | Only when the owner names the demo apps | Never in CI | Small model for a scripted run; screen recording review costs more. |
 | Model review of the PR | Never required | See the review policy below | Never | Scoped by risk tier; one pass per tier 3 stack at most. |
 
 ### Merge gate checklist
@@ -138,7 +138,7 @@ Tier 0 to 3, the reason, and the review that was done.
 
 ### Risk-tiered review policy
 
-Review depth follows from the way of work: deterministic gates carry most merges, and model-assisted review adds depth only where risk outruns what tests and lints already prove. A large-model pass belongs on changes that touch state tests reach poorly, or a promise a host cannot easily work around. The PR #39 blocker was concurrency in the ingress path. The idempotency and schema findings were contract rules. None of them were in leaf logic.
+Review depth follows from the way of work: the same risk tiers and review guide apply to **any phased plan** in this repository, not only the verification framework. Deterministic gates carry most merges. Model-assisted review adds depth only where risk outruns what tests and lints already prove. A large-model pass belongs on changes that touch state tests reach poorly, or a promise a host cannot easily work around. The PR #39 blocker was concurrency in the ingress path. The idempotency and schema findings were contract rules. None of them were in leaf logic.
 
 PR #39 (A2UI v1.0 actions and functions: concurrency, idempotency, release cut) was the first tier 3 change in this repository. It received one large-model review before merge. That review found the dedupe-slot blocker and the contract and docs gaps that green `mvn verify` had missed.
 
@@ -207,28 +207,28 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 
 **Formal verification on every PR.** The model is useful when its covered files change. Running it otherwise spends time on a fixed answer.
 
-**Browser end-to-end on the v0.9 demo against the v1.0 backend.** ADR 004 already rejects `@a2ui/react/v0_9` against v1.0 envelopes as a passing end-to-end.
+**Browser end-to-end in the library test suite against demo apps.** ADR 004 already rejects `@a2ui/react/v0_9` against v1.0 envelopes as a passing client. Showcase and Vite sample apps are not in `mvn verify`.
 
 ## Consequences
 
 - Every PR body gets longer by one section. The owner reads that section instead of the diff for tiers 0 and 1.
-- Stacked PRs get CI. A stack's base branch must build on its own.
+- Step 1 of the phased plan runs CI on every pull request. Until then, PRs targeting `main` already get CI; stacked PRs on a feature base may not until they target `main`.
 - Dropping the extra `mvn test` step removes the second full test run in CI. No job depends on the `test` step alone today.
-- New dependencies need owner approval: a property-testing library (for example jqwik), a model checker (for example TLA+ tools), and a browser driver (for example Playwright for Java). Each is test-scoped or a local tool, and none ships in a published module.
+- New dependencies need owner approval: a property-testing library (for example jqwik) and a model checker (for example TLA+ tools). Each is test-scoped or a local tool, and none ships in a published module.
 - The Spotless claim in `CONTRIBUTING.md` is false today. Either the claim changes, or one formatting PR reformats the code and binds `spotless:check` to `verify`. A mass reformat conflicts with every open PR, so it waits until the open stack merges.
 - Prompt or tool-schema changes can still lower model output quality without failing any gate. The live prompt smoke is the owner's optional check for that.
 
 ## Confirmation
 
-The owner should confirm these before the first implementation PR merges:
+Confirmed by the maintainer (2026-11-29). These gate the first implementation PR from [the phased plan](../plans/verification-framework.md):
 
 1. Only deterministic verification gates merges. The runtime ships no evaluation layer. The live prompt smoke is manual, optional, and reports meter counts only.
-2. CI runs on every pull request, whatever its base, and runs `mvn verify` once.
+2. CI runs on every pull request, whatever its base, and runs `mvn verify` once (step 1; today CI runs only when the PR base is `main`).
 3. The review guide is required in every PR body, and a CI check enforces its headings after the template has been used for a while.
-4. The risk tiers and matching review depth: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one large-model pass per stack for tier 3 (precedent: PR #39 before merge).
+4. The risk tiers and matching review depth scale with change risk for every plan step: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one large-model pass per stack for tier 3 (precedent: PR #39 before merge).
 5. The failing-before rule: each new test shows its failing output before the fix, in the PR body.
-6. Spotless: fix the `CONTRIBUTING.md` claim now, and reformat plus enforce after the open stack merges. The other option is to drop Spotless.
-7. New test-scoped dependencies or local tools, each approved in its own PR: jqwik for property tests, TLA+ tools for the dedupe model, and Playwright for Java once a v1.0 web renderer exists.
+6. Spotless: fix the `CONTRIBUTING.md` claim now, and reformat plus enforce when no conflicting open stack remains. The other option is to drop Spotless.
+7. New test-scoped dependencies or local tools, each approved in its own PR: jqwik for property tests and TLA+ tools for the dedupe model. No Playwright or other demo-browser driver in the library suite.
 8. Stored model responses on the `3.0.0` line: rebase PR #32 or record a new corpus against v1.0. Recording needs the owner's provider key.
 9. The showcase gains a keyless profile with a scripted model, so the repo-local verification skill can drive it without an API key. This touches `apps/be-transform-showcase`, not a library module.
 
