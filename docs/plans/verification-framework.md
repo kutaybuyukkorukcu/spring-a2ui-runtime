@@ -22,7 +22,7 @@
 - No new dependency without owner approval in that PR's "Decisions for the owner".
 - `mvn verify` stays near its current time (35 to 50 seconds on a cloud agent). A layer that adds more than 30 seconds says so in its review guide.
 - `mvp-demo-host` and `mvp-demo-fe` run only when the owner names them (`.cursor/rules/work-lanes.mdc`).
-- Model sizes follow `.cursor/rules/work-lanes.mdc`. **Small** means mechanical work for `composer-2.5`. **Medium** means the implementer is still `composer-2.5`, but what to assert is settled on the design lane first.
+- Model lanes follow `.cursor/rules/work-lanes.mdc`. **Small** means mechanical work for `composer-2.5`. **Medium** means the implementer is still `composer-2.5`, but what to assert is settled on the design lane (`claude-fable-5-2`) first. **Tier 3** means `composer-2.5` implements and `claude-opus-5-5` cross-checks once per stack.
 - Steps order by risk removed before parallel two-hop adds compose threads. Model lane follows `.cursor/rules/work-lanes.mdc`. CI minutes are free on this public repository.
 
 ## Order

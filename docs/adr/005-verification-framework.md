@@ -147,13 +147,13 @@ PR #39 (A2UI v1.0 actions and functions: concurrency, idempotency, release cut) 
 | 0 | Docs, plans, comments, CI wording, formatting only | No model review. The docs-accuracy check and the review guide are enough. |
 | 1 | Logic inside one class or module, behind existing tests, with no change to the wire, public API, schemas, or shared state | The authoring agent runs pstack `blast-radius` on a small model and puts the one safety fact in the review guide. No separate reviewer. |
 | 2 | Public API, wire shape, error codes, HTTP status, vendored schemas, catalog validation, auto-configuration defaults, or docs that state those contracts | One review pass by a medium model, scoped to the files in "Read these files" and the ADR the PR implements. Findings count only when a run proves them. |
-| 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | One large-model pass with pstack `interrogate` or `blast-radius`, scoped to the diff and its blast radius. Only findings proven by a run survive. When a fix round follows, the next review reads only the new delta. |
+| 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | Implementation on `composer-2.5`, then one `claude-opus-5-5` review pass with pstack `interrogate` or `blast-radius`, scoped to the diff and its blast radius (`.cursor/rules/work-lanes.mdc`). Only findings proven by a run survive. When a fix round follows, the next review reads only the new delta. |
 
 The tier is the highest tier any changed file falls into. The authoring agent proposes it in the review guide, and the owner can raise it.
 
 Review discipline (same for every plan step and every stack):
 
-- Run at most one large-model review per stack of PRs. Run it on the PR that carries the tier 3 change, not on every PR in the stack.
+- Run at most one `claude-opus-5-5` review per stack of PRs. Run it on the PR that carries the tier 3 change, not on every PR in the stack.
 - Never re-review a whole stack after a fix. Review the fix commit.
 - Do not run multi-model `arena` reviews on ordinary PRs. Keep them for a release cut, and only if the owner asks.
 - Prefer deterministic checks that remove a whole class of finding over reviews that find one instance. The docs-accuracy test and the schema `$ref` test are examples.
@@ -225,7 +225,7 @@ Confirmed by the maintainer (2026-11-29). These gate the first implementation PR
 1. Only deterministic verification gates merges. The runtime ships no evaluation layer. The live prompt smoke is manual, optional, and reports meter counts only.
 2. CI runs on every pull request, whatever its base, and runs `mvn verify` once (step 1; today CI runs only when the PR base is `main`).
 3. The review guide is required in every PR body, and a CI check enforces its headings after the template has been used for a while.
-4. The risk tiers and matching review depth scale with change risk for every plan step: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one large-model pass per stack for tier 3 (precedent: PR #39 before merge).
+4. The risk tiers and matching review depth scale with change risk for every plan step: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one `claude-opus-5-5` pass per stack for tier 3 after `composer-2.5` implements (precedent: PR #39 before merge; model lanes in `.cursor/rules/work-lanes.mdc`).
 5. The failing-before rule: each new test shows its failing output before the fix, in the PR body.
 6. Spotless: fix the `CONTRIBUTING.md` claim now, and reformat plus enforce when no conflicting open stack remains. The other option is to drop Spotless.
 7. New test-scoped dependencies or local tools, each approved in its own PR: jqwik for property tests and TLA+ tools for the dedupe model. No Playwright or other demo-browser driver in the library suite.

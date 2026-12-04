@@ -11,15 +11,20 @@ Never select Fast, and never pass a model slug that contains `fast`.
 
 | Level | Model | Where it runs |
 |-------|--------|----------------|
-| Design, architecture, and brainstorming | `grok-4.7-high` | Here |
+| Design, architecture, brainstorming, and thinking/planning | `claude-fable-5-2` | Here |
 | Implementation of an accepted design, and bug fixes | `composer-2.5` | Subagent |
 | Chores (tests, git, GitHub Actions, commits, pull requests, validation, translation, formatting) | `composer-2.5` | Subagent |
+| Critical / tier 3 changes (ADR 005 risk tier 3) | `composer-2.5` implements; `claude-opus-5-5` cross-checks | Subagent, then review pass |
+
+When Fable is near its usage limit, use `grok-4.7-high` for the design lane instead. Grok models may draw from a separate usage pool.
 
 Composer 2.5 standard is the cheapest model these agents can run. Chores use it. A Fast variant costs more, so it is never a cheaper substitute.
 
 Launch a general-purpose subagent for implementation, bug fixes, and chores, and pass `composer-2.5`. Hand it the goal, the decision, and the files. Let it decide the steps.
 
-Design, architecture, and brainstorming stay on Grok 4.7 high: trade-offs, shape, and the words in `docs/adr/` and `CONTEXT.md`. A settled design is what implementation receives.
+Design, architecture, brainstorming, and thinking/planning stay on Fable: trade-offs, shape, and the words in `docs/adr/` and `CONTEXT.md`. A settled design is what implementation receives.
+
+Tier 3 work still implements on Composer 2.5. After implementation, run one `claude-opus-5-5` review scoped to the diff and blast radius (pstack `interrogate` or `blast-radius`). Run it at most once per stack, on the PR that carries the tier 3 change. A fix round reviews only the fix delta.
 
 Commits use a conventional prefix (`feat`, `fix`, `docs`, `chore`, `refactor`) and a subject that says why.
 
