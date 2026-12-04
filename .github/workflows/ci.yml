@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   build:
@@ -22,8 +21,5 @@ jobs:
           distribution: temurin
           cache: maven
 
-      - name: Run tests
-        run: mvn test -B -ntp
-
-      - name: Run integration tests
+      - name: Verify
         run: mvn verify -B -ntp
