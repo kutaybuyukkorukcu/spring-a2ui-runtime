@@ -36,8 +36,8 @@ A large-model review of PR #39 found problems after `mvn verify` was green:
 
 The repository has other gaps of the same kind:
 
-- `.github/workflows/ci.yml` runs on `pull_request` when the **base branch is `main`** (see PRs #47, #48, #50). A PR whose base is another feature branch does not match that filter and may show no workflow run until it targets `main`. Older stacked work (#37–#40) predates that pattern. Step 1 of the [phased plan](../plans/verification-framework.md) widens the trigger to every pull request.
-- CI runs `mvn test` and then `mvn verify`. There is no Failsafe split, so the second step runs every test again.
+- `.github/workflows/ci.yml` used to run on `pull_request` only when the base branch was `main` (see PRs #47, #48, #50). A PR whose base was another feature branch did not match that filter. Older stacked work (#37 to #40) predates that pattern. Step 1 of the [phased plan](../plans/verification-framework.md) removes the `branches` filter under `pull_request` and runs `mvn verify` once. A push to `main` still runs CI.
+- CI used to run `mvn test` and then `mvn verify`. There is no Failsafe split, so the second step ran every test again. Step 1 leaves one `mvn verify`.
 - `CONTRIBUTING.md` says "Formatting is enforced with Spotless." The Spotless plugin has no execution bound to a phase and CI does not call it. `mvn spotless:check` fails today on all 50 Java files in `a2ui-runtime-core`.
 - `apps/fe-a2ui-demo` has an `eslint` script and no tests. CI does not build it.
 - JaCoCo writes a report and enforces no threshold.
@@ -90,7 +90,7 @@ Compute is CPU time on a laptop, a cloud agent VM, or GitHub Actions. Standard G
 | Stored model responses | Inside `mvn verify` | Inside `mvn verify` | Yes | None in CI. Recording costs provider tokens once, on the owner's key. |
 | Live prompt smoke | Owner's choice | Only with an owner-provided key | Never | Provider tokens on the owner's key. No Cursor model usage beyond starting the run. |
 | Real browser end-to-end | Optional | Only when the owner names the demo apps | Never in CI | Small model for a scripted run; screen recording review costs more. |
-| Model review of the PR | Never required | See the review policy below | Never | Scoped by risk tier; one pass per tier 3 stack at most. |
+| Model review of the PR | Never required | See the review policy below | Never | Scoped by risk tier. One `claude-opus-5-5` cross-check per tier 3 stack at most. |
 
 ### Merge gate checklist
 
@@ -138,7 +138,7 @@ Tier 0 to 3, the reason, and the review that was done.
 
 ### Risk-tiered review policy
 
-Review depth follows from the way of work: the same risk tiers and review guide apply to **any phased plan** in this repository, not only the verification framework. Deterministic gates carry most merges. Model-assisted review adds depth only where risk outruns what tests and lints already prove. A large-model pass belongs on changes that touch state tests reach poorly, or a promise a host cannot easily work around. The PR #39 blocker was concurrency in the ingress path. The idempotency and schema findings were contract rules. None of them were in leaf logic.
+Review depth follows from the way of work: the same risk tiers and review guide apply to **any phased plan** in this repository, not only the verification framework. Deterministic gates carry most merges. Model-assisted review adds depth only where risk outruns what tests and lints already prove. Use a `claude-opus-5-5` cross-check when a change touches state that tests reach poorly, or when it changes a promise a host cannot easily work around. The PR #39 blocker was concurrency in the ingress path. The idempotency and schema findings were contract rules. None of them were in leaf logic.
 
 PR #39 (A2UI v1.0 actions and functions: concurrency, idempotency, release cut) was the first tier 3 change in this repository. It received one large-model review before merge. That review found the dedupe-slot blocker and the contract and docs gaps that green `mvn verify` had missed.
 
@@ -147,13 +147,13 @@ PR #39 (A2UI v1.0 actions and functions: concurrency, idempotency, release cut) 
 | 0 | Docs, plans, comments, CI wording, formatting only | No model review. The docs-accuracy check and the review guide are enough. |
 | 1 | Logic inside one class or module, behind existing tests, with no change to the wire, public API, schemas, or shared state | The authoring agent runs pstack `blast-radius` on a small model and puts the one safety fact in the review guide. No separate reviewer. |
 | 2 | Public API, wire shape, error codes, HTTP status, vendored schemas, catalog validation, auto-configuration defaults, or docs that state those contracts | One review pass by a medium model, scoped to the files in "Read these files" and the ADR the PR implements. Findings count only when a run proves them. |
-| 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | One large-model pass with pstack `interrogate` or `blast-radius`, scoped to the diff and its blast radius. Only findings proven by a run survive. When a fix round follows, the next review reads only the new delta. |
+| 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | One `claude-opus-5-5` cross-check with pstack `interrogate` or `blast-radius`, scoped to the diff and its blast radius. Only findings proven by a run survive. When a fix round follows, the next review reads only the new delta. |
 
 The tier is the highest tier any changed file falls into. The authoring agent proposes it in the review guide, and the owner can raise it.
 
 Review discipline (same for every plan step and every stack):
 
-- Run at most one large-model review per stack of PRs. Run it on the PR that carries the tier 3 change, not on every PR in the stack.
+- Run at most one `claude-opus-5-5` cross-check per stack of PRs. Run it on the PR that carries the tier 3 change.
 - Never re-review a whole stack after a fix. Review the fix commit.
 - Do not run multi-model `arena` reviews on ordinary PRs. Keep them for a release cut, and only if the owner asks.
 - Prefer deterministic checks that remove a whole class of finding over reviews that find one instance. The docs-accuracy test and the schema `$ref` test are examples.
@@ -176,7 +176,7 @@ Repository-specific:
 |----------|------|---------|
 | Merge-gate rule | `.cursor/rules/merge-gate.mdc` (`alwaysApply`) | Tells every agent the checklist, the review-guide headings, and how to pick a risk tier. |
 | PR template | `.github/pull_request_template.md` | The review-guide headings, so a human-opened PR has the same shape. |
-| CI trigger and steps | `.github/workflows/ci.yml` | Run on every pull request, whatever its base. Run one `mvn verify`. Later, a check that the PR body has the review-guide headings, and a path-filtered browser job. |
+| CI trigger and steps | `.github/workflows/ci.yml` | Runs on every pull request, whatever its base. Runs one `mvn verify`. Later, a check that the PR body has the review-guide headings, and a path-filtered browser job. |
 | Emitted-envelope conformance | Web starter test sources | A shared assertion that validates every envelope a test receives against the vendored `agent_to_renderer.json`, and a test that every schema `$ref` resolves. |
 | Docs-accuracy test | Showcase test sources | Reads `README.md`, `docs/guides/`, and `docs/rest-api.md`. Fails on an unknown `A2Ui*` type or error code. Files that document removed names (migration guides, `CHANGELOG.md`, ADRs) are excluded or allow-listed by name. |
 | Library ArchUnit rules | Showcase test sources, beside `ArchitectureRulesTest` | Rules over the runtime packages. Candidates to confirm against the code first: core has no Spring dependency; the web starter does not depend on the showcase. |
@@ -197,7 +197,7 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 
 **An LLM-as-judge evaluation suite in CI.** It costs model usage on every run, it can flip between runs on the same commit, and it scores something the host owns. A flaky gate trains everyone to rerun until green.
 
-**A large-model review on every PR.** Most PRs are tier 0 or tier 1, and review effort should track that distribution. Cheap checks that remove a class of finding pay back on every later PR.
+**A `claude-opus-5-5` cross-check on every PR.** Most PRs are tier 0 or tier 1, and review effort should track that distribution. A check that removes a class of finding still catches that class on the next PR.
 
 **Rely on `mvn verify` alone.** PR #39 had 372 green tests when the review found the blocker, four contract findings, and five docs findings.
 
@@ -212,8 +212,8 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 ## Consequences
 
 - Every PR body gets longer by one section. The owner reads that section instead of the diff for tiers 0 and 1.
-- Step 1 of the phased plan runs CI on every pull request. Until then, PRs targeting `main` already get CI; stacked PRs on a feature base may not until they target `main`.
-- Dropping the extra `mvn test` step removes the second full test run in CI. No job depends on the `test` step alone today.
+- CI runs on every pull request, whatever its base, and runs `mvn verify` once. A push to `main` still runs CI.
+- The extra `mvn test` step is gone, so CI does not run the suite twice. No job depended on that step alone.
 - New dependencies need owner approval: a property-testing library (for example jqwik) and a model checker (for example TLA+ tools). Each is test-scoped or a local tool, and none ships in a published module.
 - The Spotless claim in `CONTRIBUTING.md` is false today. Either the claim changes, or one formatting PR reformats the code and binds `spotless:check` to `verify`. A mass reformat conflicts with every open PR, so it waits until the open stack merges.
 - Prompt or tool-schema changes can still lower model output quality without failing any gate. The live prompt smoke is the owner's optional check for that.
@@ -223,9 +223,9 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 Confirmed by the maintainer (2026-11-29). These gate the first implementation PR from [the phased plan](../plans/verification-framework.md):
 
 1. Only deterministic verification gates merges. The runtime ships no evaluation layer. The live prompt smoke is manual, optional, and reports meter counts only.
-2. CI runs on every pull request, whatever its base, and runs `mvn verify` once (step 1; today CI runs only when the PR base is `main`).
+2. CI runs on every pull request, whatever its base, and runs `mvn verify` once (step 1).
 3. The review guide is required in every PR body, and a CI check enforces its headings after the template has been used for a while.
-4. The risk tiers and matching review depth scale with change risk for every plan step: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one large-model pass per stack for tier 3 (precedent: PR #39 before merge).
+4. The risk tiers and matching review depth scale with change risk for every plan step: no model review for tier 0, self-review for tier 1, one medium pass for tier 2, and at most one `claude-opus-5-5` cross-check per stack for tier 3 (precedent: PR #39 before merge).
 5. The failing-before rule: each new test shows its failing output before the fix, in the PR body.
 6. Spotless: fix the `CONTRIBUTING.md` claim now, and reformat plus enforce when no conflicting open stack remains. The other option is to drop Spotless.
 7. New test-scoped dependencies or local tools, each approved in its own PR: jqwik for property tests and TLA+ tools for the dedupe model. No Playwright or other demo-browser driver in the library suite.
