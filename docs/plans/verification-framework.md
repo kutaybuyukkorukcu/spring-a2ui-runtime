@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 7 are done (through ArchUnit rules for library packages). Steps 8 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Steps 9 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -99,6 +99,8 @@ Done: `RuntimeLibraryArchitectureRulesTest` beside `ArchitectureRulesTest` in th
 
 ### 8. Check the PR body in CI
 
+Done: `review-guide` job in `.github/workflows/ci.yml` and `.github/scripts/check-pr-review-guide.sh`. Required headings are read from `.github/pull_request_template.md` (`^#{2,3} ` lines). The job runs on `pull_request` (`opened`, `synchronize`, `reopened`, `edited`); the body is passed as `PR_BODY` from `github.event.pull_request.body`.
+
 - **Goal:** a PR without the review guide cannot pass CI.
 - **Files:** a job in `.github/workflows/ci.yml` that reads the pull request body from the event payload and fails when a review-guide heading is missing. No new action or dependency.
 - **Acceptance:** a draft PR without the headings fails the job. This PR's body passes it.
@@ -153,6 +155,6 @@ Done: `RuntimeLibraryArchitectureRulesTest` beside `ArchitectureRulesTest` in th
 - [x] Step 5. Outcome sequences on the ingress maps
 - [x] Step 6. ADR 004 rule trace
 - [x] Step 7. ArchUnit rules for library packages
-- [ ] Step 8
+- [x] Step 8. PR-body review-guide CI check
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`
