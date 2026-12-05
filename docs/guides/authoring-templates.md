@@ -74,7 +74,7 @@ When the tree is already known, inject `A2UiSurfaceAssemblyService` and call
 List<A2UiMessage> messages = assemblyService.assemble(
         "text-card",
         "main",
-        A2UiCatalogIds.BASIC_V0_9,
+        A2UiCatalogIds.BASIC_V1,
         Map.of("title", "Ready", "body", "Change submitted."));
 ```
 
