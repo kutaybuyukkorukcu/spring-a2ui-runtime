@@ -88,10 +88,11 @@ dynamic normalizer (unknown child ids, cycles, duplicate ids):
 
 Unrelated errors (e.g. planner never calling `renderA2Ui`, parse/transform failures) are **not** retried.
 
-Micrometer counters (also via Actuator: `GET /actuator/metrics/<name>` when `metrics` is exposed):
+Micrometer meters (also via Actuator: `GET /actuator/metrics/<name>` when `metrics` is exposed):
 
 | Metric | When |
 |--------|------|
+| `a2ui.dynamic.hop` | One compose `ChatClient.call`. Tag `hop` is `primary` or `planner`. A validation retry records another `planner` sample |
 | `a2ui.dynamic.surface.generated` | Successful dynamic assembly |
 | `a2ui.dynamic.validation.failed` | First validation failure (before retry) |
 | `a2ui.dynamic.validation.retry.success` | Retry produced valid messages |
