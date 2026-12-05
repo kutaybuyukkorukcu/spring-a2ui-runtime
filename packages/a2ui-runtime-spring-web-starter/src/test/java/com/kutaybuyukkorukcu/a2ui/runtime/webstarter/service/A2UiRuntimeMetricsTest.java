@@ -4,6 +4,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class A2UiRuntimeMetricsTest {
@@ -71,6 +73,26 @@ class A2UiRuntimeMetricsTest {
 
         assertThat(registry.find("a2ui.generation.context.chars").summary().count()).isEqualTo(1L);
         assertThat(registry.find("a2ui.generation.context.chars").summary().totalAmount()).isEqualTo(42.0);
+    }
+
+    @Test
+    void shouldRecordComposeHopTimerWithHopTag() {
+        metrics.recordComposeHop(A2UiComposeHop.PRIMARY, Duration.ofMillis(4));
+        metrics.recordComposeHop(A2UiComposeHop.PLANNER, Duration.ofMillis(9));
+        metrics.recordComposeHop(A2UiComposeHop.PLANNER, Duration.ofMillis(2));
+
+        assertThat(registry.find("a2ui.dynamic.hop").tag("hop", "primary").timer().count()).isEqualTo(1);
+        assertThat(registry.find("a2ui.dynamic.hop").tag("hop", "planner").timer().count()).isEqualTo(2);
+        assertThat(registry.find("a2ui.dynamic.hop").timers()).hasSize(2);
+    }
+
+    @Test
+    void noopShouldNotThrowWhenRecordingComposeHop() {
+        A2UiRuntimeMetrics noop = A2UiRuntimeMetrics.noop();
+
+        noop.recordComposeHop(A2UiComposeHop.PRIMARY, Duration.ofMillis(1));
+        noop.recordComposeHop(null, Duration.ofMillis(1));
+        noop.recordComposeHop(A2UiComposeHop.PLANNER, Duration.ofNanos(-1));
     }
 
     @Test
