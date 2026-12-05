@@ -44,7 +44,7 @@ On hop 1 failure, or when the primary call returns without the tool, the adapter
 
 Saturation runs the planner on the calling thread (`CallerRunsPolicy` on a `SynchronousQueue`). Output matches the overlapped path. Overlap is skipped for that request. The pool does not grow and does not reject the request.
 
-Each hop gets its own cloned `ChatClient` and its own `ToolContext` map. Both maps point at one `DynamicRenderSession`. `renderedMessages` stays volatile. `Future.get` is the happens-before edge between the planner write and the join. Advisors already return a new options object (`OpenAiChatOptions.fromOptions` and the other customizers). The event list stays the single ordered log for the request.
+Each hop gets its own cloned `ChatClient` and its own `ToolContext` map. Both maps point at one `DynamicRenderSession`. `renderedMessages` stays volatile. `Future.get` is the happens-before edge between the planner write and the join. Advisors already return a new options object (`OpenAiChatOptions.fromOptions` and the other customizers). When lifecycle events are off, the collector keeps its list and the runtime drains it after `generate` returns. When they are on, each event is handed to the SSE flux as it happens and is not also buffered. Surface envelopes are still emitted only after `generate` returns. A disconnect cancels the planner through the same hop cancel as a failed primary hop. The compose pool clears the worker's interrupt flag after each task so a cancelled hop does not skip the next one.
 
 ## PRs
 

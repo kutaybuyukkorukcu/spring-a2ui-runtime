@@ -30,6 +30,15 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
     }
 
     public A2UiComposeExecutor(int parallelism) {
+        this(parallelism, null);
+    }
+
+    /**
+     * {@code afterPooledTask} runs on the worker after the interrupt flag is cleared.
+     * Tests use it to see that a cancelled task did not leave the flag set. Production passes null.
+     * A full pool still runs the task on the caller, and that path does not clear the caller's flag.
+     */
+    A2UiComposeExecutor(int parallelism, Runnable afterPooledTask) {
         int size = Math.max(1, parallelism);
         this.pool = new ThreadPoolExecutor(
                 size,
@@ -38,7 +47,17 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
                 TimeUnit.MILLISECONDS,
                 new SynchronousQueue<>(),
                 new ComposeThreadFactory(),
-                new ThreadPoolExecutor.CallerRunsPolicy());
+                new ThreadPoolExecutor.CallerRunsPolicy()) {
+            @Override
+            protected void afterExecute(Runnable runnable, Throwable error) {
+                // A cancelled planner interrupts this worker. The next task on the thread
+                // would see the flag and skip the hop.
+                Thread.interrupted();
+                if (afterPooledTask != null) {
+                    afterPooledTask.run();
+                }
+            }
+        };
     }
 
     private A2UiComposeExecutor(ThreadPoolExecutor pool) {
