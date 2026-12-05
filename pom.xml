@@ -30,6 +30,7 @@
         <maven.javadoc.plugin.version>3.11.2</maven.javadoc.plugin.version>
         <sonatype.central.plugin.version>0.11.0</sonatype.central.plugin.version>
         <spotless.maven.plugin.version>2.43.0</spotless.maven.plugin.version>
+        <jqwik.version>1.9.3</jqwik.version>
     </properties>
 
     <modules>
@@ -83,6 +84,11 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik</artifactId>
+                <version>${jqwik.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
