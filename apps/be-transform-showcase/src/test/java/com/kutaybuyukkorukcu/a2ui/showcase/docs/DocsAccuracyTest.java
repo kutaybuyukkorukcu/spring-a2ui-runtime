@@ -33,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the code holders, or a relative Markdown link does not resolve.
  *
  * <p>Migration guides, {@code CHANGELOG.md}, and ADRs document removed names, so
- * those files are excluded.
+ * those files are excluded from the name and link scan. The ADR 004 rule trace
+ * is read on its own: each named test class and method must exist in library test sources.
  */
 class DocsAccuracyTest {
 
@@ -58,6 +59,9 @@ class DocsAccuracyTest {
     private static final Pattern LINK = Pattern.compile(
             "\\[[^\\]]*]\\((<[^>]+>|[^)\\s]+)(?:\\s+(?:\"[^\"]*\"|'[^']*'))?\\)");
     private static final Pattern HEADING = Pattern.compile("^#{1,6}\\s+(.+?)\\s*$");
+    private static final Pattern TEST_REF = Pattern.compile("`([A-Z][A-Za-z0-9]*)\\.([a-z][A-Za-z0-9]*)`");
+    private static final Pattern TEST_CLASS = Pattern.compile(
+            "(?m)^(?:public\\s+|protected\\s+)?(?:final\\s+|abstract\\s+)?class\\s+([A-Z][A-Za-z0-9]*)\\b");
 
     @Test
     void hostFacingDocsMatchTheRuntime() throws IOException {
@@ -86,6 +90,33 @@ class DocsAccuracyTest {
                 checkTypes(relative(root, file), i + 1, line, types, problems);
                 checkErrorCodes(relative(root, file), i + 1, line, codes, problems);
                 checkLinks(root, file, i + 1, line, problems);
+            }
+        }
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void adr004RuleTraceNamesExistingTests() throws IOException {
+        Path root = repoRoot();
+        String markdown = Files.readString(root.resolve("docs/adr/004-action-and-function-identity.md"));
+        List<String> problems = new ArrayList<>();
+        List<String> refs = ruleTraceRefs(markdown, problems);
+        assertThat(refs).as("ADR 004 rule trace").isNotEmpty();
+
+        Map<String, String> sources = testSources(root);
+        for (String ref : refs) {
+            int dot = ref.indexOf('.');
+            String type = ref.substring(0, dot);
+            String method = ref.substring(dot + 1);
+            String source = sources.get(type);
+            if (source == null) {
+                problems.add(ref + ": test class is not declared under packages/**/src/test/java");
+                continue;
+            }
+            if (!methodDeclared(source, method)) {
+                problems.add(ref + ": method is missing");
+            } else if (!declaresTestMethod(source, method)) {
+                problems.add(ref + ": is not a @Test, @ParameterizedTest, @RepeatedTest, or @Property method");
             }
         }
         assertThat(problems).isEmpty();
@@ -383,6 +414,114 @@ class DocsAccuracyTest {
         }
         String rel = path.toString().replace('\\', '/');
         return rel.contains("/docs/adr/");
+    }
+
+    /**
+     * Rows under {@code ### Rule trace}. The header is skipped. Each other row names one test.
+     */
+    private static List<String> ruleTraceRefs(String markdown, List<String> problems) {
+        List<String> refs = new ArrayList<>();
+        boolean inTrace = false;
+        String[] lines = markdown.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].replace("\r", "").stripTrailing();
+            if (!inTrace) {
+                if ("### Rule trace".equals(line)) {
+                    inTrace = true;
+                }
+                continue;
+            }
+            if (line.startsWith("#")) {
+                break;
+            }
+            if (!line.startsWith("|") || line.contains("---")) {
+                continue;
+            }
+            String where = "docs/adr/004-action-and-function-identity.md:" + (i + 1);
+            if (line.contains("Rule") && line.contains("Test") && testRefs(line).isEmpty()) {
+                continue;
+            }
+            List<String> named = testRefs(line);
+            if (named.size() != 1) {
+                problems.add(where + ": rule trace row names " + named.size() + " tests");
+                continue;
+            }
+            refs.add(named.get(0));
+        }
+        if (!inTrace) {
+            problems.add("docs/adr/004-action-and-function-identity.md: missing ### Rule trace");
+        }
+        return refs;
+    }
+
+    private static List<String> testRefs(String line) {
+        List<String> refs = new ArrayList<>();
+        Matcher matcher = TEST_REF.matcher(line);
+        while (matcher.find()) {
+            refs.add(matcher.group(1) + "." + matcher.group(2));
+        }
+        return refs;
+    }
+
+    private static Map<String, String> testSources(Path root) throws IOException {
+        Map<String, String> sources = new LinkedHashMap<>();
+        Path packages = root.resolve("packages");
+        try (Stream<Path> walk = Files.walk(packages)) {
+            List<Path> files = walk
+                    .filter(path -> path.toString().replace('\\', '/').contains("/src/test/java/"))
+                    .filter(path -> path.getFileName().toString().endsWith(".java"))
+                    .toList();
+            for (Path file : files) {
+                String source = Files.readString(file);
+                Matcher matcher = TEST_CLASS.matcher(source);
+                while (matcher.find()) {
+                    sources.putIfAbsent(matcher.group(1), source);
+                }
+            }
+        }
+        return sources;
+    }
+
+    private static boolean methodDeclared(String source, String method) {
+        return Pattern.compile("(?m)^[ \\t]*void\\s+" + Pattern.quote(method) + "\\s*\\(").matcher(source).find();
+    }
+
+    private static boolean declaresTestMethod(String source, String method) {
+        Matcher matcher = Pattern.compile("(?m)^[ \\t]*void\\s+" + Pattern.quote(method) + "\\s*\\(").matcher(source);
+        while (matcher.find()) {
+            if (testAnnotated(source.substring(0, matcher.start()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean testAnnotated(String before) {
+        String[] lines = before.split("\n", -1);
+        int index = lines.length - 1;
+        while (index >= 0 && lines[index].isBlank()) {
+            index--;
+        }
+        boolean annotated = false;
+        while (index >= 0) {
+            String line = lines[index].strip();
+            if (line.startsWith("@")) {
+                if (line.startsWith("@Test")
+                        || line.startsWith("@Property")
+                        || line.startsWith("@ParameterizedTest")
+                        || line.startsWith("@RepeatedTest")) {
+                    annotated = true;
+                }
+                index--;
+                continue;
+            }
+            if (line.endsWith("(") || line.endsWith(",") || line.equals(")") || line.startsWith(")")) {
+                index--;
+                continue;
+            }
+            break;
+        }
+        return annotated;
     }
 
     private static Path repoRoot() {

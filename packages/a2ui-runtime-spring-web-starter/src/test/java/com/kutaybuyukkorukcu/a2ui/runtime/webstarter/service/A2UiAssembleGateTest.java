@@ -3,6 +3,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogContribution;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifiers;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
@@ -99,6 +100,57 @@ class A2UiAssembleGateTest {
                         "@call", "quote",
                         "catalogId", HOST))))),
                 submitOnly, catalogs, A2UiCatalogIds.BASIC_V1))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void surfaceCatalogResolvesAnOmittedCallCatalog() {
+        assertThatCode(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of("@call", "quote"))))),
+                submitOnly, catalogs, HOST))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void functionCallWithoutAnyCatalogIdIsMissingCatalogId() {
+        assertThatThrownBy(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of("@call", "quote"))))),
+                submitOnly, catalogs, null))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(A2UiErrorCode.MISSING_CATALOG_ID.code());
+    }
+
+    @Test
+    void functionCallNamedLikeAnEventIsCheckedAgainstTheCatalog() {
+        assertThatThrownBy(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of("@call", "submit"))))),
+                submitOnly, catalogs, HOST))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(A2UiErrorCode.UNKNOWN_FUNCTION.code());
+    }
+
+    @Test
+    void emptyEventAllowListDoesNotAdmitAnUnknownFunction() {
+        assertThatThrownBy(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of("@call", "missingFn"))))),
+                A2UiActionAllowList.empty(), catalogs, HOST))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(A2UiErrorCode.UNKNOWN_FUNCTION.code());
+    }
+
+    @Test
+    void indexCallIsNotACatalogFunction() {
+        assertThatCode(() -> A2UiAssembleGate.check(List.of(button(Map.of(
+                "child", "label",
+                "action", Map.of("functionCall", Map.of("@call", A2UiIdentifiers.INDEX_CALL))))),
+                submitOnly, catalogs, HOST))
                 .doesNotThrowAnyException();
     }
 
