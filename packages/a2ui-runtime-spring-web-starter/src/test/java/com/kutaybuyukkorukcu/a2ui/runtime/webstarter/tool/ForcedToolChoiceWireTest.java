@@ -123,10 +123,13 @@ class ForcedToolChoiceWireTest {
                             })
                     .verify();
 
-            assertThat(server.bodies).hasSize(1);
-            JsonNode toolChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
-            assertThat(toolChoice.path("type").asText()).isEqualTo("function");
-            assertThat(toolChoice.path("function").path("name").asText()).isEqualTo("generateA2Ui");
+            assertThat(server.bodies).hasSize(2);
+            JsonNode plannerChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
+            assertThat(plannerChoice.path("type").asText()).isEqualTo("function");
+            assertThat(plannerChoice.path("function").path("name").asText()).isEqualTo("renderA2Ui");
+            JsonNode primaryChoice = JSON.readTree(server.bodies.get(1)).path("tool_choice");
+            assertThat(primaryChoice.path("type").asText()).isEqualTo("function");
+            assertThat(primaryChoice.path("function").path("name").asText()).isEqualTo("generateA2Ui");
         }
     }
 
@@ -199,10 +202,13 @@ class ForcedToolChoiceWireTest {
                             })
                     .verify();
 
-            assertThat(server.bodies).hasSize(1);
-            JsonNode toolChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
-            assertThat(toolChoice.path("type").asText()).isEqualTo("tool");
-            assertThat(toolChoice.path("name").asText()).isEqualTo("generateA2Ui");
+            assertThat(server.bodies).hasSize(2);
+            JsonNode plannerChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
+            assertThat(plannerChoice.path("type").asText()).isEqualTo("tool");
+            assertThat(plannerChoice.path("name").asText()).isEqualTo("renderA2Ui");
+            JsonNode primaryChoice = JSON.readTree(server.bodies.get(1)).path("tool_choice");
+            assertThat(primaryChoice.path("type").asText()).isEqualTo("tool");
+            assertThat(primaryChoice.path("name").asText()).isEqualTo("generateA2Ui");
         }
     }
 

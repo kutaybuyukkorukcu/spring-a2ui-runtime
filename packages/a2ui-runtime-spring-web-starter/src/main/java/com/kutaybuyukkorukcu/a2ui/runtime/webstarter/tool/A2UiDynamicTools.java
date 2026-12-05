@@ -31,6 +31,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
 
 /**
  * Spring AI tools for dynamic two-hop compose ({@code generateA2Ui}, {@code renderA2Ui}).
@@ -102,13 +104,17 @@ public class A2UiDynamicTools {
         A2UiRuntimeEventCollector collector = session.eventCollector();
         collector.toolStart(A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME);
         try {
-            A2UiPromptContext promptContext = new A2UiPromptContext(
-                    session.userContent(),
-                    session.contextHints(),
-                    session.catalogId(),
-                    List.of());
-
-            runPlannerWithOptionalRetry(session, promptContext);
+            A2UiPromptContext promptContext = promptContext(session);
+            PlannerHop hop = session.plannerHop();
+            if (hop == null) {
+                runPlannerWithOptionalRetry(
+                        session, promptContext, null, createPlannerClient(), forcedRenderOptions());
+            } else {
+                hop.join();
+            }
+            if (!session.hasRenderedMessages()) {
+                throw new IllegalStateException("Planner did not produce a rendered surface via renderA2Ui");
+            }
             runtimeMetrics.recordDynamicSurfaceGenerated();
             return "Generated A2UI surface";
         } finally {
@@ -138,14 +144,67 @@ public class A2UiDynamicTools {
         }
     }
 
-    private void runPlannerWithOptionalRetry(DynamicRenderSession session, A2UiPromptContext promptContext) {
+    /**
+     * Starts the planner, including its one validation retry, on {@code executor}.
+     * The client and the forced options are built on the caller before the task is submitted.
+     */
+    public PlannerHop beginPlanner(DynamicRenderSession session, Executor executor) {
+        A2UiPromptContext promptContext = promptContext(session);
+        ChatOptions options = forcedRenderOptions();
+        ChatClient plannerClient = createPlannerClient();
+        PlannerHop hop = new PlannerHop();
+        session.attachPlanner(hop);
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            if (hop.isCancelled() || Thread.currentThread().isInterrupted()) {
+                return null;
+            }
+            try {
+                runPlannerWithOptionalRetry(session, promptContext, hop, plannerClient, options);
+            } catch (RuntimeException ex) {
+                if (hop.isCancelled()) {
+                    return null;
+                }
+                throw ex;
+            }
+            return null;
+        });
+        hop.bind(task);
+        try {
+            executor.execute(task);
+        } catch (RuntimeException ex) {
+            hop.cancel();
+            throw ex;
+        }
+        return hop;
+    }
+
+    private static A2UiPromptContext promptContext(DynamicRenderSession session) {
+        return new A2UiPromptContext(
+                session.userContent(),
+                session.contextHints(),
+                session.catalogId(),
+                List.of());
+    }
+
+    private void runPlannerWithOptionalRetry(
+            DynamicRenderSession session,
+            A2UiPromptContext promptContext,
+            PlannerHop hop,
+            ChatClient plannerClient,
+            ChatOptions options) {
+        if (stopped(hop)) {
+            return;
+        }
         SurfaceExecutionException validationFailure = null;
         try {
-            invokePlanner(session, promptContext, null);
+            invokePlanner(session, promptContext, null, plannerClient, options);
             if (session.hasRenderedMessages()) {
                 return;
             }
         } catch (SurfaceExecutionException ex) {
+            if (stopped(hop)) {
+                return;
+            }
             if (!SurfaceErrorCodes.A2UI_VALIDATION_FAILED.equals(ex.getErrorCode())) {
                 throw ex;
             }
@@ -155,13 +214,16 @@ public class A2UiDynamicTools {
         if (validationFailure == null) {
             throw new IllegalStateException("Planner did not produce a rendered surface via renderA2Ui");
         }
+        if (stopped(hop)) {
+            return;
+        }
 
         runtimeMetrics.recordDynamicValidationFailed();
         session.clearRenderedMessages();
 
         List<A2UiDiagnostic> diagnostics = extractDiagnostics(validationFailure);
         try {
-            invokePlanner(session, promptContext, diagnostics);
+            invokePlanner(session, promptContext, diagnostics, plannerClient, options);
         } catch (SurfaceExecutionException ex) {
             if (SurfaceErrorCodes.A2UI_VALIDATION_FAILED.equals(ex.getErrorCode())) {
                 runtimeMetrics.recordDynamicValidationRetryFailed();
@@ -176,11 +238,16 @@ public class A2UiDynamicTools {
         runtimeMetrics.recordDynamicValidationRetrySuccess();
     }
 
+    private static boolean stopped(PlannerHop hop) {
+        return hop != null && (hop.isCancelled() || Thread.currentThread().isInterrupted());
+    }
+
     private void invokePlanner(
             DynamicRenderSession session,
             A2UiPromptContext promptContext,
-            List<A2UiDiagnostic> validationDiagnostics) {
-        ChatClient plannerClient = createPlannerClient();
+            List<A2UiDiagnostic> validationDiagnostics,
+            ChatClient plannerClient,
+            ChatOptions options) {
         Map<String, Object> plannerToolContext = Map.of(SESSION_CONTEXT_KEY, session);
         ToolCallback renderToolCallback = buildRenderA2UiToolCallback(session.catalogId());
 
@@ -192,7 +259,7 @@ public class A2UiDynamicTools {
                             promptContext, session.surfaceId(), validationDiagnostics))
                     .toolCallbacks(renderToolCallback)
                     .toolContext(plannerToolContext)
-                    .options(forcedRenderOptions())
+                    .options(options)
                     .call()
                     .content();
         } finally {

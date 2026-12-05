@@ -1,0 +1,98 @@
+package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Bounded pool for the planner hop. A full pool runs that request's planner on the caller,
+ * which is the serial hop order. {@link #close()} is the context shutdown hook.
+ */
+public final class A2UiComposeExecutor implements Executor, AutoCloseable {
+
+    public static final String THREAD_PREFIX = "a2ui-compose-";
+    public static final int DEFAULT_PARALLELISM = 8;
+
+    private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
+
+    private final ThreadPoolExecutor pool;
+    private final Set<Thread> threads = ConcurrentHashMap.newKeySet();
+
+    public static A2UiComposeExecutor inline() {
+        return new A2UiComposeExecutor(null);
+    }
+
+    public A2UiComposeExecutor(int parallelism) {
+        int size = Math.max(1, parallelism);
+        this.pool = new ThreadPoolExecutor(
+                size,
+                size,
+                0L,
+                TimeUnit.MILLISECONDS,
+                new SynchronousQueue<>(),
+                new ComposeThreadFactory(),
+                new ThreadPoolExecutor.CallerRunsPolicy());
+    }
+
+    private A2UiComposeExecutor(ThreadPoolExecutor pool) {
+        this.pool = pool;
+    }
+
+    @Override
+    public void execute(Runnable command) {
+        if (pool == null) {
+            command.run();
+            return;
+        }
+        pool.execute(command);
+    }
+
+    public int parallelism() {
+        return pool == null ? 0 : pool.getCorePoolSize();
+    }
+
+    public int poolSize() {
+        return pool == null ? 0 : pool.getPoolSize();
+    }
+
+    public List<String> liveThreads() {
+        return threads.stream().filter(Thread::isAlive).map(Thread::getName).toList();
+    }
+
+    @Override
+    public void close() {
+        if (pool == null) {
+            return;
+        }
+        pool.shutdownNow();
+        try {
+            if (!pool.awaitTermination(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+                return;
+            }
+            for (Thread thread : threads) {
+                thread.join(CLOSE_TIMEOUT.toMillis());
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private final class ComposeThreadFactory implements ThreadFactory {
+        private final AtomicInteger next = new AtomicInteger();
+
+        @Override
+        public Thread newThread(Runnable runnable) {
+            Thread thread = new Thread(runnable, THREAD_PREFIX + next.getAndIncrement());
+            thread.setDaemon(false);
+            threads.add(thread);
+            return thread;
+        }
+    }
+}
