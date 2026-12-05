@@ -1,0 +1,22 @@
+# Not the default profile. Turns off every OpenAI auto-configuration so this
+# host starts with no provider key. ScriptedSurfaceChatModel answers the two
+# compose tool calls with fixed arguments and does not call a provider.
+spring:
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        transcription: none
+        speech: none
+    openai:
+      chat:
+        options:
+          model: scripted
+
+a2ui:
+  web:
+    runtime:
+      generation-mode: dynamic
