@@ -5,8 +5,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class A2UiRuntimeMetricsTest {
 
@@ -84,6 +86,27 @@ class A2UiRuntimeMetricsTest {
         assertThat(registry.find("a2ui.dynamic.hop").tag("hop", "primary").timer().count()).isEqualTo(1);
         assertThat(registry.find("a2ui.dynamic.hop").tag("hop", "planner").timer().count()).isEqualTo(2);
         assertThat(registry.find("a2ui.dynamic.hop").timers()).hasSize(2);
+    }
+
+    @Test
+    void meterFailureDoesNotReplaceTheComposeException() {
+        AtomicInteger reads = new AtomicInteger();
+        SimpleMeterRegistry live = new SimpleMeterRegistry();
+        A2UiRuntimeMetrics failing = new A2UiRuntimeMetrics(() -> {
+            if (reads.getAndIncrement() == 0) {
+                return live;
+            }
+            throw new IllegalStateException("registry-down");
+        });
+        IllegalStateException composeFailure = new IllegalStateException("planner-call-failed");
+
+        assertThatThrownBy(() -> {
+            try {
+                throw composeFailure;
+            } finally {
+                failing.recordComposeHop(A2UiComposeHop.PLANNER, Duration.ofMillis(1));
+            }
+        }).isSameAs(composeFailure);
     }
 
     @Test
