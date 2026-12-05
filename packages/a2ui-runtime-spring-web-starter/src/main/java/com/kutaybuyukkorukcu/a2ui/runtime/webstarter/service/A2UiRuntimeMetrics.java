@@ -130,14 +130,19 @@ public class A2UiRuntimeMetrics {
         if (hop == null || duration == null || duration.isNegative()) {
             return;
         }
-        MeterRegistry registry = meterRegistrySupplier.get();
-        if (registry == null) {
-            return;
+        try {
+            MeterRegistry registry = meterRegistrySupplier.get();
+            if (registry == null) {
+                return;
+            }
+            Timer.builder("a2ui.dynamic.hop")
+                    .tag("hop", hop.tag())
+                    .register(registry)
+                    .record(duration);
+        } catch (RuntimeException ex) {
+            // The hop timer sits in a finally around ChatClient.call. A meter failure must not
+            // replace that call's exception.
         }
-        Timer.builder("a2ui.dynamic.hop")
-                .tag("hop", hop.tag())
-                .register(registry)
-                .record(duration);
     }
 
     public void recordDynamicSurfaceGenerated() {
