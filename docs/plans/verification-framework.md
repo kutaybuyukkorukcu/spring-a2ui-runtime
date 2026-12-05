@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** accepted, not started (design confirmed in [ADR 005](../adr/005-verification-framework.md))
+**Status:** step 1 is done (CI on every pull request, one `mvn verify`). Steps 2 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -22,7 +22,7 @@
 - No new dependency without owner approval in that PR's "Decisions for the owner".
 - `mvn verify` stays near its current time (35 to 50 seconds on a cloud agent). A layer that adds more than 30 seconds says so in its review guide.
 - `mvp-demo-host` and `mvp-demo-fe` run only when the owner names them (`.cursor/rules/work-lanes.mdc`).
-- Model sizes follow `.cursor/rules/work-lanes.mdc`. **Small** means mechanical work for `composer-2.5`. **Medium** means the implementer is still `composer-2.5`, but what to assert is settled on the design lane first.
+- Model lanes follow `.cursor/rules/work-lanes.mdc`. **Small** means mechanical work for `composer-2.5`. **Medium** means the implementer is still `composer-2.5`, and what to assert is settled on the design lane first. A tier 3 change is still implemented by `composer-2.5`. `claude-opus-5-5` does one cross-check review per stack. Design and planning stay on `grok-4.7-high`.
 - Steps order by risk removed before parallel two-hop adds compose threads. Model lane follows `.cursor/rules/work-lanes.mdc`. CI minutes are free on this public repository.
 
 ## Order
@@ -31,8 +31,10 @@ Steps are ordered by risk removed first, then by how much model-assisted work th
 
 ### 1. Run CI on every pull request
 
-- **Goal:** every pull request gets a CI run, not only those targeting `main`. Today `ci.yml` under `pull_request` lists `branches: [main]`, so PRs whose base is another feature branch may not run Actions (PR #48 noted this while stacked). PRs **targeting `main` already run CI** (for example #47, #48, #50, each with a successful `build (21)` check).
-- **Files:** `.github/workflows/ci.yml`. Remove the `branches` filter under `pull_request`. Remove the `mvn test` step, because `mvn verify` runs the same tests again.
+Done in `.github/workflows/ci.yml`.
+
+- **Goal:** every pull request gets a CI run, for any base branch. `ci.yml` under `pull_request` used to list `branches: [main]`, so a PR whose base was another feature branch could miss Actions (PR #48 noted this while stacked). PRs targeting `main` already ran CI (for example #47, #48, and #50, each with a successful `build (21)` check).
+- **Files:** `.github/workflows/ci.yml`. The `branches` filter under `pull_request` is removed. The `mvn test` step is removed, because `mvn verify` runs the same tests again. A push to `main` still runs CI.
 - **Acceptance:** the PR shows one CI run with one `mvn verify` pass and per-module test counts on the current `main` head. A PR based on another feature branch shows a CI check after the trigger change. Until then, evidence from a PR targeting `main` or a local `mvn verify` on the stack head remains valid.
 - **Model:** small. **Cost risk:** low.
 
@@ -128,6 +130,7 @@ Steps are ordered by risk removed first, then by how much model-assisted work th
 ## Done
 
 - [x] ADR 005 accepted by the owner
-- [ ] Steps 1 to 8
+- [x] Step 1. CI on every pull request, one `mvn verify`
+- [ ] Steps 2 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

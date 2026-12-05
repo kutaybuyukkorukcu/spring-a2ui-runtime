@@ -1,11 +1,13 @@
 ---
-description: Pick the model by work level — design, implementation, or chore
+description: Pick the model by work level. Design, implementation, chore, or a tier 3 cross-check.
 alwaysApply: true
 ---
 
 # Work levels
 
 Classify the work, then continue. The chat model stays put, so the level picks the model. You choose the steps inside a level.
+
+Use the same levels on every phased plan. The level names the model. ADR 005 names how deep the review goes.
 
 Never select Fast, and never pass a model slug that contains `fast`.
 
@@ -14,15 +16,18 @@ Never select Fast, and never pass a model slug that contains `fast`.
 | Design, architecture, and brainstorming | `grok-4.7-high` | Here |
 | Implementation of an accepted design, and bug fixes | `composer-2.5` | Subagent |
 | Chores (tests, git, GitHub Actions, commits, pull requests, validation, translation, formatting) | `composer-2.5` | Subagent |
+| Tier 3 cross-check | `composer-2.5` implements. `claude-opus-5-5` does one cross-check review per stack | Subagent, on the PR that carries the tier 3 change |
 
-Composer 2.5 standard is the cheapest model these agents can run. Chores use it. A Fast variant costs more, so it is never a cheaper substitute.
+Claude Fable is used only when Kutay explicitly asks for a high-overview planning task.
 
 Launch a general-purpose subagent for implementation, bug fixes, and chores, and pass `composer-2.5`. Hand it the goal, the decision, and the files. Let it decide the steps.
 
-Design, architecture, and brainstorming stay on Grok 4.7 high: trade-offs, shape, and the words in `docs/adr/` and `CONTEXT.md`. A settled design is what implementation receives.
+Design, architecture, and brainstorming stay on `grok-4.7-high`, including the plan for a tier 3 change. That lane covers trade-offs, shape, and the words in `docs/adr/` and `CONTEXT.md`. A settled design is what implementation receives.
+
+A tier 3 change is shared mutable state, concurrency, idempotency, retries, timeouts, caches, security-relevant input handling, or a release cut. ADR 005 names the types, including `A2UiIngressDeduper`, `A2UiPendingRendererCalls`, and `A2UiActionService`. `composer-2.5` implements the change. `claude-opus-5-5` runs one cross-check on the PR that carries that change, using pstack `interrogate` or `blast-radius`. Review a later fix on the new delta only.
 
 Commits use a conventional prefix (`feat`, `fix`, `docs`, `chore`, `refactor`) and a subject that says why.
 
-A cheaper run that would change a product decision comes back here. You decide. Record it in `docs/adr/` when it is hard to reverse, surprising, and a real trade-off. Product terms go in `CONTEXT.md`.
+An implementation run that would change a product decision returns to the design lane. You decide. Record it in `docs/adr/` when it is hard to reverse, surprising, and a real trade-off. Product terms go in `CONTEXT.md`.
 
 `mvp-demo-host` and `mvp-demo-fe` run only when the user names them.

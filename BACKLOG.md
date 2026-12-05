@@ -501,9 +501,9 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 **Status:** Next, top priority. **Before** parallel two-hop generation, which adds threads to compose.  
 **Docs:** [ADR 005](docs/adr/005-verification-framework.md) (accepted) · [plan](docs/plans/verification-framework.md)
 
-A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk (tier 3 precedent: large-model review on PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
+A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
 
-**First steps:** CI on every pull request (today only PRs whose base is `main` run Actions; step 1 widens the trigger), the merge-gate rule and PR template, then emitted-envelope conformance and the docs check. The plan has twelve steps, each at most about 400 lines.
+**First steps:** Step 1 runs CI on every pull request and runs `mvn verify` once. Next are the merge-gate rule and the PR template, then emitted-envelope conformance and the docs check. The plan has twelve steps, each at most about 400 lines.
 
 ---
 
