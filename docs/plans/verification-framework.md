@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Step 9 is skipped (owner, 2026-12-05). Step 10 is done (keyless showcase profile). Step 11 is done (repo-local verification skill). Step 12 is not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Step 9 is skipped (owner, 2026-12-05). Step 10 is done (keyless showcase profile). Step 11 is done (repo-local verification skill). Step 12 is done (stored model responses ported from PR #32 onto v1.0; no re-record). Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -140,11 +140,17 @@ The showcase registers no agent function. `callAgentFunction` on this host retur
 
 ### 12. Replay stored model responses on the `3.0.0` line
 
+Done: the PR #32 corpus replays through real `renderA2Ui`. `retry-then-valid` replays both stored payloads: the first fails validation and the second emits a surface. Every accepted payload also drives `POST /a2ui/surface/stream`. Emitted envelopes go through `A2UiEmittedEnvelopeAssert`. No provider key and no live call. The owner decided on 2026-12-05 to port the corpus to v1.0 rather than re-record. `ModelResponseRecorder` stays on PR #32. The planner retry loop itself stays covered by `A2UiDynamicToolsTest`, not by this corpus.
+
+Kept, catalog id set to the v1.0 basic catalog, component trees left as the model sent them: `flat-adjacency`, `with-action`, `missing-prop`, `unknown-component`, `host-type-on-basic`, `empty-components`, `retry-then-valid`.
+
+Dropped, because a faithful replay cannot keep the outcome the file name promises: `basic-card` and `stream-basic-card` (`Text.variant` `h3`), and `with-data` (`Text.variant` `h2` and `h4`). The v1.0 basic catalog allows only `caption` and `body`. Rewriting those values would change what the model sent. The stream test uses `flat-adjacency` in place of `stream-basic-card`.
+
 - **Goal:** real provider output runs through the real compose path in CI, with no live call.
 - **Files:** port PR #32 (`StoredModelResponseReplayTest`, `StoredModelResponseStreamIntegrationTest`, fixtures under `src/test/resources/model-responses/`) to v1.0, or record a new corpus.
 - **Acceptance:** each fixture asserts the outcome its file name promises (for example `missing-prop` fails validation and `retry-then-valid` emits a surface), and the emitted envelopes pass the step 3 assertion.
-- **Decision for the owner:** rebase PR #32 or record again with the owner's key.
-- **Model:** medium. **Cost risk:** low for Cursor usage, plus provider tokens if re-recorded.
+- **Decision for the owner:** decided 2026-12-05. Port the PR #32 corpus to v1.0. Do not re-record. Drop a fixture that depends on a removed v0.9 catalog value.
+- **Model:** medium. **Cost risk:** low for Cursor usage. No provider tokens.
 
 ### Later, gated
 
@@ -167,5 +173,5 @@ The showcase registers no agent function. `callAgentFunction` on this host retur
 - [x] Step 9. Formal dedupe model — skipped by the owner (2026-12-05)
 - [x] Step 10. Keyless showcase profile
 - [x] Step 11. Repo-local verification skill
-- [ ] Step 12, or dropped by the owner by name
+- [x] Step 12. Stored model responses replayed on the `3.0.0` line
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

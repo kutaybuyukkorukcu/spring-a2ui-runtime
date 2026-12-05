@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
+import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
+import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SchemaValidatorsConfig;
@@ -37,7 +39,7 @@ import static org.assertj.core.api.Assertions.fail;
  * for the keys {@code CallRendererFunctionMessage} requires, and its function
  * body is not matched to the basic catalog.
  */
-final class A2UiEmittedEnvelopeAssert {
+public final class A2UiEmittedEnvelopeAssert {
 
     private static final Set<String> ENVELOPE_EVENTS = Set.of(
             "createSurface",
@@ -56,7 +58,34 @@ final class A2UiEmittedEnvelopeAssert {
     private A2UiEmittedEnvelopeAssert() {
     }
 
-    static void assertSse(String body) {
+    /**
+     * Serializes composed messages the way the stream does and checks each
+     * envelope with {@link #assertSse}.
+     */
+    public static String assertMessages(List<A2UiMessage> messages) {
+        assertThat(messages).as("emitted envelopes").isNotEmpty();
+        ObjectMapper mapper = new ObjectMapper().registerModule(new A2UiJacksonModule());
+        StringBuilder body = new StringBuilder();
+        for (A2UiMessage message : messages) {
+            String json = writeJson(mapper, message);
+            JsonNode node = readJson(json, message.getClass().getSimpleName());
+            String event = null;
+            for (String candidate : ENVELOPE_EVENTS) {
+                if (node.has(candidate)) {
+                    event = candidate;
+                    break;
+                }
+            }
+            assertThat(event).as("envelope key in %s", json).isNotNull();
+            body.append("event: ").append(event).append('\n');
+            body.append("data: ").append(json).append("\n\n");
+        }
+        String sse = body.toString();
+        assertSse(sse);
+        return sse;
+    }
+
+    public static void assertSse(String body) {
         assertThat(body).isNotNull();
         for (SseFrame frame : parseSse(body)) {
             if (frame.event() == null || !ENVELOPE_EVENTS.contains(frame.event())) {
@@ -143,6 +172,15 @@ final class A2UiEmittedEnvelopeAssert {
             }
         }
         return true;
+    }
+
+    private static String writeJson(ObjectMapper mapper, A2UiMessage message) {
+        try {
+            return mapper.writeValueAsString(message);
+        } catch (JsonProcessingException ex) {
+            fail("could not serialize %s: %s", message.getClass().getSimpleName(), ex.getOriginalMessage());
+            return "";
+        }
     }
 
     private static JsonNode readJson(String json, String where) {
