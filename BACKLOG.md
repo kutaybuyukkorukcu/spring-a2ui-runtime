@@ -503,7 +503,7 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 
 A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
 
-**First steps:** Step 1 runs CI on every pull request and runs `mvn verify` once. Next are the merge-gate rule and the PR template, then emitted-envelope conformance and the docs check. The plan has twelve steps, each at most about 400 lines.
+**First steps:** Steps 1–2 are done (CI on every pull request with one `mvn verify`; merge-gate rule and PR template). Next are emitted-envelope conformance and the docs check (plan steps 3–4). The plan has twelve steps, each at most about 400 lines.
 
 ---
 

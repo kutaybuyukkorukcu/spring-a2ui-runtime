@@ -54,15 +54,10 @@ Requirements:
 From the repository root:
 
 ```shell
-mvn test -B -ntp
 mvn verify -B -ntp
 ```
 
-Formatting is enforced with Spotless. If CI complains about format:
-
-```shell
-mvn spotless:apply -B -ntp
-```
+Spotless is configured but **not** bound to `mvn verify` or CI yet. You may run `mvn spotless:apply -B -ntp` locally before a formatting-focused change; see [ADR 005](docs/adr/005-verification-framework.md) for when enforcement may land.
 
 ### Showcase (optional, needs an API key)
 
@@ -92,18 +87,19 @@ Version bumps happen on the release branch / release PR only
 
 ## Pull requests
 
-A good PR is small, reviewable, and explains *why*.
+A good PR is small, reviewable, and explains *why*. GitHub pre-fills the body from [`.github/pull_request_template.md`](.github/pull_request_template.md) (ADR 005 review guide). Agents follow the same headings via [`.cursor/rules/merge-gate.mdc`](.cursor/rules/merge-gate.mdc). See [ADR 005](docs/adr/005-verification-framework.md) for the merge gate and risk tiers.
 
 Before you open one:
 
 1. Rebase (or merge) onto current `main`.
 2. Add or update tests for the behavior you changed.
-3. Run `mvn verify -B -ntp` locally.
+3. Run `mvn verify -B -ntp` locally and paste the result in the review guide **Evidence** section.
 4. Update the nearest doc when you change public behavior
    (`docs/rest-api.md`, guides, or an ADR).
 5. Keep package APIs stable unless the PR is explicitly an API change.
+6. Fill every review-guide heading (say "None" where appropriate).
 
-PR description tips:
+Also helpful in the description:
 
 * Link related issues (`Fixes #123`).
 * Call out `generation-mode` impact (`template`, `dynamic`, or both).
