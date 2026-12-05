@@ -3,6 +3,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogContribution;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifiers;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiFunctionId;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiFunctionResult;
 import java.util.List;
@@ -72,6 +73,24 @@ class A2UiAgentFunctionRegistryTest {
                 .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
         assertThat(registry.classify(new A2UiFunctionId(A2UiCatalogIds.BASIC_V1, "formatDate")))
                 .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Forbidden.class);
+    }
+
+    @Test
+    void indexCannotBeRegisteredAsAnAgentFunction() {
+        assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(List.of(function(HOST, A2UiIdentifiers.INDEX_CALL)), catalogs))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(A2UiAgentFunctionRegistry.empty(catalogs).classify(new A2UiFunctionId(HOST, A2UiIdentifiers.INDEX_CALL)))
+                .isInstanceOf(A2UiAgentFunctionRegistry.Resolved.Invalid.class);
+    }
+
+    @Test
+    void missingCatalogEntryAndNonIdentifierFailStartup() {
+        assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(List.of(function(HOST, "notInCatalog")), catalogs))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not in the catalog");
+        assertThatThrownBy(() -> new A2UiAgentFunctionRegistry(List.of(function(HOST, "not-a-name")), catalogs))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not a catalog function name");
     }
 
     @Test

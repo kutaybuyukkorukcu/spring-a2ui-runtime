@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 5 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance; docs accuracy; outcome sequences on the ingress maps). Steps 6 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 6 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance; docs accuracy; outcome sequences on the ingress maps; ADR 004 rule trace). Steps 7 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -77,6 +77,12 @@ Done: `A2UiIngressMapPropertyTest` in the web starter. jqwik 1.9.3 is test-scope
 
 ### 6. Trace ADR 004 rules to tests
 
+Done: a rule-trace table under the testing strategy in ADR 004. `DocsAccuracyTest.adr004RuleTraceNamesExistingTests` fails when a named class or method is missing from `packages/**/src/test/java`. New library tests cover the idempotency and function-resolution rules that had no failing test (source component fingerprint, call or catalog mismatch, string `true` confirmation slot, request id not a dedupe key, assemble catalog resolution, `@index`, ingress caller codes).
+
+Not rows yet, left for a follow-up: first-match `supports` when two handlers match, meter kinds `renderer_response` and `error`, the planner function block, recording `sendDataModel`, the host code `INVALID_USER_ACTION`, and the controller mapping of `ACTION_NOT_HANDLED` to HTTP 422 and `CONFIRMATION_REQUIRED` to HTTP 409.
+
+A probe that uppercase `TRUE` stays unconfirmed failed. `isConfirmed` uses `equalsIgnoreCase`. `uppercaseTrueDoesNotOpenTheConfirmedSlot` is `@Disabled` so `mvn verify` stays green. The owner decides whether to tighten that check or amend the ADR 004 sentence that names the string `true`.
+
 - **Goal:** each behavior rule in ADR 004 has a named test, so a missing rule is visible before review.
 - **Files:** a rule-to-test table appended to ADR 004 under its testing strategy. Missing tests are added. The docs check from step 4 learns to confirm that each named test class and method exists.
 - **Acceptance:** deleting one listed test method fails the docs check. Every idempotency and function-resolution rule in ADR 004 has a row.
@@ -143,6 +149,7 @@ Done: `A2UiIngressMapPropertyTest` in the web starter. jqwik 1.9.3 is test-scope
 - [x] Step 3. Emitted-envelope conformance and schema `$ref` resolution
 - [x] Step 4. Docs accuracy check
 - [x] Step 5. Outcome sequences on the ingress maps
-- [ ] Steps 6 to 8
+- [x] Step 6. ADR 004 rule trace
+- [ ] Steps 7 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

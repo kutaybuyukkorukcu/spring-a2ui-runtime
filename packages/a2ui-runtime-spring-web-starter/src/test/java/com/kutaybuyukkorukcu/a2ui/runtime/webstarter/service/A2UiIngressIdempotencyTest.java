@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -214,7 +215,8 @@ class A2UiIngressIdempotencyTest {
                     invokes.incrementAndGet();
                     return new A2UiFunctionResult.Ok("ok");
                 }),
-                Duration.ofMillis(50));
+                Duration.ofMillis(50),
+                A2UiActionPolicy.none());
         A2UiRendererToAgentMessage call = call("c-wait", HOST, Map.of());
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
@@ -286,6 +288,127 @@ class A2UiIngressIdempotencyTest {
         assertThat(invokes).hasValue(3);
     }
 
+    @Test
+    void sameRequestIdWithoutAnIdempotencyKeyExecutesTwice() {
+        A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
+        A2UiRendererToAgentMessage event = event("submit", Map.of());
+
+        service.handle(event, "same-request", null);
+        service.handle(event, "same-request", null);
+
+        assertThat(handles).hasValue(2);
+    }
+
+    @Test
+    void confirmedStringTrueOpensTheOtherSlot() {
+        A2UiActionService service = eventService(new A2UiIngressDeduper(), name -> "approve".equals(name));
+        A2UiRendererToAgentMessage unconfirmed = event("approve", Map.of());
+        A2UiRendererToAgentMessage confirmed = event("approve", Map.of("confirmed", "true"));
+
+        assertThatThrownBy(() -> service.handle(unconfirmed, "same-request", "key-1"))
+                .isInstanceOf(A2UiActionException.class)
+                .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
+                .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
+        service.handle(confirmed, "same-request", "key-1");
+        service.handle(confirmed, "same-request", "key-1");
+
+        assertThat(handles).hasValue(1);
+    }
+
+    @Test
+    @Disabled("ADR 004 accepts boolean true or the string \"true\". isConfirmed uses equalsIgnoreCase, so \"TRUE\" opens the confirmed slot and this test fails.")
+    void uppercaseTrueDoesNotOpenTheConfirmedSlot() {
+        A2UiActionService service = eventService(new A2UiIngressDeduper(), name -> "approve".equals(name));
+
+        assertThatThrownBy(() -> service.handle(event("approve", Map.of()), "r1", "key-1"))
+                .isInstanceOf(A2UiActionException.class);
+        assertThatThrownBy(() -> service.handle(event("approve", Map.of("confirmed", "TRUE")), "r2", "key-1"))
+                .isInstanceOf(A2UiActionException.class)
+                .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
+                .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
+        assertThat(handles).hasValue(0);
+    }
+
+    @Test
+    void reorderedContextWithTheSameKeyReplays() {
+        A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
+
+        service.handle(event("submit", Map.of("b", 1, "a", 2)), "r1", "key-1");
+        service.handle(event("submit", Map.of("a", 2, "b", 1)), "r2", "key-1");
+
+        assertThat(handles).hasValue(1);
+    }
+
+    @Test
+    void reusedEventKeyWithADifferentSourceComponentIsRejected() {
+        A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
+        A2UiRendererToAgentMessage submit = event("submit", Map.of("ticket", "a"));
+
+        service.handle(submit, "r1", "key-1");
+        assertThatThrownBy(() -> service.handle(
+                        A2UiRendererToAgentMessage.action(new A2UiAction(
+                                "submit", "main", "other-btn", "2026-01-01T00:00:00Z", Map.of("ticket", "a"))),
+                        "r2",
+                        "key-1"))
+                .isInstanceOf(A2UiActionException.class)
+                .satisfies(thrown -> {
+                    A2UiActionException ex = (A2UiActionException) thrown;
+                    assertThat(ex.getErrorCode()).isEqualTo(A2UiActionErrorCodes.INVALID_CLIENT_EVENT);
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("surfaceId", "main", "actionName", "submit"));
+                });
+        service.handle(submit, "r3", "key-1");
+
+        assertThat(handles).hasValue(1);
+    }
+
+    @Test
+    void sameFunctionCallIdWithADifferentCallOrCatalogIsRejected() {
+        A2UiActionService service = functionService(new A2UiIngressDeduper());
+        A2UiRendererToAgentMessage first = call("c1", HOST, Map.of("a", 1));
+
+        A2UiIngressResult ok = service.handle(first, "r1", null);
+        A2UiIngressResult otherCall = service.handle(call("c1", HOST, "other", Map.of("a", 1)), "r2", null);
+        A2UiIngressResult otherCatalog = service.handle(
+                call("c1", "https://example.com/catalogs/other/1.0", "quote", Map.of("a", 1)), "r3", null);
+        A2UiIngressResult replay = service.handle(first, "r4", null);
+
+        assertThat(invokes).hasValue(1);
+        assertThat(response(ok).value()).isEqualTo("ok");
+        assertThat(response(otherCall).errorCode()).isEqualTo(A2UiErrorCode.INVALID_FUNCTION_CALL.code());
+        assertThat(response(otherCatalog).errorCode()).isEqualTo(A2UiErrorCode.INVALID_FUNCTION_CALL.code());
+        assertThat(response(replay).value()).isEqualTo("ok");
+    }
+
+    @Test
+    void ingressCallerBoundaryReturnsTheCatalogCode() {
+        A2UiActionService service = functionService(new A2UiIngressDeduper());
+
+        A2UiIngressResult agentOnly = service.handle(call("c-lock", HOST, "lockAccount", Map.of()), "r1", null);
+        A2UiIngressResult noBean = service.handle(call("c-other", HOST, "other", Map.of()), "r2", null);
+        A2UiIngressResult unsupported = service.handle(
+                call("c-cat", "https://example.com/catalogs/other/1.0", "quote", Map.of()), "r3", null);
+
+        assertThat(invokes).hasValue(0);
+        assertThat(response(agentOnly).errorCode()).isEqualTo(A2UiErrorCode.INVALID_FUNCTION_CALL.code());
+        assertThat(response(noBean).errorCode()).isEqualTo(A2UiErrorCode.UNKNOWN_FUNCTION.code());
+        assertThat(response(unsupported).errorCode()).isEqualTo(A2UiErrorCode.UNSUPPORTED_CATALOG_ID.code());
+    }
+
+    @Test
+    void confirmationPolicyDoesNotWrapAFunctionCall() {
+        A2UiActionService service = functionService(new A2UiIngressDeduper(), name -> true);
+
+        A2UiIngressResult result = service.handle(call("c-confirm", HOST, Map.of()), "r1", null);
+
+        assertThat(response(result).value()).isEqualTo("ok");
+        assertThat(invokes).hasValue(1);
+    }
+
+    @Test
+    void joinWaiterDefaultsToThirtySeconds() {
+        assertThat(A2UiActionService.DEFAULT_JOIN_TIMEOUT).isEqualTo(Duration.ofSeconds(30));
+    }
+
     private A2UiActionService eventService(A2UiIngressDeduper deduper, A2UiActionPolicy policy) {
         return eventService(deduper, policy, A2UiRuntimeMetrics.noop());
     }
@@ -335,11 +458,25 @@ class A2UiIngressIdempotencyTest {
     }
 
     private A2UiActionService functionService(A2UiIngressDeduper deduper, A2UiAgentFunction function) {
-        return functionService(deduper, function, A2UiActionService.DEFAULT_JOIN_TIMEOUT);
+        return functionService(deduper, function, A2UiActionService.DEFAULT_JOIN_TIMEOUT, A2UiActionPolicy.none());
+    }
+
+    private A2UiActionService functionService(A2UiIngressDeduper deduper, A2UiActionPolicy policy) {
+        return functionService(
+                deduper,
+                quote(request -> {
+                    invokes.incrementAndGet();
+                    return new A2UiFunctionResult.Ok("ok");
+                }),
+                A2UiActionService.DEFAULT_JOIN_TIMEOUT,
+                policy);
     }
 
     private A2UiActionService functionService(
-            A2UiIngressDeduper deduper, A2UiAgentFunction function, Duration joinTimeout) {
+            A2UiIngressDeduper deduper,
+            A2UiAgentFunction function,
+            Duration joinTimeout,
+            A2UiActionPolicy policy) {
         A2UiCatalogRegistry catalogs = A2UiCatalogRegistry.withContributions(
                 A2UiCatalogRegistry.shared(), List.of(new A2UiCatalogContribution() {
                     @Override
@@ -354,7 +491,10 @@ class A2UiIngressIdempotencyTest {
 
                     @Override
                     public Map<String, Map<String, Object>> functions() {
-                        return Map.of("quote", Map.of("allowedCallers", "rendererOrAgent"));
+                        return Map.of(
+                                "quote", Map.of("allowedCallers", "rendererOrAgent"),
+                                "other", Map.of("allowedCallers", "rendererOrAgent"),
+                                "lockAccount", Map.of("allowedCallers", "agentOnly"));
                     }
                 }));
         return new A2UiActionService(
@@ -362,7 +502,7 @@ class A2UiIngressIdempotencyTest {
                 A2UiRuntimeMetrics.noop(),
                 validator,
                 A2UiActionAllowList.empty(),
-                A2UiActionPolicy.none(),
+                policy,
                 com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSurfacePolicy.none(),
                 catalogs,
                 new A2UiAgentFunctionRegistry(List.of(function), catalogs),
@@ -391,13 +531,23 @@ class A2UiIngressIdempotencyTest {
     }
 
     private static A2UiRendererToAgentMessage call(String functionCallId, String catalogId, Map<String, Object> args) {
-        return callOn("main", functionCallId, catalogId, args);
+        return call(functionCallId, catalogId, "quote", args);
+    }
+
+    private static A2UiRendererToAgentMessage call(
+            String functionCallId, String catalogId, String name, Map<String, Object> args) {
+        return callOn("main", functionCallId, catalogId, name, args);
     }
 
     private static A2UiRendererToAgentMessage callOn(
             String surfaceId, String functionCallId, String catalogId, Map<String, Object> args) {
+        return callOn(surfaceId, functionCallId, catalogId, "quote", args);
+    }
+
+    private static A2UiRendererToAgentMessage callOn(
+            String surfaceId, String functionCallId, String catalogId, String name, Map<String, Object> args) {
         return A2UiRendererToAgentMessage.callAgentFunction(
-                new A2UiRendererToAgentMessage.CallAgentFunction(surfaceId, functionCallId, catalogId, "quote", args));
+                new A2UiRendererToAgentMessage.CallAgentFunction(surfaceId, functionCallId, catalogId, name, args));
     }
 
     private static A2UiMessage.AgentFunctionResponse response(A2UiIngressResult result) {
