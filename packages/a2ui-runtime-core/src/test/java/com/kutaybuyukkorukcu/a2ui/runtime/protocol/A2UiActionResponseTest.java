@@ -39,4 +39,11 @@ class A2UiActionResponseTest {
                 .extracting(java.lang.reflect.RecordComponent::getName)
                 .doesNotContain("catalogId");
     }
+
+    @Test
+    void actionCarriesNoFunctionCallId() {
+        assertThat(A2UiAction.class.getRecordComponents())
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .doesNotContain("functionCallId");
+    }
 }
