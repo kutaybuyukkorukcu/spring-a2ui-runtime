@@ -509,7 +509,7 @@ A merge needs deterministic evidence the owner can read in the PR body, without 
 
 ## Next — Parallel two-hop generation
 
-**Status:** In progress on the verification-framework head. **Before** host compose tools (facts hop).  
+**Status:** Implemented on the stack. The plan stays until the stack is on `main`. Branches: `cursor/parallel-two-hop-plan-timer-452a`, `cursor/parallel-two-hop-executor-452a`, `cursor/parallel-two-hop-live-events-452a`. **Before** host compose tools (facts hop).  
 **Docs:** [plan](docs/plans/parallel-two-hop.md)  
 **Does not reopen** [ADR 001](docs/adr/001-streaming-surface-generation.md): still two hops, still forced one-shot `renderA2Ui`, still `returnDirect`.
 

@@ -169,6 +169,7 @@ public class A2UiDynamicTools {
             return null;
         });
         hop.bind(task);
+        session.eventCollector().onCancel(hop::cancel);
         try {
             executor.execute(task);
         } catch (RuntimeException ex) {

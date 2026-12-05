@@ -32,6 +32,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.mock.env.MockEnvironment;
+import reactor.core.Disposable;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
@@ -112,6 +113,16 @@ class ParallelTwoHopTest {
         assertThat(executor.heldTask().isCancelled()).isTrue();
         executor.heldTask().run();
         assertThat(plannerCalls.get()).isZero();
+    }
+
+    @Test
+    void subscriberCancelCancelsTheHeldPlannerWhenLifecycleEventsAreOff() throws Exception {
+        assertSubscriberCancel(false);
+    }
+
+    @Test
+    void subscriberCancelCancelsTheHeldPlannerWhenLifecycleEventsAreOn() throws Exception {
+        assertSubscriberCancel(true);
     }
 
     @Test
@@ -202,7 +213,54 @@ class ParallelTwoHopTest {
         return wired.runtime();
     }
 
+    private void assertSubscriberCancel(boolean lifecycleEvents) throws Exception {
+        HoldingExecutor executor = new HoldingExecutor();
+        AtomicInteger plannerCalls = new AtomicInteger();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        A2UiWebProperties properties = new A2UiWebProperties();
+        properties.getStream().setLifecycleEvents(lifecycleEvents);
+        Wired wired = wired(executor, properties);
+        when(wired.clients().plannerSpec().call()).thenAnswer(invocation -> {
+            plannerCalls.incrementAndGet();
+            return wired.clients().callResponse();
+        });
+        when(wired.clients().primarySpec().call()).thenAnswer(invocation -> {
+            entered.countDown();
+            try {
+                if (!new CountDownLatch(1).await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("the primary hop was not cancelled");
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new SurfaceExecutionException(
+                        "cancelled", SurfaceErrorCodes.TRANSFORM_FAILED, ex);
+            } finally {
+                finished.countDown();
+            }
+            return wired.clients().callResponse();
+        });
+
+        Disposable subscription = wired.runtime()
+                .stream(request(), "req-1", A2UiCatalogIds.BASIC_V1)
+                .subscribe();
+        try {
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            subscription.dispose();
+            assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(executor.heldTask().isCancelled()).isTrue();
+            executor.heldTask().run();
+            assertThat(plannerCalls.get()).isZero();
+        } finally {
+            subscription.dispose();
+        }
+    }
+
     private static Wired wired(Executor executor) {
+        return wired(executor, new A2UiWebProperties());
+    }
+
+    private static Wired wired(Executor executor, A2UiWebProperties properties) {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         ChatClient primary = mock(ChatClient.class);
         ChatClient planner = mock(ChatClient.class);
@@ -233,7 +291,7 @@ class ParallelTwoHopTest {
                 builder,
                 List.of(),
                 new StandardEnvironment(),
-                new A2UiWebProperties(),
+                properties,
                 new DynamicGenerationAdapter(prompt, tools, resolver, A2UiRuntimeMetrics.noop(), executor));
         return new Wired(
                 runtime, tools, new Clients(primary, planner, primarySpec, plannerSpec, callResponse));

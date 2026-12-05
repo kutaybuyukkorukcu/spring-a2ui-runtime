@@ -30,7 +30,13 @@ a2ui:
 ```
 
 When `false` (library default), clients see only A2UI surface events plus
-`error` / `done` — backward compatible.
+`error` / `done` — backward compatible. A failure on that path is the first
+signal: no utilization event is sent before it.
+
+When `true`, `toolProgress` and `assistantText` are written as the hops run.
+Surface envelopes follow the joined planner, so they are not interleaved with
+tool progress. A failure after a progress event was sent leaves that event on
+the stream, then `runError` and `error`. `runFinished` is not sent.
 
 The showcase host enables this in `apps/be-transform-showcase` so the demo FE can
 show run status and tool progress.
@@ -56,11 +62,20 @@ data: {"runId":"req-abc","requestId":"req-abc"}
 event: toolProgress
 data: {"runId":"req-abc","toolName":"generateA2Ui","phase":"start"}
 
-event: createSurface
-data: {"version":"1.0","createSurface":{...}}
+event: toolProgress
+data: {"runId":"req-abc","toolName":"renderA2Ui","phase":"start"}
 
 event: toolProgress
 data: {"runId":"req-abc","toolName":"renderA2Ui","phase":"end"}
+
+event: toolProgress
+data: {"runId":"req-abc","toolName":"generateA2Ui","phase":"end"}
+
+event: assistantText
+data: {"runId":"req-abc","delta":"Generated surface","final":true}
+
+event: createSurface
+data: {"version":"1.0","createSurface":{...}}
 
 event: updateComponents
 data: {"version":"1.0","updateComponents":{...}}
