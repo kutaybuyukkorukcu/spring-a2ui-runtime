@@ -53,6 +53,7 @@ class A2UiStreamLifecycleIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:runStarted");
                     assertThat(body).contains("event:toolProgress");
                     assertThat(body).contains("event:assistantText");

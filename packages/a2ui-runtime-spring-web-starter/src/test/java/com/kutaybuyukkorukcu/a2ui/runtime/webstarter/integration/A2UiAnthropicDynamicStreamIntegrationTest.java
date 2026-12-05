@@ -74,6 +74,7 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
                 .expectBody(String.class)
                 .value(
                         body -> {
+                            A2UiEmittedEnvelopeAssert.assertSse(body);
                             assertThat(body).contains("\"createSurface\"");
                             assertThat(body).contains("\"updateComponents\"");
                             assertThat(body).contains("\"updateDataModel\"");
