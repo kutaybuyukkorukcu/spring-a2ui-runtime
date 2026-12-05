@@ -34,6 +34,7 @@ dist/
 # Agent harness working memory — not product
 .opencode/
 .github/*
+!.github/pull_request_template.md
 !.github/workflows/
 !.github/workflows/**
 .agents/

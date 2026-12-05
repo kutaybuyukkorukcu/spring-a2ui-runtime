@@ -1,0 +1,72 @@
+---
+description: Merge gate checklist, review guide headings, and risk tiers (ADR 005)
+alwaysApply: true
+---
+
+# Merge gate
+
+Every pull request must satisfy [ADR 005](../../docs/adr/005-verification-framework.md) before the owner merges. The body uses the review guide below. The template at `.github/pull_request_template.md` has the same headings for human-opened PRs.
+
+## Checklist
+
+A PR is ready for the owner when every line holds.
+
+1. **`mvn verify -B -ntp` is green on the PR head in CI**, not only on the author's machine. Paste `BUILD SUCCESS` and per-module test and skip counts in the review guide **Evidence** section. Explain any change in those counts.
+2. **The PR body has a review guide** with the headings below, in order.
+3. **Each bug fix names its guardrail**, per `.cursor/rules/guardrails.mdc`: design or types first, then a build-enforced check, then an `AGENTS.md` learned-rules line only when checks cannot express the rule.
+4. **Each new test was seen failing before the fix.** Paste the failing output from a run against unfixed code or from a probe that reintroduces the bug. A test that was never seen failing is not evidence.
+5. **Docs match the code.** When the docs-accuracy layer exists, it must pass. Upstream claims in docs carry a date and a link; say when you could not verify.
+6. **The review the risk tier calls for is done**, and each proven finding is fixed or deferred by the owner by name.
+7. **Each decision listed for the owner has an answer.** An unanswered decision blocks merge even when CI is green.
+
+## Review guide headings
+
+Use these headings in the PR body, in this order:
+
+```markdown
+## Review guide
+
+### Behavior changes
+What a host, a renderer, or an operator can observe that is different after this PR.
+One bullet per change, each written as "Before: ... After: ...". Say "None" for a docs-only or refactor PR.
+
+### Decisions for the owner
+Numbered questions with a recommended answer each. Only questions that change product
+behavior, public API, wire format, dependencies, CI cost, or the docs' promises.
+Say "None" when there are none.
+
+### Read these files
+Two or three files, each with one sentence on why it carries the risk.
+
+### Evidence
+- `mvn verify` result with per-module counts, and the count delta explained.
+- The failing-before output for each new test.
+- The guardrail for each fix.
+- Anything run by hand (curl, browser recording) with the command or artifact.
+
+### Not covered
+What this PR does not prove, and which layer would.
+
+### Risk tier
+Tier 0 to 3, the reason, and the review that was done.
+```
+
+## How to pick a risk tier
+
+The tier is the **highest** tier any changed file falls into. Propose it under **Risk tier**; the owner may raise it.
+
+| Tier | Changes in it | Review |
+|------|---------------|--------|
+| 0 | Docs, plans, comments, CI wording, formatting only | No model review. Review guide (and docs-accuracy check when present) are enough. |
+| 1 | Logic inside one class or module, behind existing tests, with no change to wire, public API, schemas, or shared state | Author runs pstack `blast-radius` on a small model and puts the one safety fact in the review guide. No separate reviewer. |
+| 2 | Public API, wire shape, error codes, HTTP status, vendored schemas, catalog validation, auto-configuration defaults, or docs that state those contracts | One medium-model review pass scoped to **Read these files** and the ADR the PR implements. Findings count only when a run proves them. |
+| 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | One `claude-opus-5-5` cross-check with pstack `interrogate` or `blast-radius`, scoped to the diff and blast radius. Only proven findings survive. After a fix round, review only the new delta. |
+
+Review discipline (every PR and stack):
+
+- At most one `claude-opus-5-5` cross-check per stack, on the PR that carries the tier 3 change.
+- Never re-review a whole stack after a fix; review the fix commit.
+- Do not run multi-model `arena` reviews on ordinary PRs.
+- Prefer deterministic checks that remove a whole class of finding over reviews that find one instance.
+
+When proving work, follow pstack `principle-prove-it-works`: run the real command, capture output, and put it in **Evidence**.
