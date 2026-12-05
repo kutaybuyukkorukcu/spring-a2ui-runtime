@@ -49,7 +49,7 @@ public A2UiActionHandler confirmHandler(MyProductService productService) {
 }
 ```
 
-Multiple handlers are supported; the first `supports()` match wins. `A2UiUserAction` and `actionNames()` are gone on this line. See [Migrating to v1.0](migrating-to-v1.0.md).
+Multiple handlers are supported; the first `supports()` match wins. This line uses `eventNames()`. The v0.9 handler shape is in [Migrating to v1.0](migrating-to-v1.0.md).
 
 ### Declared event names
 
@@ -99,7 +99,7 @@ See [REST API](../rest-api.md) for error codes and the success array.
 
 ## Response shape
 
-Handlers return `List<A2UiMessage>`. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes. `A2UiActionResponse` is gone. The runtime validates each envelope before the client sees them.
+Handlers return `List<A2UiMessage>`. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes. The v0.9 response wrapper is in [Migrating to v1.0](migrating-to-v1.0.md). The runtime validates each envelope before the client sees them.
 
 Common patterns:
 
