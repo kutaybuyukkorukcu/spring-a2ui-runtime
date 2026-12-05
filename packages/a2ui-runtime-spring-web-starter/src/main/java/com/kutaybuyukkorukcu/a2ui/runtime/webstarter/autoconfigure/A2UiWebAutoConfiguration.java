@@ -20,6 +20,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.CoreCatalogContribut
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.DynamicA2UiPromptProvider;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.ExampleContributor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.TemplateModePromptProvider;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.DynamicGenerationAdapter;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.GenerationModeAdapter;
@@ -221,15 +222,22 @@ public class A2UiWebAutoConfiguration {
                     providerResolver);
         }
 
+        @Bean(destroyMethod = "close")
+        @ConditionalOnMissingBean
+        public A2UiComposeExecutor a2UiComposeExecutor(A2UiWebProperties properties) {
+            return new A2UiComposeExecutor(properties.getRuntime().getComposeParallelism());
+        }
+
         @Bean
         @ConditionalOnMissingBean(name = "dynamicGenerationAdapter")
         public GenerationModeAdapter dynamicGenerationAdapter(
                 DynamicA2UiPromptProvider dynamicPromptProvider,
                 A2UiDynamicTools dynamicTools,
                 A2UiProviderResolver providerResolver,
-                A2UiRuntimeMetrics runtimeMetrics) {
+                A2UiRuntimeMetrics runtimeMetrics,
+                A2UiComposeExecutor composeExecutor) {
             return new DynamicGenerationAdapter(
-                    dynamicPromptProvider, dynamicTools, providerResolver, runtimeMetrics);
+                    dynamicPromptProvider, dynamicTools, providerResolver, runtimeMetrics, composeExecutor);
         }
     }
 

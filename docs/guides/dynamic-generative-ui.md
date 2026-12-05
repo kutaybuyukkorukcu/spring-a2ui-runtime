@@ -40,10 +40,12 @@ sequenceDiagram
     participant Assembly as A2UiDynamicAssemblyService
 
     Client->>Compose: POST /a2ui/surface/stream
-    Compose->>Adapter: generate (cloned ChatClient)
-    Adapter->>Primary: prompt + generateA2Ui tool
-    Primary->>Tools: generateA2Ui()
-    Tools->>Planner: forced renderA2Ui tool choice
+    Compose->>Adapter: generate
+    par overlapped hops
+        Adapter->>Planner: forced renderA2Ui
+        Adapter->>Primary: forced generateA2Ui
+    end
+    Primary->>Tools: generateA2Ui joins the planner
     Planner->>Tools: renderA2Ui(components, data)
     Tools->>Assembly: normalize + validate
     Assembly-->>Tools: `createSurface` + `updateComponents` + dataModelUpdate (catalog + root id "root")
@@ -51,8 +53,10 @@ sequenceDiagram
     Compose-->>Client: SSE envelopes
 ```
 
+The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default 8). `generateA2Ui` joins that hop. A full pool runs that request's planner on the calling thread. A direct `generateA2Ui` with no hop still runs the planner inline. Surface envelopes are returned only after the join. A planner that was cancelled, or that finishes after the primary hop failed, is not the response.
+
 - **Primary agent** calls `generateA2Ui()` when a visual UI helps.
-- **Planner** (second ChatClient inside `generateA2Ui`) must call `renderA2Ui` exactly once with flat planner-friendly component objects.
+- **Planner** must call `renderA2Ui` exactly once with flat planner-friendly component objects. The call starts with the request. It does not wait for hop 1 output.
 - Both tools are **one-shot** (`returnDirect`): Spring AI executes the forced tool and returns to the caller. It does not send the success string back under the same forced tool choice, which would make the model call the same tool again.
 - The force is provider-specific and fail-closed. OpenAI (and OpenAI-compatible servers) and Anthropic send a named `tool_choice`. Native Mistral sends `any`. Vertex, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama fail the stream with `TOOL_CHOICE_UNAVAILABLE` on Spring AI 1.1.8. Matrix: [multi-provider Spring AI](multi-provider-spring-ai.md).
 - **`A2UiDynamicComponentNormalizer`** converts flat args to flat v0.9.1 `ComponentDefinition`s (thin sanitize only).
@@ -92,7 +96,7 @@ Micrometer meters (also via Actuator: `GET /actuator/metrics/<name>` when `metri
 
 | Metric | When |
 |--------|------|
-| `a2ui.dynamic.hop` | One compose `ChatClient.call`. Tag `hop` is `primary` or `planner`. A validation retry records another `planner` sample |
+| `a2ui.dynamic.hop` | One compose `ChatClient.call`. Tag `hop` is `primary` or `planner`. `primary` excludes time blocked in the planner join. A validation retry records another `planner` sample |
 | `a2ui.dynamic.surface.generated` | Successful dynamic assembly |
 | `a2ui.dynamic.validation.failed` | First validation failure (before retry) |
 | `a2ui.dynamic.validation.retry.success` | Retry produced valid messages |

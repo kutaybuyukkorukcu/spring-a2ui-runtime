@@ -1,5 +1,6 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.integration;
 
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionHandler;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.template.A2UiTemplateCustomizer;
@@ -40,6 +41,13 @@ public class A2UiTestConfiguration {
     @Bean
     public A2UiRuntimeMetrics a2UiRuntimeMetrics() {
         return A2UiRuntimeMetrics.noop();
+    }
+
+    // The shared Mockito ChatClient is one thread. Overlap is covered by ParallelTwoHopTest
+    // and A2UiAnthropicDynamicStreamIntegrationTest, which use the real pool.
+    @Bean
+    public A2UiComposeExecutor a2UiComposeExecutor() {
+        return A2UiComposeExecutor.inline();
     }
 
     @Bean

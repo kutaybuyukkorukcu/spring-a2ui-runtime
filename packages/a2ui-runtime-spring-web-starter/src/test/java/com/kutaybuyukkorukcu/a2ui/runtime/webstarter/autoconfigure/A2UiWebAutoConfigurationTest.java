@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.A2UiRuntimeAutoConfiguration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.DynamicA2UiPromptProvider;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.TemplateModePromptProvider;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.DynamicGenerationAdapter;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.TemplateGenerationAdapter;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiDynamicTools;
@@ -15,6 +16,10 @@ import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutorTest.composeThreads;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class A2UiWebAutoConfigurationTest {
@@ -34,6 +39,9 @@ class A2UiWebAutoConfigurationTest {
                     assertThat(context).hasSingleBean(DynamicGenerationAdapter.class);
                     assertThat(context).hasSingleBean(A2UiDynamicTools.class);
                     assertThat(context).hasSingleBean(DynamicA2UiPromptProvider.class);
+                    assertThat(context).hasSingleBean(A2UiComposeExecutor.class);
+                    assertThat(context.getBean(A2UiComposeExecutor.class).parallelism())
+                            .isEqualTo(A2UiComposeExecutor.DEFAULT_PARALLELISM);
                     assertThat(context).doesNotHaveBean(TemplateGenerationAdapter.class);
                     assertThat(context).doesNotHaveBean(A2UiTemplateTools.class);
                     assertThat(context).doesNotHaveBean(TemplateModePromptProvider.class);
@@ -59,7 +67,32 @@ class A2UiWebAutoConfigurationTest {
                     assertThat(context).doesNotHaveBean(DynamicGenerationAdapter.class);
                     assertThat(context).doesNotHaveBean(A2UiDynamicTools.class);
                     assertThat(context).doesNotHaveBean(DynamicA2UiPromptProvider.class);
+                    assertThat(context).doesNotHaveBean(A2UiComposeExecutor.class);
                 });
+    }
+
+    @Test
+    void composeExecutorShutsDownWithTheContext() {
+        contextRunner
+                .withPropertyValues(
+                        "a2ui.web.runtime.generation-mode=dynamic",
+                        "a2ui.web.runtime.compose-parallelism=3")
+                .run(context -> {
+                    A2UiComposeExecutor executor = context.getBean(A2UiComposeExecutor.class);
+                    assertThat(executor.parallelism()).isEqualTo(3);
+                    CountDownLatch started = new CountDownLatch(1);
+                    executor.execute(() -> {
+                        started.countDown();
+                        try {
+                            new CountDownLatch(1).await();
+                        } catch (InterruptedException ex) {
+                            Thread.currentThread().interrupt();
+                        }
+                    });
+                    assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+                    assertThat(composeThreads()).isNotEmpty();
+                });
+        assertThat(composeThreads()).isEmpty();
     }
 
     private static ChatClient.Builder chatClientBuilder() {

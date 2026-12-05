@@ -4,10 +4,12 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.integration.A2UiEmittedEnve
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.integration.A2UiTestConfiguration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiDynamicTools;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiForcedToolChoiceFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -60,24 +62,35 @@ class StoredModelResponseStreamIntegrationTest {
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.system(anyString())).thenReturn(requestSpec);
         when(requestSpec.user(anyString())).thenReturn(requestSpec);
-        when(requestSpec.toolCallbacks(any(org.springframework.ai.tool.ToolCallback.class))).thenReturn(requestSpec);
         when(requestSpec.toolCallbacks(any(org.springframework.ai.tool.ToolCallback[].class))).thenReturn(requestSpec);
         when(requestSpec.options(any())).thenReturn(requestSpec);
         when(callResponseSpec.content()).thenReturn("ok");
 
+        AtomicReference<ToolCallback> tool = new AtomicReference<>();
         AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
+        when(requestSpec.toolCallbacks(any(ToolCallback.class))).thenAnswer(invocation -> {
+            tool.set(invocation.getArgument(0));
+            return requestSpec;
+        });
         when(requestSpec.toolContext(any())).thenAnswer(invocation -> {
             toolContextRef.set(invocation.getArgument(0));
             return requestSpec;
         });
         doAnswer(invocation -> {
-            ModelResponseFixture.RenderPayload stored = payload.get();
-            dynamicTools.renderA2Ui(
-                    stored.surfaceId(),
-                    stored.root(),
-                    stored.components(),
-                    stored.data(),
-                    new ToolContext(toolContextRef.get()));
+            ToolContext context = new ToolContext(toolContextRef.get());
+            ToolCallback callback = tool.get();
+            if (callback != null
+                    && A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
+                dynamicTools.generateA2Ui(context);
+            } else {
+                ModelResponseFixture.RenderPayload stored = payload.get();
+                dynamicTools.renderA2Ui(
+                        stored.surfaceId(),
+                        stored.root(),
+                        stored.components(),
+                        stored.data(),
+                        context);
+            }
             return callResponseSpec;
         }).when(requestSpec).call();
     }

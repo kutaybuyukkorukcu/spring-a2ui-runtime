@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -94,21 +95,39 @@ class DynamicGenerationAdapterTest {
     }
 
     @Test
+    void primaryTimerDropsTimeBlockedInThePlannerJoin() {
+        assertThat(DynamicGenerationAdapter.primaryOwnNanos(100, 40)).isEqualTo(60);
+        assertThat(DynamicGenerationAdapter.primaryOwnNanos(10, 80)).isZero();
+    }
+
+    @Test
     void shouldReturnRenderedMessagesWithCreateSurface() {
+        AtomicReference<ToolCallback> tool = new AtomicReference<>();
         AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
+        when(requestSpec.toolCallbacks(any(ToolCallback.class))).thenAnswer(invocation -> {
+            tool.set(invocation.getArgument(0));
+            return requestSpec;
+        });
         when(requestSpec.toolContext(any())).thenAnswer(invocation -> {
             toolContextRef.set(invocation.getArgument(0));
             return requestSpec;
         });
         when(requestSpec.call()).thenAnswer(invocation -> {
-            dynamicTools.renderA2Ui(
-                    "planner-surface",
-                    "root",
-                    List.of(
-                            Map.of("id", "root", "component", "Column", "children", List.of("title")),
-                            Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")),
-                    Map.of("heading", "Hello"),
-                    new ToolContext(toolContextRef.get()));
+            ToolContext context = new ToolContext(toolContextRef.get());
+            ToolCallback callback = tool.get();
+            if (callback != null
+                    && A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
+                dynamicTools.generateA2Ui(context);
+            } else {
+                dynamicTools.renderA2Ui(
+                        "planner-surface",
+                        "root",
+                        List.of(
+                                Map.of("id", "root", "component", "Column", "children", List.of("title")),
+                                Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")),
+                        Map.of("heading", "Hello"),
+                        context);
+            }
             return callResponseSpec;
         });
 
@@ -127,13 +146,16 @@ class DynamicGenerationAdapterTest {
                 .verifyComplete();
 
         ArgumentCaptor<ToolCallback> toolCallbackCaptor = ArgumentCaptor.forClass(ToolCallback.class);
-        verify(requestSpec).toolCallbacks(toolCallbackCaptor.capture());
-        assertThat(toolCallbackCaptor.getValue().getToolDefinition().name())
-                .isEqualTo(A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME);
+        verify(requestSpec, atLeastOnce()).toolCallbacks(toolCallbackCaptor.capture());
+        assertThat(toolCallbackCaptor.getAllValues())
+                .extracting(callback -> callback.getToolDefinition().name())
+                .contains(
+                        A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME,
+                        A2UiForcedToolChoiceFactory.RENDER_TOOL_NAME);
         ArgumentCaptor<ChatOptions> optionsCaptor = ArgumentCaptor.forClass(ChatOptions.class);
-        verify(requestSpec).options(optionsCaptor.capture());
-        assertThat(optionsCaptor.getValue().getClass().getName())
-                .isEqualTo("org.springframework.ai.openai.OpenAiChatOptions");
+        verify(requestSpec, atLeastOnce()).options(optionsCaptor.capture());
+        assertThat(optionsCaptor.getAllValues()).allSatisfy(options -> assertThat(options.getClass().getName())
+                .isEqualTo("org.springframework.ai.openai.OpenAiChatOptions"));
         verify(requestSpec, never()).tools(any());
         verify(requestSpec, never()).toolNames(anyString());
     }
