@@ -38,6 +38,8 @@ dist/
 !.github/pull_request_template.md
 !.github/workflows/
 !.github/workflows/**
+!.github/scripts/
+!.github/scripts/**
 .agents/
 graphify-out/
 
