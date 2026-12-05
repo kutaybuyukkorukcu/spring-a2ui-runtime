@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 3 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance). Steps 4 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 4 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance; docs accuracy). Steps 5 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -57,6 +57,8 @@ Done: `A2UiEmittedEnvelopeAssert` in the web starter tests, adopted by the strea
 - **Model:** medium. **Cost risk:** low. It may find real wire bugs, which become separate PRs.
 
 ### 4. Check docs against the code
+
+Done: `DocsAccuracyTest` in the showcase test sources. It reads `README.md`, `docs/guides/*.md` (migration guides excluded), and `docs/rest-api.md`. A backticked `A2Ui*` type must load, an error code must be held by `A2UiActionErrorCodes` and the other code holders, and a relative Markdown link must resolve. `CHANGELOG.md` and ADRs stay out of the scan.
 
 - **Goal:** catch names, error codes, and versions in docs that do not exist in code. Five of the PR #39 findings were of this kind.
 - **Files:** a JUnit test in the showcase test sources (it can load every library class). It reads `README.md`, `docs/guides/*.md`, and `docs/rest-api.md`. It fails on a backticked `A2Ui*` type that does not load, or on an error code missing from `A2UiActionErrorCodes` and the other code holders. Migration guides, `CHANGELOG.md`, and ADRs document removed names, so they are excluded or allow-listed by file and name. Relative Markdown links must point at files that exist.
@@ -137,6 +139,7 @@ Done: `A2UiEmittedEnvelopeAssert` in the web starter tests, adopted by the strea
 - [x] Step 1. CI on every pull request, one `mvn verify`
 - [x] Step 2. Merge-gate rule and PR template
 - [x] Step 3. Emitted-envelope conformance and schema `$ref` resolution
-- [ ] Steps 4 to 8
+- [x] Step 4. Docs accuracy check
+- [ ] Steps 5 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`
