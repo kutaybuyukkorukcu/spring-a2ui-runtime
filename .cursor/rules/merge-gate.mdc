@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Merge gate
 
-Every pull request must satisfy [ADR 005](../docs/adr/005-verification-framework.md) before the owner merges. The body uses the review guide below. The template at `.github/pull_request_template.md` has the same headings for human-opened PRs.
+Every pull request must satisfy [ADR 005](../../docs/adr/005-verification-framework.md) before the owner merges. The body uses the review guide below. The template at `.github/pull_request_template.md` has the same headings for human-opened PRs.
 
 ## Checklist
 
