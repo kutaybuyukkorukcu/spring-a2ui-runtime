@@ -158,6 +158,7 @@ class A2UiFunctionIngressIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains("INVALID_FUNCTION_CALL");
                     assertThat(body).doesNotContain("event:callRendererFunction");
@@ -187,6 +188,7 @@ class A2UiFunctionIngressIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:createSurface");
                     assertThat(body).contains("INVALID_FUNCTION_CALL");
                     assertThat(body).doesNotContain("event:callRendererFunction");
@@ -229,6 +231,7 @@ class A2UiFunctionIngressIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:callRendererFunction");
                     assertThat(body).contains("call-1");
                 });
@@ -250,7 +253,10 @@ class A2UiFunctionIngressIntegrationTest {
     private ResponseEntity<String> post(String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.postForEntity("/a2ui/actions", new HttpEntity<>(body, headers), String.class);
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                "/a2ui/actions", new HttpEntity<>(body, headers), String.class);
+        A2UiEmittedEnvelopeAssert.assertActionBody(response.getBody());
+        return response;
     }
 
     @Configuration
