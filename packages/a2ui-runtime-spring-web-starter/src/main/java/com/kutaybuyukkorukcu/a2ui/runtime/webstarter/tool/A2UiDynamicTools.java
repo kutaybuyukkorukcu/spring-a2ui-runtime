@@ -11,6 +11,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.A2UiPromptContext;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.DynamicA2UiPromptProvider;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEventCollector;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.ChatClientFactories;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiComposeHop;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
@@ -26,6 +27,7 @@ import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.ai.tool.method.MethodToolCallback;
 
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -182,15 +184,21 @@ public class A2UiDynamicTools {
         Map<String, Object> plannerToolContext = Map.of(SESSION_CONTEXT_KEY, session);
         ToolCallback renderToolCallback = buildRenderA2UiToolCallback(session.catalogId());
 
-        plannerClient.prompt()
-                .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
-                .user(promptProvider.createPlannerUserPrompt(
-                        promptContext, session.surfaceId(), validationDiagnostics))
-                .toolCallbacks(renderToolCallback)
-                .toolContext(plannerToolContext)
-                .options(forcedRenderOptions())
-                .call()
-                .content();
+        long started = System.nanoTime();
+        try {
+            plannerClient.prompt()
+                    .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
+                    .user(promptProvider.createPlannerUserPrompt(
+                            promptContext, session.surfaceId(), validationDiagnostics))
+                    .toolCallbacks(renderToolCallback)
+                    .toolContext(plannerToolContext)
+                    .options(forcedRenderOptions())
+                    .call()
+                    .content();
+        } finally {
+            runtimeMetrics.recordComposeHop(
+                    A2UiComposeHop.PLANNER, Duration.ofNanos(System.nanoTime() - started));
+        }
     }
 
     /**
