@@ -162,6 +162,7 @@ Optional utilization events (`runStarted`, `toolProgress`, …) are documented i
 
 When debugging dynamic mode, also check Actuator metrics if exposed:
 
+* `a2ui.dynamic.hop` (tag `hop`: `primary` or `planner`)
 * `a2ui.dynamic.surface.generated`
 * `a2ui.dynamic.validation.failed`
 * `a2ui.dynamic.validation.retry.success`

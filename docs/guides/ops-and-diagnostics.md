@@ -13,6 +13,7 @@ With Actuator + Micrometer (showcase enables `metrics` / `prometheus`):
 
 | Meter | Meaning |
 |-------|---------|
+| `a2ui.dynamic.hop` | One compose `ChatClient.call`. Tag `hop` is `primary` or `planner`. A validation retry is another `planner` sample. The hops are still serial; the timer is what later overlap is compared against |
 | `a2ui.dynamic.surface.generated` | Dynamic path produced a validated surface |
 | `a2ui.dynamic.validation.failed` | Assembled messages failed catalog/schema validation |
 | `a2ui.dynamic.validation.retry.success` | One bounded retry fixed validation |

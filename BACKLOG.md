@@ -509,7 +509,8 @@ A merge needs deterministic evidence the owner can read in the PR body, without 
 
 ## Next — Parallel two-hop generation
 
-**Status:** Next. **Before** host compose tools (facts hop).  
+**Status:** In progress on the verification-framework head. **Before** host compose tools (facts hop).  
+**Docs:** [plan](docs/plans/parallel-two-hop.md)  
 **Does not reopen** [ADR 001](docs/adr/001-streaming-surface-generation.md): still two hops, still forced one-shot `renderA2Ui`, still `returnDirect`.
 
 Today `generateA2Ui` nests `renderA2Ui` and the two LLM calls are serial. Overlap them to cut two-hop wall-clock before a facts hop stacks a third serial round trip on `POST /a2ui/surface/stream`.
