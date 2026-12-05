@@ -226,8 +226,10 @@ public class A2UiWebAutoConfiguration {
         public GenerationModeAdapter dynamicGenerationAdapter(
                 DynamicA2UiPromptProvider dynamicPromptProvider,
                 A2UiDynamicTools dynamicTools,
-                A2UiProviderResolver providerResolver) {
-            return new DynamicGenerationAdapter(dynamicPromptProvider, dynamicTools, providerResolver);
+                A2UiProviderResolver providerResolver,
+                A2UiRuntimeMetrics runtimeMetrics) {
+            return new DynamicGenerationAdapter(
+                    dynamicPromptProvider, dynamicTools, providerResolver, runtimeMetrics);
         }
     }
 
