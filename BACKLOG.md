@@ -501,9 +501,9 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 **Status:** Next, top priority. **Before** parallel two-hop generation, which adds threads to compose.  
 **Docs:** [ADR 005](docs/adr/005-verification-framework.md) (accepted) · [plan](docs/plans/verification-framework.md)
 
-A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
+A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, ArchUnit guardrails, and a docs-accuracy check. The optional formal model of the dedupe slots is skipped (owner, 2026-12-05). Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
 
-**First steps:** Steps 1–8 are done (through the PR-body review-guide CI check). Next is the optional formal dedupe model (plan step 9). The plan has twelve steps, each at most about 400 lines.
+**First steps:** Steps 1–8 are done (through the PR-body review-guide CI check). Step 9 (formal TLA+ model of the dedupe slots) is skipped by the owner (2026-12-05): no adopters yet, stay pragmatic; step 5 property tests already catch the PR #39 bug class. Revisit only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. Step 10 (keyless showcase profile) is done. Next is step 11. The plan has twelve steps, each at most about 400 lines.
 
 ---
 

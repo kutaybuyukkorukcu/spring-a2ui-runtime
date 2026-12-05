@@ -176,6 +176,13 @@ export OPENAI_API_KEY=...
 mvn -pl apps/be-transform-showcase spring-boot:run
 ```
 
+To drive the same host with no provider key, use the non-default `keyless` profile. It returns one fixed surface and does not call a provider. The default profile still requires a key.
+
+```bash
+mvn -pl apps/be-transform-showcase spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.active=keyless"
+```
+
 Then open the frontend demo or hit the curl example above against
 `http://localhost:5001`.
 

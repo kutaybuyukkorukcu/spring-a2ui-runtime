@@ -103,6 +103,10 @@ mvn -pl apps/be-transform-showcase spring-boot:run
 mvn -pl apps/be-transform-showcase spring-boot:run \
   -Dspring-boot.run.arguments="--spring.profiles.active=template"
 
+# Backend — keyless profile (fixed tool-call surface, no provider key)
+mvn -pl apps/be-transform-showcase spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.active=keyless"
+
 # Frontend
 cd apps/fe-a2ui-demo && npm install && npm run dev
 ```

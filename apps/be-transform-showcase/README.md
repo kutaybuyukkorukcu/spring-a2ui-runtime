@@ -14,8 +14,9 @@ Pair with [`apps/fe-a2ui-demo`](../fe-a2ui-demo).
 
 | Profile | Mode | Role |
 |---------|------|------|
-| `dynamic` (**default**) | Catalog composition | After the known brief, record `mig-311` composes remaining unknown facts |
-| `template` | Frozen capability | LLM selects a registered tree. **Not** a second walkthrough of the same slot |
+| `dynamic` (**default**) | Catalog composition | After the known brief, record `mig-311` composes remaining unknown facts. Needs a provider key |
+| `template` | Frozen capability | LLM selects a registered tree. **Not** a second walkthrough of the same slot. Needs a provider key |
+| `keyless` | Catalog composition, scripted | Same dynamic path, with a fixed tool-call answer and no provider call. For an agent driving the host |
 
 ```bash
 export OPENAI_API_KEY=...
@@ -26,6 +27,20 @@ mvn -pl apps/be-transform-showcase spring-boot:run
 # Frozen template capability (not a second walkthrough)
 mvn -pl apps/be-transform-showcase spring-boot:run \
   -Dspring-boot.run.arguments="--spring.profiles.active=template"
+```
+
+Keyless, no `OPENAI_API_KEY` and no `GROQ_API_KEY`. One fixed surface on `POST /a2ui/surface/stream` (port `5001`). The default profile is unchanged and still requires a key.
+
+```bash
+mvn -pl apps/be-transform-showcase spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.active=keyless"
+```
+
+```bash
+curl -N -X POST http://localhost:5001/a2ui/surface/stream \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: text/event-stream' \
+  -d '{"content":"Show the keyless surface","a2uiClientCapabilities":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}'
 ```
 
 In another terminal:
