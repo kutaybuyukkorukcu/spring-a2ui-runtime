@@ -259,13 +259,28 @@ See [`BACKLOG.md`](../BACKLOG.md) for task breakdown.
 
 ---
 
+## Parallel dynamic compose hops (`3.1.0`)
+
+Dynamic mode keeps two forced one-shot tools (`generateA2Ui` → `renderA2Ui`) and `returnDirect` ([ADR 003](003-catalog-scoped-fail-fast.md)). As of **`3.1.0`**, the planner hop may overlap the primary hop:
+
+- The planner `ChatClient` is cloned and submitted when `DynamicGenerationAdapter.generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default `8`, minimum `1`). Template mode does not create the pool. Threads are named `a2ui-compose-N` and shut down with the dynamic compose beans.
+- `generateA2Ui` joins the planner task. Output is identical to serial hops because the planner prompt is built only from the request (and validation retry diagnostics), not from hop 1 text.
+- When the pool is saturated, `CallerRunsPolicy` runs that request's planner on the calling thread.
+- Failed primary hop, primary hop without `generateA2Ui`, and client disconnect cancel the planner (`Future.cancel(true)`).
+- Each hop records `a2ui.dynamic.hop` with tag `hop` (`primary` or `planner`).
+- When stream lifecycle events are enabled, `toolProgress` and related collector events are written to the SSE flux as hops run; surface envelopes still emit only after `generate` returns.
+
+Compose threads do not take locks on `A2UiIngressDeduper` or `A2UiPendingRendererCalls`. Progressive rendering (partial surfaces on the wire) remains Later and blocked on Boot 4 tool-argument streaming.
+
+---
+
 ## Open items
 
-None — provider scope decided **OpenAI-first** for MVP; multi-provider parity deferred.
+None — provider scope decided **OpenAI-first** for MVP; tool forcing beyond OpenAI, Anthropic, and Mistral waits for Boot 4 ([multi-provider guide](../guides/multi-provider-spring-ai.md)).
 
 ---
 
 ## References
 
-- [A2UI v0.8 protocol](https://a2ui.org/)
+- [A2UI specification](https://a2ui.org/)
 - Internal: `BACKLOG.md`, [ADR 002](002-in-product-surfaces.md), [ADR 003](003-catalog-scoped-fail-fast.md)

@@ -34,7 +34,7 @@ Each feature file starts with an H1 and one paragraph. It then uses four H2 sect
 
 ## Features
 
-- [Stream a surface](./stream-surface.md) posts `POST /a2ui/surface/stream` and reads one fixed keyless surface.
+- [Stream a surface](./stream-surface.md) posts `POST /a2ui/surface/stream` and reads one fixed keyless surface. With lifecycle events enabled, `toolProgress` (and related run events) may appear before surface envelopes; proof still requires the v1.0 surface sequence and `event:done`.
 - [Post an event](./post-event.md) posts `submit_change` with no idempotency key, with a repeated key, and with a key that does not match the body.
 - [Call an agent function](./call-agent-function.md) posts `callAgentFunction`. This host has no agent function, so the observable result is an error envelope.
 - [Fetch a catalog](./fetch-catalog.md) reads `GET /a2ui/catalogs/basic`.

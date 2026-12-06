@@ -49,7 +49,7 @@ Doctor is read-only. It exits non-zero unless every line holds:
 - The pid in `/tmp/verify-spring-a2ui/run/pid` is alive, and its command line contains `spring.profiles.active=keyless`.
 - The log contains `The following 1 profile is active: "keyless"`.
 - Port 5001 is listened on by that process tree and by nothing else.
-- `GET /health` has `"status":"healthy"` and `"version"` equal to `<revision>` in the root `pom.xml` (today `3.0.1-SNAPSHOT`).
+- `GET /health` has `"status":"healthy"` and `"version"` equal to `<revision>` in the root `pom.xml` (today `3.1.0-SNAPSHOT`).
 - `GET /api/demo/info` has `"productName":"payments-api workspace"` and `"generationMode":"dynamic"`.
 
 `generationMode` is `dynamic` for the default profile too. The profile line and the command line are what show this process is keyless. Run doctor before the first drive, and again after a drive that fails in a way doctor can see.
