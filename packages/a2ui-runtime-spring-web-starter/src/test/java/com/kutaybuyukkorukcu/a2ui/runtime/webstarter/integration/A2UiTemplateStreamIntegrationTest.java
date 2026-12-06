@@ -84,6 +84,7 @@ class A2UiTemplateStreamIntegrationTest {
                 .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM)
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("\"createSurface\"");
                     assertThat(body).contains("\"updateComponents\"");
                     assertThat(body).contains("\"updateDataModel\"");

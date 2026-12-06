@@ -67,6 +67,7 @@ class A2UiFailClosedProviderStreamIntegrationTest {
                 .expectBody(String.class)
                 .value(
                         body -> {
+                            A2UiEmittedEnvelopeAssert.assertSse(body);
                             assertThat(body).contains("event:error");
                             assertThat(body).contains(SurfaceErrorCodes.TOOL_CHOICE_UNAVAILABLE);
                             assertThat(body).contains("event:done");

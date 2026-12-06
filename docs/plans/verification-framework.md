@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 and 2 are done (CI on every pull request; merge-gate rule and PR template). Steps 3 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 3 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance). Steps 4 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -48,6 +48,8 @@ Done: `.cursor/rules/merge-gate.mdc`, `.github/pull_request_template.md`, and `C
 - **Model:** small. **Cost risk:** low.
 
 ### 3. Validate every emitted envelope against the vendored schema
+
+Done: `A2UiEmittedEnvelopeAssert` in the web starter tests, adopted by the stream, action, and function ingress integration tests. `A2UiVendoredSchemaRefTest` resolves every `$ref` in the vendored schemas and in the basic catalog the showcase contribution targets.
 
 - **Goal:** catch wire drift in what the runtime actually sends, not only in hand-built messages. Catch unresolvable `$ref`s like the PR #39 `DynamicString` finding.
 - **Files:** a shared test assertion in the web starter test sources that parses SSE frames and `POST /a2ui/actions` bodies and validates each envelope against `META-INF/a2ui/v1/agent_to_renderer.json`. Adopt it in the stream, action, and function ingress integration tests. A core test that loads every vendored schema and the showcase catalog contribution and resolves each `$ref`.
@@ -134,6 +136,7 @@ Done: `.cursor/rules/merge-gate.mdc`, `.github/pull_request_template.md`, and `C
 - [x] ADR 005 accepted by the owner
 - [x] Step 1. CI on every pull request, one `mvn verify`
 - [x] Step 2. Merge-gate rule and PR template
-- [ ] Steps 3 to 8
+- [x] Step 3. Emitted-envelope conformance and schema `$ref` resolution
+- [ ] Steps 4 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

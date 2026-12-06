@@ -17,6 +17,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,7 +37,9 @@ class A2UiStreamEndpointIntegrationTest {
     @Test
     void shouldStreamProgressiveSseEventsBeforeDone() {
         A2UiMessage createSurface = new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1);
-        A2UiMessage updateComponents = new A2UiMessage.UpdateComponents("main", List.of());
+        // ComponentsList.minItems is 1, so the envelope under test is a real component.
+        A2UiMessage updateComponents = new A2UiMessage.UpdateComponents("main", List.of(
+                new A2UiMessage.ComponentDefinition("root", "Text", Map.of("text", "Hello"))));
 
         when(surfaceRuntime.stream(any(), anyString(), anyString()))
                 .thenReturn(Flux.just(
@@ -53,6 +56,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM)
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("\"createSurface\"");
                     assertThat(body).contains("\"updateComponents\"");
                     assertThat(body).contains("[DONE]");
@@ -70,6 +74,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains(SurfaceErrorCodes.CONTENT_REQUIRED);
                     assertThat(body).contains("event:done");
@@ -92,6 +97,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains(SurfaceErrorCodes.NO_COMPATIBLE_CATALOG);
                     assertThat(body).contains("event:done");
@@ -115,6 +121,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains(SurfaceErrorCodes.TRANSFORM_PARSE_FAILED);
                     assertThat(body).contains("event:done");
@@ -138,6 +145,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
                     assertThat(body).contains("event:done");
@@ -161,6 +169,7 @@ class A2UiStreamEndpointIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .value(body -> {
+                    A2UiEmittedEnvelopeAssert.assertSse(body);
                     assertThat(body).contains("event:error");
                     assertThat(body).contains("\\\"quote\\\"");
                     assertThat(body).contains("\\\\ slash");

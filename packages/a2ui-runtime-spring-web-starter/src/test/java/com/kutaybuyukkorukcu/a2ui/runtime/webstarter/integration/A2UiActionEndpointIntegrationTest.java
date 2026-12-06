@@ -38,6 +38,7 @@ class A2UiActionEndpointIntegrationTest {
         ResponseEntity<String> response = restTemplate.postForEntity("/a2ui/actions", entity, String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        A2UiEmittedEnvelopeAssert.assertActionBody(response.getBody());
         assertThat(response.getBody()).isEqualTo("[]");
         assertThat(response.getHeaders().getFirst("X-A2UI-Request-Id")).isEqualTo("test-req-1");
     }
@@ -51,5 +52,6 @@ class A2UiActionEndpointIntegrationTest {
         ResponseEntity<String> response = restTemplate.postForEntity("/a2ui/actions", entity, String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        A2UiEmittedEnvelopeAssert.assertActionBody(response.getBody());
     }
 }
