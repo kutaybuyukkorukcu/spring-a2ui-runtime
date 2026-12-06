@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.surface.A2UiDynamicComponentNormalizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
+import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiPinnedV1EnvelopeSchema;
+import com.networknt.schema.ValidationMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
 import java.util.LinkedHashSet;
@@ -15,6 +17,8 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.stream.Collectors;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -22,6 +26,19 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 class ShowcaseCatalogContributionExampleTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    @Test
+    @DisplayName("host few-shot validates as raw v1.0 before normalization")
+    void buttonSiblingExampleShouldMatchPinnedSchemaBeforeNormalization() throws Exception {
+        JsonNode array = parseComponentsArray(ShowcaseCatalogContribution.BUTTON_SIBLING_EXAMPLE);
+        JsonNode envelope = A2UiPinnedV1EnvelopeSchema.updateComponentsEnvelope("main", array);
+        Set<ValidationMessage> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
+        assertThat(errors)
+                .as("showcase few-shot raw schema errors: %s", errors.stream()
+                        .map(ValidationMessage::getMessage)
+                        .collect(Collectors.joining("; ")))
+                .isEmpty();
+    }
 
     @Test
     @DisplayName("host few-shot is a closed components array (every child id is an entry)")

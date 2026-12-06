@@ -59,7 +59,7 @@ class A2UiMessageTest {
 
     @Test
     void shouldOmitNullOptionalFieldsFromSerializedWireFormat() throws Exception {
-        ComponentDefinition text = new ComponentDefinition("root", "Text", Map.of("text", Map.of("path", "/title")));
+        ComponentDefinition text = new ComponentDefinition("root", "Text", Map.of("text", Map.of("@path", "/title")));
         A2UiMessage.UpdateComponents uc = new A2UiMessage.UpdateComponents("main", List.of(text));
         A2UiMessage.UpdateDataModel udm = new A2UiMessage.UpdateDataModel("main", null, Map.of("title", "Hello"));
         A2UiMessage.CreateSurface cs = new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1);

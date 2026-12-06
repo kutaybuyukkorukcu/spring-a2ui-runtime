@@ -17,12 +17,20 @@ class A2UiDynamicComponentNormalizerTest {
     void shouldNormalizeFlatTextComponentKeepingNativeString() {
         List<ComponentDefinition> components = normalizer.normalize(List.of(
                 Map.of("id", "root", "component", "Column", "children", List.of("title")),
-                Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "h2")));
+                Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")));
 
         ComponentDefinition title = components.get(1);
         assertThat(title.componentType()).isEqualTo("Text");
-        assertThat(title.componentProperties()).containsEntry("variant", "h2");
+        assertThat(title.componentProperties()).containsEntry("variant", "body");
         assertThat(title.componentProperties().get("text")).isEqualTo("Hello");
+    }
+
+    @Test
+    void shouldPassThroughLegacyH2VariantFromPlannerInput() {
+        List<ComponentDefinition> components = normalizer.normalize(List.of(
+                Map.of("id", "root", "component", "Text", "text", "Hello", "variant", "h2")));
+
+        assertThat(components.get(0).componentProperties()).containsEntry("variant", "h2");
     }
 
     @Test

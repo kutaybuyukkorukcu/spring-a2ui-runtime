@@ -26,11 +26,11 @@ class A2UiWireFormatTest {
     }
 
     @Test
-    void shouldEmitVersionedV091GoldenSequence() throws Exception {
+    void shouldEmitVersionedV1GoldenSequence() throws Exception {
         ComponentDefinition root = new ComponentDefinition(
                 "root", "Column", Map.of("children", List.of("title"), "justify", "start"));
         ComponentDefinition title = new ComponentDefinition(
-                "title", "Text", Map.of("text", Map.of("path", "/title"), "variant", "h2"));
+                "title", "Text", Map.of("text", Map.of("@path", "/title"), "variant", "body"));
 
         A2UiMessage.CreateSurface cs = new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1);
         A2UiMessage.UpdateComponents uc = new A2UiMessage.UpdateComponents("main", List.of(root, title));

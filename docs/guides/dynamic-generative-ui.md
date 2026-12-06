@@ -23,7 +23,7 @@ Dynamic mode always produces the same envelope sequence as template mode:
 
 The runtime sets `catalogId` from request negotiation (`a2uiClientCapabilities.supportedCatalogIds`). Planner tool args may include a `surfaceId` hint. The negotiated client surface id wins.
 
-Dynamic values are native JSON or `{"path":"/..."}` — not BoundValue wrappers.
+Dynamic values are native JSON or `{"@path":"/..."}` — not BoundValue wrappers.
 
 ## Two-hop tool flow
 
@@ -48,7 +48,7 @@ sequenceDiagram
     Primary->>Tools: generateA2Ui joins the planner
     Planner->>Tools: renderA2Ui(components, data)
     Tools->>Assembly: normalize + validate
-    Assembly-->>Tools: `createSurface` + `updateComponents` + dataModelUpdate (catalog + root id "root")
+    Assembly-->>Tools: `createSurface` + `updateComponents` + `updateDataModel` (catalog + root id "root")
     Tools-->>Primary: success
     Compose-->>Client: SSE envelopes
 ```
@@ -59,7 +59,7 @@ The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2U
 - **Planner** must call `renderA2Ui` exactly once with flat planner-friendly component objects. The call starts with the request. It does not wait for hop 1 output.
 - Both tools are **one-shot** (`returnDirect`): Spring AI executes the forced tool and returns to the caller. It does not send the success string back under the same forced tool choice, which would make the model call the same tool again.
 - The force is provider-specific and fail-closed. OpenAI (and OpenAI-compatible servers) and Anthropic send a named `tool_choice`. Native Mistral sends `any`. Vertex, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama fail the stream with `TOOL_CHOICE_UNAVAILABLE` on Spring AI 1.1.8. Matrix: [multi-provider Spring AI](multi-provider-spring-ai.md).
-- **`A2UiDynamicComponentNormalizer`** converts flat args to flat v0.9.1 `ComponentDefinition`s (thin sanitize only).
+- **`A2UiDynamicComponentNormalizer`** coerces a few legacy planner shapes, then produces flat v1.0 `ComponentDefinition`s for assembly (thin sanitize only).
 - **`responseFormat=NONE`** in dynamic mode. Tool calling is incompatible with global `JSON_OBJECT`.
 - Response format modes are `NONE` and `JSON_OBJECT` only. There is no `JSON_SCHEMA` mode. Dynamic compose constrains planner output with the `renderA2Ui` tool schema.
 
