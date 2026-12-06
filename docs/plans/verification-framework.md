@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Step 9 is skipped (owner, 2026-12-05). Step 10 is done (keyless showcase profile). Steps 11 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Step 9 is skipped (owner, 2026-12-05). Step 10 is done (keyless showcase profile). Step 11 is done (repo-local verification skill). Step 12 is not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -129,6 +129,10 @@ Done: non-default `keyless` profile in `apps/be-transform-showcase`. `ScriptedSu
 
 ### 11. Generate the repo-local verification skill
 
+Done: `.cursor/skills/verify-spring-a2ui/` with `SKILL.md`, `features/`, and `verify-spring-a2ui.sh`, generated with pstack `create-verification-skill`. The helper packages this checkout and starts the showcase jar on the non-default `keyless` profile at port 5001, with provider keys removed from that process. The map covers streaming a surface, posting an event with and without an idempotency key, calling an agent function, and fetching the basic catalog. Evidence is written under `/tmp/verify-spring-a2ui/evidence`. Cleanup does not delete it.
+
+The showcase registers no agent function. `callAgentFunction` on this host returns an error envelope (`UNKNOWN_FUNCTION` or `INVALID_FUNCTION_CALL`). A response that carries `value` is an unmet precondition. No showcase production change in this step.
+
 - **Goal:** a scripted way for any agent to launch the showcase, drive streams and actions, and capture evidence.
 - **Files:** `.cursor/skills/verify-spring-a2ui/` with `SKILL.md` and `features/` (stream a surface, post an event with and without an idempotency key, call an agent function, fetch a catalog), generated with pstack `create-verification-skill`.
 - **Acceptance:** the skill's own proof step: launch, doctor, drive one feature, capture evidence, clean up, and the evidence survives the cleanup.
@@ -162,5 +166,6 @@ Done: non-default `keyless` profile in `apps/be-transform-showcase`. `ScriptedSu
 - [x] Step 8. PR-body review-guide CI check
 - [x] Step 9. Formal dedupe model — skipped by the owner (2026-12-05)
 - [x] Step 10. Keyless showcase profile
-- [ ] Steps 11 to 12, or each one dropped by the owner by name
+- [x] Step 11. Repo-local verification skill
+- [ ] Step 12, or dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`

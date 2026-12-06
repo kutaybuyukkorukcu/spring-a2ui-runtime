@@ -6,7 +6,7 @@
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (fail-fast on the stream) · [ADR 002](002-in-product-surfaces.md) (host owns writes and design system) · [ADR 004](004-action-and-function-identity.md) (ingress identity, idempotency, test strategy) |
 
-This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The [phased plan](../plans/verification-framework.md) schedules the work.
+This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The [phased plan](../plans/verification-framework.md) schedules the work. Step 11 of that plan, the repo-local verification skill, is at `.cursor/skills/verify-spring-a2ui/`. Step 12 (stored model responses) is not started. Step 9 stays skipped.
 
 ## Context
 
@@ -162,7 +162,7 @@ Review discipline (same for every plan step and every stack):
 
 | What | When | How |
 |------|------|-----|
-| Repo-local verification skill and its feature map | At each Maven Central release cut, and when a PR adds or removes an HTTP route or SSE event name | pstack `maintain-verification-skill`. Outcome is clean, changed, or blocked. A changed run ships one PR of corrections. |
+| Repo-local verification skill and its feature map | At each Maven Central release cut, and when a PR adds or removes an HTTP route or SSE event name | Present at `.cursor/skills/verify-spring-a2ui/` (step 11). Keep it current with pstack `maintain-verification-skill`. Outcome is clean, changed, or blocked. A changed run ships one PR of corrections. |
 | Formal model of the dedupe slots | Skipped (owner, 2026-12-05) | No coverage record. Revisit `maintain-formal-verification-skill` only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. |
 | Guardrail table in `AGENTS.md` | Whenever a bug is fixed or a reviewer finds one | pstack `correct`, per `.cursor/rules/guardrails.mdc`. Drop a rule once its mistake can no longer compile or pass the build. |
 | This ADR's layer table | When a layer ships or is dropped | Edit the "Today" column in the same PR that changes it. |
@@ -181,7 +181,7 @@ Repository-specific:
 | Docs-accuracy test | Showcase test sources | Reads `README.md`, `docs/guides/`, and `docs/rest-api.md`. Fails on an unknown `A2Ui*` type or error code. Files that document removed names (migration guides, `CHANGELOG.md`, ADRs) are excluded or allow-listed by name. |
 | Library ArchUnit rules | Showcase test sources, beside `ArchitectureRulesTest` | Rules over the runtime packages. Candidates to confirm against the code first: core has no Spring dependency; the web starter does not depend on the showcase. |
 | Concurrency and property tests | Web starter test sources | Generated outcome sequences for the dedupe and pending-call maps. |
-| Repo-local verification skill | `.cursor/skills/verify-spring-a2ui/` | Generated with pstack `create-verification-skill`. Drives the showcase over HTTP and SSE and records evidence. |
+| Repo-local verification skill | `.cursor/skills/verify-spring-a2ui/` | Present (step 11). Generated with pstack `create-verification-skill`. Drives the keyless showcase over HTTP and SSE and records evidence that cleanup does not delete. |
 | Formal verification skill | `.cursor/skills/verify-ingress-dedupe/` | Skipped (owner, 2026-12-05). Not created. |
 
 Portable to other repositories as a user-level skill, once three PRs in this repository have used it:
