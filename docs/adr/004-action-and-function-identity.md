@@ -305,6 +305,97 @@ The library suite does not run browser tests against demo apps. Hosts prove rend
 
 3.x is a hard cutover. It does not parse v0.9.1 as current. The `2.x` line keeps v0.9.1 and its existing suite; the implementation does not retarget that line. On the 3.0 branch, a v0.9.1 envelope fails `UNSUPPORTED_VERSION`, and the ported tests still cover event fail-open, the 409-then-confirmed retry, and catalog inference that does not read `catalogId` from `A2UiAction`.
 
+### Rule trace
+
+Each row is one behavior rule. The test column names the library test that fails when that rule breaks. `DocsAccuracyTest` reads this table and fails when the class or method is missing under `packages/**/src/test/java`.
+
+Every idempotency rule and every function-resolution rule has a row. These behaviors are not rows yet: first-match `supports` when two handlers match, meter kinds `renderer_response` and `error`, the planner function block, recording `sendDataModel`, the host code `INVALID_USER_ACTION`, and the controller mapping of `ACTION_NOT_HANDLED` to HTTP 422 and `CONFIRMATION_REQUIRED` to HTTP 409.
+
+| Rule | Test |
+|------|------|
+| An unknown event name on a non-empty allow-list is `UNKNOWN_ACTION` at ingress, not `UNKNOWN_FUNCTION`. | `A2UiFunctionIngressIntegrationTest.unknownEventIsUnknownAction` |
+| Assemble rejects an undeclared event name with `UNKNOWN_ACTION` and an unknown function with `UNKNOWN_FUNCTION`. | `A2UiAssembleGateTest.unknownEventAndUnknownFunctionUseDifferentCodes` |
+| An empty event allow-list is fail-open: an undeclared event still runs. | `A2UiActionServiceTest.shouldHandleUserAction` |
+| Assemble with an empty allow-list accepts an undeclared event name. | `A2UiAssembleGateTest.emptyEventAllowListIsFailOpenForEvents` |
+| An empty event allow-list does not admit an unknown function. | `A2UiAssembleGateTest.emptyEventAllowListDoesNotAdmitAnUnknownFunction` |
+| A declared event name is handled. | `A2UiActionServiceTest.shouldHandleDeclaredActionWhenAllowListContainsName` |
+| An unknown name is rejected before `supports`. | `A2UiActionServiceTest.shouldRejectUnknownActionBeforeSupportsWhenAllowListNonEmpty` |
+| No `supports()` match is `ACTION_NOT_HANDLED`. | `A2UiActionServiceTest.shouldThrowWhenNoHandlerFound` |
+| Missing confirmation is `CONFIRMATION_REQUIRED` before `supports`. | `A2UiActionServiceTest.shouldRejectUnconfirmedActionBeforeSupports` |
+| Boolean `confirmed` true satisfies a required confirmation. | `A2UiActionServiceTest.shouldHandleConfirmedActionWhenPolicyRequiresConfirmation` |
+| The string `true` for `confirmed` satisfies a required confirmation. | `A2UiActionServiceTest.shouldHandleConfirmedActionWhenConfirmedFlagIsStringTrue` |
+| A call catalog id wins over the surface catalog at assemble. | `A2UiAssembleGateTest.functionCallCatalogIdStaysBare` |
+| A component `@catalogId` selects the catalog when the call omits its catalog id. | `A2UiAssembleGateTest.componentFunctionCatalogComesFromAtCatalogId` |
+| A bare `catalogId` mixin does not select the component catalog. | `A2UiAssembleGateTest.bareCatalogIdDoesNotSelectTheComponentCatalog` |
+| An omitted call catalog id uses the surface catalog at assemble. | `A2UiAssembleGateTest.surfaceCatalogResolvesAnOmittedCallCatalog` |
+| Assemble fails `MISSING_CATALOG_ID` when the call and the surface both lack a catalog. | `A2UiAssembleGateTest.functionCallWithoutAnyCatalogIdIsMissingCatalogId` |
+| Ingress treats an omitted or blank catalog id as `INVALID_FUNCTION_CALL`. | `A2UiFunctionIngressIntegrationTest.registeredFunctionWithoutCatalogIdIsInvalidFunctionCall` |
+| A registered pair runs, and the response copies `functionCallId`. | `A2UiFunctionIngressIntegrationTest.registeredFunctionReturnsOneAgentFunctionResponse` |
+| Lookup is exact: the same call in another catalog does not resolve. | `A2UiAgentFunctionRegistryTest.exactPairResolves` |
+| A `rendererOnly` call with no bean is `INVALID_FUNCTION_CALL`. | `A2UiFunctionIngressIntegrationTest.rendererOnlyFunctionIsInvalidFunctionCall` |
+| An `agentOnly` ingress call is `INVALID_FUNCTION_CALL`. | `A2UiIngressIdempotencyTest.ingressCallerBoundaryReturnsTheCatalogCode` |
+| A `rendererOrAgent` call with no bean is `UNKNOWN_FUNCTION`. | `A2UiIngressIdempotencyTest.ingressCallerBoundaryReturnsTheCatalogCode` |
+| An unsupported catalog id is `UNSUPPORTED_CATALOG_ID`. | `A2UiIngressIdempotencyTest.ingressCallerBoundaryReturnsTheCatalogCode` |
+| A call the catalog does not define is `UNKNOWN_FUNCTION`, not `UNKNOWN_ACTION`. | `A2UiFunctionIngressIntegrationTest.unknownFunctionIsNotUnknownAction` |
+| `@index` on `callAgentFunction` is `INVALID_CLIENT_EVENT`. | `A2UiRendererToAgentParserTest.rejectsIndexAsAnAgentFunction` |
+| `@index` inside a component is allowed. | `A2UiAssembleGateTest.indexCallIsNotACatalogFunction` |
+| `@index` cannot be registered as an agent function. | `A2UiAgentFunctionRegistryTest.indexCannotBeRegisteredAsAnAgentFunction` |
+| A `functionCall` whose call equals an event name is checked against the catalog. | `A2UiAssembleGateTest.functionCallNamedLikeAnEventIsCheckedAgainstTheCatalog` |
+| `agentOnly` bound into a component is `INVALID_FUNCTION_CALL`. | `A2UiAssembleGateTest.agentOnlyOnAButtonIsInvalidAndOpenUrlIsNotAnEvent` |
+| A basic-catalog `openUrl` action is allowed and is not an event. | `A2UiAssembleGateTest.agentOnlyOnAButtonIsInvalidAndOpenUrlIsNotAnEvent` |
+| A duplicate bean, an `agentOnly` bean, or a `requiresUserActivation` bean fails startup. | `A2UiAgentFunctionRegistryTest.agentOnlyUserActivationAndDuplicateBeansFailStartup` |
+| A bean missing from the catalog, or a call that is not a UAX #31 name, fails startup. | `A2UiAgentFunctionRegistryTest.missingCatalogEntryAndNonIdentifierFailStartup` |
+| A `rendererOnly` bean is allowed when the catalog entry is `rendererOnly` or `rendererOrAgent`. | `A2UiAgentFunctionRegistryTest.rendererOnlyBeanRunsAndRendererOnlyWithoutBeanIsForbidden` |
+| A forwarded `rendererOnly` call runs a registered bean. A schema-only entry with no bean is `INVALID_FUNCTION_CALL`. | `A2UiRendererOnlyRoutingTest.forwardedRendererOnlyCallRunsTheRegisteredBean` |
+| A schema-default `rendererOnly` bean starts. | `A2UiAgentFunctionStartupTest.schemaDefaultRendererOnlyBeanStarts` |
+| Emitting `rendererOnly`, including a nested call, fails before send. `agentOnly` and `rendererOrAgent` may be emitted. | `A2UiRendererCallGuardTest.nestedCallsFollowTheAgentCallerBoundary` |
+| A nested `requiresUserActivation` call fails before send. | `A2UiRendererCallGuardTest.nestedUserActivationCallIsRejected` |
+| A nested call that omits its catalog id uses the surface catalog from the same batch. | `A2UiRendererCallGuardTest.nestedCallWithoutCatalogIdRunsInTheSurfaceDefaultFromTheSameBatch` |
+| A forbidden nested `rendererOnly` call fails the stream before `callRendererFunction` is sent. | `A2UiFunctionIngressIntegrationTest.nestedRendererOnlyCallFailsTheStreamBeforeTheFrameIsSent` |
+| Confirmation policy does not wrap `callAgentFunction`. | `A2UiIngressIdempotencyTest.confirmationPolicyDoesNotWrapAFunctionCall` |
+| An event name and a function id do not compare equal. | `A2UiIdentityTest.eventNameAndFunctionIdDoNotCompareEqual` |
+| A URL catalog id round-trips without splitting on a colon. | `A2UiIdentityTest.urlCatalogIdRoundTripsWithoutSplittingOnColon` |
+| An action has no catalog id field. | `A2UiActionResponseTest.actionHasNoCatalogId` |
+| The parser ignores a catalog id on an action and still treats the body as an event. | `A2UiRendererToAgentParserTest.ignoresCatalogIdOnAnAction` |
+| An action carries no `functionCallId`, so that id is not an event dedupe key. | `A2UiActionResponseTest.actionCarriesNoFunctionCallId` |
+| SSE emits `callRendererFunction`, and the matching response POST completes the pending call. | `A2UiFunctionIngressIntegrationTest.sseCallThenPostResponseCompletesThePendingCall` |
+| An unknown `functionCallId` on `rendererFunctionResponse` is `INVALID_FUNCTION_CALL` and does not call the response handler. | `A2UiFunctionIngressIntegrationTest.sseCallThenPostResponseCompletesThePendingCall` |
+| A missing request id header is replaced with a generated id. A present header is echoed. | `RequestCorrelationServiceTest.missingHeaderBecomesAGeneratedIdAndAPresentHeaderIsEchoed` |
+| The same request id without an idempotency key runs the handler twice. | `A2UiIngressIdempotencyTest.sameRequestIdWithoutAnIdempotencyKeyExecutesTwice` |
+| Without an idempotency key, two identical events both execute. The same key then replays and does not call the handler again. | `A2UiIngressIdempotencyTest.absentHeaderExecutesTwiceAndSameKeyReplays` |
+| The event slot is the idempotency key plus whether confirmation is satisfied. A confirmed retry is a new handle. A stored 409 replays as 409. A second confirmed POST replays. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+| The string `true` opens the confirmed slot, including when the request id matches the unconfirmed POST. | `A2UiIngressIdempotencyTest.confirmedStringTrueOpensTheOtherSlot` |
+| A different name, surface, or context under the same key is `INVALID_CLIENT_EVENT` and does not replace the stored result. | `A2UiIngressIdempotencyTest.reusedEventKeyWithADifferentPayloadIsRejected` |
+| A different source component under the same key is `INVALID_CLIENT_EVENT`. Details are surface id and action name, with no joined route key. | `A2UiIngressIdempotencyTest.reusedEventKeyWithADifferentSourceComponentIsRejected` |
+| The same context keys in a different order replay. | `A2UiIngressIdempotencyTest.reorderedContextWithTheSameKeyReplays` |
+| A function waiter that gives up leaves the first call holding the slot. | `A2UiIngressIdempotencyTest.inFlightWaitGivesUpWhileTheFirstCallKeepsTheSlot` |
+| Two concurrent calls with the same function id invoke the host once. | `A2UiIngressIdempotencyTest.concurrentCallsWithTheSameFunctionIdRunTheHandlerOnce` |
+| Event and function dedupe outcomes keep one stored result across run, return, throw, join, waiter timeout, mismatch, a full map, and expiry. | `A2UiIngressMapPropertyTest.eachDeduperOutcome` |
+| The join waiter defaults to 30 seconds. | `A2UiIngressIdempotencyTest.joinWaiterDefaultsToThirtySeconds` |
+| The same surface and function id replays, including reordered args. Different args are `INVALID_FUNCTION_CALL`. | `A2UiIngressIdempotencyTest.sameFunctionCallIdReplaysAndDifferentArgsAreRejected` |
+| The same function id with a different call or catalog is `INVALID_FUNCTION_CALL` and does not replace the stored result. | `A2UiIngressIdempotencyTest.sameFunctionCallIdWithADifferentCallOrCatalogIsRejected` |
+| The same function id on two surfaces runs twice. | `A2UiIngressIdempotencyTest.sameFunctionCallIdOnTwoSurfacesBothRun` |
+| A full event map executes the new key. After TTL expiry the old key runs again. A new process runs the function again. | `A2UiIngressIdempotencyTest.fullMapExecutesWithoutStoringAndANewInstanceRunsAgain` |
+| A full function map executes a key it cannot store. | `A2UiIngressIdempotencyTest.fullFunctionMapExecutesWithoutStoring` |
+| An unchecked function exception is `FUNCTION_FAILED` with message `Function execution failed`, and the retry replays it. | `A2UiIngressIdempotencyTest.throwingFunctionReturnsAnErrorAndTheSameIdRetriesPromptly` |
+| An admitted event POST returns HTTP 200 and a JSON array. | `A2UiFunctionIngressIntegrationTest.postActionReturnsAnEnvelopeArray` |
+| The envelope version const is `1.0`. | `A2UiProtocolTest.shouldExposeSupportedVersion` |
+| A `v0.9.1` envelope is `UNSUPPORTED_VERSION`. | `A2UiRendererToAgentParserTest.rejectsV091Version` |
+| HTTP rejects a `v0.9.1` envelope with `UNSUPPORTED_VERSION`. | `A2UiFunctionIngressIntegrationTest.v091EnvelopeIsUnsupportedVersion` |
+| A renderer-to-agent body with two keys besides version is `INVALID_CLIENT_EVENT`. | `A2UiRendererToAgentParserTest.rejectsTwoKeysBesidesVersion` |
+| The message type requires exactly one renderer-to-agent key. | `A2UiRendererToAgentMessageTest.shouldRejectBothPresent` |
+| `@call` is accepted on a function call. | `A2UiRendererToAgentParserTest.parsesCallWithAtCall` |
+| Legacy `userAction` and `call` are rejected. | `A2UiRendererToAgentParserTest.rejectsLegacyUserActionAndCallKey` |
+| An action missing a required field is `INVALID_CLIENT_EVENT`. | `A2UiRendererToAgentParserTest.rejectsActionMissingRequiredFields` |
+| A null client event is rejected. | `A2UiActionServiceTest.shouldThrowOnNullEvent` |
+| A malformed actions POST is HTTP 400. | `A2UiActionEndpointIntegrationTest.shouldReturnErrorForNullEvent` |
+| A renderer error is acknowledged and does not call an event handler. | `A2UiActionServiceTest.shouldThrowOnMissingUserAction` |
+| Component mixin keys are `@` forms. Bare mixin keys are rejected. | `A2UiMessageValidatorTest.shouldAcceptAtChecksAndRejectBareChecks` |
+| Official v1.0 fixtures validate against the vendored schemas. | `A2UiV1ConformanceTest.officialCasesMatchTheirSchemas` |
+| Negative fixtures fail the v1 schemas. | `A2UiV1ConformanceTest.negativeFixturesFailTheV1Schemas` |
+| Rejected event and function meters use kind, outcome, and name, and do not tag surface id, function id, or catalog id. | `A2UiRoutingMetersTest.unknownActionAndUnknownFunctionUseDifferentSeries` |
+| A replayed event is metered as a duplicate. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+
 ## Alternatives rejected
 
 **`surfaceId:name` as the event key.** The spec requires `surfaceId` to be unique for the renderer's lifetime, and hosts already mint a new one per slot. The planner writes `event.name` onto a button; the surface id lives on the envelope. An allow-list of `surfaceId:name` cannot be known when the tree is composed, and it would tag a high-cardinality id (backlog slice 5 already forbids that). `surfaceId` remains available to `supports()`.
