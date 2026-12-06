@@ -53,7 +53,7 @@ sequenceDiagram
     Compose-->>Client: SSE envelopes
 ```
 
-The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default 8). `generateA2Ui` joins that hop. A full pool runs that request's planner on the calling thread. A direct `generateA2Ui` with no hop still runs the planner inline. Surface envelopes are returned only after the join. A planner that was cancelled, or that finishes after the primary hop failed, is not the response.
+The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default 8). `generateA2Ui` joins that hop. A full pool runs that request's planner on the calling thread. A direct `generateA2Ui` with no hop still runs the planner inline. Surface envelopes are returned only after the join. When lifecycle events are on, tool progress is written to the stream as each tool starts and finishes, and the surface envelopes follow that progress. A planner that was cancelled, or that finishes after the primary hop failed, is not the response. A client disconnect cancels the planner.
 
 - **Primary agent** calls `generateA2Ui()` when a visual UI helps.
 - **Planner** must call `renderA2Ui` exactly once with flat planner-friendly component objects. The call starts with the request. It does not wait for hop 1 output.
