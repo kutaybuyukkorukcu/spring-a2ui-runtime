@@ -5,6 +5,7 @@ target/
 # Maven
 .flattened-pom.xml
 .mvn/timing.properties
+.jqwik-database
 
 # IDE
 .idea/

@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 4 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance; docs accuracy). Steps 5 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 5 are done (CI on every pull request; merge-gate rule and PR template; emitted-envelope conformance; docs accuracy; outcome sequences on the ingress maps). Steps 6 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -67,10 +67,12 @@ Done: `DocsAccuracyTest` in the showcase test sources. It reads `README.md`, `do
 
 ### 5. Generate outcome sequences against the ingress maps
 
+Done: `A2UiIngressMapPropertyTest` in the web starter. jqwik 1.9.3 is test-scoped and pinned in the parent pom (owner approved 2026-12-05). Exhaustive outcomes plus generated sequences cover run, return, throw, join, waiter timeout, TTL expiry, and cap-full for `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. Clocks and caps use the existing constructors.
+
 - **Goal:** the dedupe and pending-call maps stay correct for every mix of outcomes, before parallel two-hop generation adds threads to compose.
 - **Files:** web starter tests for `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. Generated sequences of run, return, throw, join, waiter timeout, TTL expiry, and cap-full on one or a few keys. Properties: the work runs at most once per stored slot; no joined future stays incomplete after its owner returns or throws; a full map executes instead of rejecting; a replay returns the stored result.
 - **Acceptance:** reintroducing the PR #39 blocker (no release of the slot when work throws) fails a generated case. The case count is capped so the tests add under 10 seconds.
-- **Decision for the owner:** use jqwik (a new test-scoped dependency) or plain JUnit with a seeded `Random` (no dependency, weaker shrinking).
+- **Decision for the owner:** use jqwik (a new test-scoped dependency) or plain JUnit with a seeded `Random` (no dependency, weaker shrinking). **Approved 2026-12-05:** jqwik 1.9.3, test scope, version pinned in the parent pom.
 - **Model:** medium. **Cost risk:** medium. Concurrency tests that flake cost reruns, so each case uses latches, not sleeps.
 
 ### 6. Trace ADR 004 rules to tests
@@ -140,6 +142,7 @@ Done: `DocsAccuracyTest` in the showcase test sources. It reads `README.md`, `do
 - [x] Step 2. Merge-gate rule and PR template
 - [x] Step 3. Emitted-envelope conformance and schema `$ref` resolution
 - [x] Step 4. Docs accuracy check
-- [ ] Steps 5 to 8
+- [x] Step 5. Outcome sequences on the ingress maps
+- [ ] Steps 6 to 8
 - [ ] Steps 9 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`
