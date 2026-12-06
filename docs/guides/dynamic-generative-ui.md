@@ -105,11 +105,14 @@ then host-assembled approval). `application-template.yml` is a
 frozen-capability smoke, not the hero.
 
 ```bash
-# Dynamic slot demo (default)
+# Dynamic slot demo (default). Needs a provider key.
 ./mvnw -pl apps/be-transform-showcase spring-boot:run
 
-# Template mode (optional smoke)
+# Template mode (optional smoke). Needs a provider key.
 ./mvnw -pl apps/be-transform-showcase spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=template"
+
+# Keyless profile. No provider key. One fixed surface on POST /a2ui/surface/stream.
+./mvnw -pl apps/be-transform-showcase spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=keyless"
 ```
 
 Profile files:
@@ -117,6 +120,7 @@ Profile files:
 - `application.yml` — `spring.profiles.default: dynamic`
 - `application-template.yml` — `generation-mode: template`
 - `application-dynamic.yml` — `generation-mode: dynamic`
+- `application-keyless.yml` — dynamic mode, OpenAI auto-configuration off, scripted tool-call answer
 
 ## Frontend demo toggle
 

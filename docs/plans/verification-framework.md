@@ -1,6 +1,6 @@
 # Verification framework
 
-**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Steps 9 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
+**Status:** steps 1 to 8 are done (through the PR-body review-guide CI check). Step 9 is skipped (owner, 2026-12-05). Step 10 is done (keyless showcase profile). Steps 11 to 12 are not started. Design is confirmed in [ADR 005](../adr/005-verification-framework.md).
 **Branch:** step 1 bases on `main`. Later steps stack as needed. Each step is its own PR.
 **Backlog:** [Verification framework](../../BACKLOG.md#next--verification-framework)
 
@@ -109,18 +109,22 @@ Done: `review-guide` job in `.github/workflows/ci.yml` and `.github/scripts/chec
 
 ### 9. Model the dedupe slots formally
 
+**Skipped (owner, 2026-12-05).** No adopters yet; stay pragmatic. Step 5 property tests already catch the PR #39 bug class. Revisit only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. No TLA+ model and no `.cursor/skills/verify-ingress-dedupe/`.
+
 - **Goal:** check every order of claim, join, complete, abandon, timeout, and eviction for one key, within stated bounds.
 - **Files:** `.cursor/skills/verify-ingress-dedupe/`, generated with pstack `create-formal-verification-skill`, with its model files, the coverage record (`A2UiIngressDeduper`, the `A2UiActionService` call sites), and the sync commit.
 - **Acceptance:** the skill's own proof step: a scratch change that breaks the property in the real code is caught, then dropped. The run command and tool version are in the skill.
-- **Decision for the owner:** a local model-checking tool (TLA+ tools are the skill's default for ordering questions; they need a JDK, which the repository already requires). Not run in CI at first.
+- **Decision for the owner:** declined (2026-12-05). No TLA+ tools. Step 5 already covers the orderings that matter until a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`.
 - **Model:** medium to large. **Cost risk:** high. Building a model that is true to the code is the most model-heavy step in this plan. Skip it if step 5 already covers the orderings the owner cares about.
 
 ### 10. Add a keyless showcase profile
 
+Done: non-default `keyless` profile in `apps/be-transform-showcase`. `ScriptedSurfaceChatModel` returns fixed `generateA2Ui` and `renderA2Ui` arguments for one surface. OpenAI auto-configuration is off on that profile, so no provider key is required and no provider is called. The default `dynamic` profile is unchanged.
+
 - **Goal:** the showcase starts without a provider key, so an agent can drive it.
 - **Files:** `apps/be-transform-showcase` only: a profile with a scripted `ChatModel` that returns fixed tool-call arguments. No library change.
 - **Acceptance:** `mvn -pl apps/be-transform-showcase spring-boot:run` with that profile serves one surface on `/a2ui/surface/stream` with no key set.
-- **Decision for the owner:** a scripted model in the showcase, in a profile that is not the default.
+- **Decision for the owner:** confirmed in ADR 005 item 9. The scripted model is the non-default `keyless` profile.
 - **Model:** medium. **Cost risk:** low.
 
 ### 11. Generate the repo-local verification skill
@@ -143,7 +147,7 @@ Done: `review-guide` job in `.github/workflows/ci.yml` and `.github/scripts/chec
 - **Spotless.** One mechanical PR runs `mvn spotless:apply` and binds `spotless:check` to `verify`, after conflicting open stacks clear. It exceeds the 400-line cap by nature. Or drop Spotless (ADR 005, confirmation 6).
 - **Live prompt smoke.** A manual script that runs fixed intents against a live provider and prints the validation meters, for PRs that change `DynamicA2UiPromptProvider` or the `renderA2Ui` schema.
 - **Portable user-level skill.** After three PRs have used the merge gate, copy the checklist, review guide, and tier table into a user-level skill for other repositories.
-- **First maintenance passes.** `maintain-verification-skill` at the first release cut after step 11. `maintain-formal-verification-skill` on the first PR that touches the step 9 coverage record.
+- **First maintenance passes.** `maintain-verification-skill` at the first release cut after step 11. Step 9 was skipped (owner, 2026-12-05), so there is no formal-model coverage record. Revisit `maintain-formal-verification-skill` only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`.
 
 ## Done
 
@@ -156,5 +160,7 @@ Done: `review-guide` job in `.github/workflows/ci.yml` and `.github/scripts/chec
 - [x] Step 6. ADR 004 rule trace
 - [x] Step 7. ArchUnit rules for library packages
 - [x] Step 8. PR-body review-guide CI check
-- [ ] Steps 9 to 12, or each one dropped by the owner by name
+- [x] Step 9. Formal dedupe model — skipped by the owner (2026-12-05)
+- [x] Step 10. Keyless showcase profile
+- [ ] Steps 11 to 12, or each one dropped by the owner by name
 - [ ] Fold this plan into ADR 005 and delete it, per `.cursor/rules/docs-plans.mdc`
