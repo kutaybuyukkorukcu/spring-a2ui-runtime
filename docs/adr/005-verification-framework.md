@@ -6,7 +6,7 @@
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (fail-fast on the stream) · [ADR 002](002-in-product-surfaces.md) (host owns writes and design system) · [ADR 004](004-action-and-function-identity.md) (ingress identity, idempotency, test strategy) |
 
-This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The [phased plan](../plans/verification-framework.md) schedules the work. Step 11 of that plan, the repo-local verification skill, is at `.cursor/skills/verify-spring-a2ui/`. Step 12 replays the ported PR #32 corpus on the `3.0.0` line (no re-record). Step 9 stays skipped.
+This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The framework **shipped on the `3.1.0` line** (PRs #59–#68). The repo-local verification skill is at `.cursor/skills/verify-spring-a2ui/` (keyless showcase). Stored model responses replay the ported PR #32 corpus on the v1.0 compose path (no re-record). Step 9 (formal TLA+ dedupe model) stays skipped (owner, 2026-12-05).
 
 ## Context
 
@@ -14,14 +14,14 @@ Merges rest on deterministic evidence and a consistent, scalable way to run any 
 
 ### What `mvn verify` already covers
 
-`mvn verify -B -ntp` on `cursor/ingress-dedupe-slot-guardrail-45a1` (PR #40) runs 387 tests with 1 skipped, in 35 to 50 seconds on a cloud agent.
+`mvn verify -B -ntp` on the `3.1.0-SNAPSHOT` line runs **488** tests with **1** skipped (~two minutes on a cloud agent after a cold build).
 
 | Module | Tests | Kinds of test |
 |--------|------:|---------------|
-| `a2ui-runtime-core` | 150 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `7a776e7a4` against the vendored schemas, plus hand-built `CallRendererFunction`, `AgentFunctionResponse`, and `CreateSurface` / `UpdateComponents` messages. |
+| `a2ui-runtime-core` | 167 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `7a776e7a4` against the vendored schemas. `A2UiShippedExamplesRawV1SchemaTest` guards RAW shipped examples. |
 | `a2ui-runtime-spring-starter` | 16 | Auto-configuration and policy unit tests. |
-| `a2ui-runtime-spring-web-starter` | 187 | Spring integration tests over MockMvc with a Mockito `ChatModel` / `ChatClient` (`A2UiTestConfiguration`). `ForcedToolChoiceWireTest` captures the provider request body with a JDK `HttpServer`. `A2UiIngressIdempotencyTest` covers single-flight and the 30-second waiter timeout. `A2UiIngressDeduperReleaseTest` is a reflective check that no non-private deduper method can claim a slot without a work callback. |
-| `a2ui-showcase-host` | 39 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `ArchitectureRulesTest` has three ArchUnit rules on `com.kutaybuyukkorukcu.a2ui.showcase`. `RuntimeLibraryArchitectureRulesTest` adds three rules on `com.kutaybuyukkorukcu.a2ui.runtime..`. Library verification does not include demo-app browser tests. |
+| `a2ui-runtime-spring-web-starter` | 264 | Spring integration tests over MockMvc with a Mockito `ChatModel` / `ChatClient` (`A2UiTestConfiguration`). Parallel two-hop, live lifecycle, stored model replay, ingress property tests, emitted-envelope schema checks, and provider wire tests (`ForcedToolChoiceWireTest`). `A2UiIngressIdempotencyTest` covers single-flight and waiter timeout (one `@Disabled` probe for ADR 004 `TRUE` confirmation). |
+| `a2ui-showcase-host` | 41 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `KeylessShowcaseProfileTest`, docs-accuracy, catalog few-shot schema test. ArchUnit rules on showcase and library packages. Library verification does not include demo-app browser tests. |
 
 ### What it missed
 
@@ -36,7 +36,7 @@ A large-model review of PR #39 found problems after `mvn verify` was green:
 
 The repository has other gaps of the same kind:
 
-- `.github/workflows/ci.yml` used to run on `pull_request` only when the base branch was `main` (see PRs #47, #48, #50). A PR whose base was another feature branch did not match that filter. Older stacked work (#37 to #40) predates that pattern. Step 1 of the [phased plan](../plans/verification-framework.md) removes the `branches` filter under `pull_request` and runs `mvn verify` once. A push to `main` still runs CI.
+- `.github/workflows/ci.yml` used to run on `pull_request` only when the base branch was `main` (see PRs #47, #48, #50). A PR whose base was another feature branch did not match that filter. Step 1 (shipped in **`3.1.0`**) removed the `branches` filter under `pull_request` and runs `mvn verify` once. A push to `main` still runs CI.
 - CI used to run `mvn test` and then `mvn verify`. There is no Failsafe split, so the second step ran every test again. Step 1 leaves one `mvn verify`.
 - `CONTRIBUTING.md` says "Formatting is enforced with Spotless." The Spotless plugin has no execution bound to a phase and CI does not call it. `mvn spotless:check` fails today on all 50 Java files in `a2ui-runtime-core`.
 - `apps/fe-a2ui-demo` has an `eslint` script and no tests. CI does not build it.
@@ -72,8 +72,8 @@ Each layer has one question it answers. A layer is listed even when it does not 
 | Contract and schema conformance | Is every envelope we emit, and every envelope we accept, valid against the vendored A2UI spec at its pinned commit? | Official fixtures and hand-built messages in `A2UiV1ConformanceTest`. Web starter integration tests validate each SSE envelope and each `POST /a2ui/actions` array element against `agent_to_renderer.json`, with `catalog.json` aliased to the basic catalog. A `callRendererFunction` for any other catalog is checked for that message's required keys. `A2UiVendoredSchemaRefTest` resolves every `$ref` in the vendored schemas and in the basic catalog the showcase contribution targets, using the spec runner's catalog `$ref` rules. | Every envelope that an integration test receives from `/a2ui/surface/stream` or `POST /a2ui/actions` is validated against `agent_to_renderer.json`. Every `$ref` in vendored and contributed catalog schemas resolves. |
 | Decision traceability | Does each rule an ADR states have a test that would fail if the rule broke? | ADR 004 rule trace names one test per behavior rule, including every idempotency and function-resolution rule. `DocsAccuracyTest` fails when a named class or method is missing from library test sources. | New ADRs that state behavior rules list the test that covers each rule. The docs check confirms each named test exists. |
 | Integration with mocked providers | Does the Spring wiring produce the right HTTP and SSE behavior when the model returns a known response? | MockMvc with a Mockito `ChatModel`; JDK `HttpServer` for provider wire bodies. Stored `renderA2Ui` arguments from the ported PR #32 corpus replay through `renderA2Ui`, and each accepted payload through `POST /a2ui/surface/stream`, inside `mvn verify`. No live provider. | Stored responses that still match v1.0 replay in CI. No live provider. |
-| Concurrency and properties | Does shared state stay correct under every outcome and interleaving we can generate? | Hand-written single-flight and timeout tests, plus generated sequences in `A2UiIngressMapPropertyTest` (jqwik 1.9.3, test scope) for run, return, throw, join, waiter timeout, TTL expiry, and a full map on `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. | Generated sequences of run, throw, join, timeout, and eviction against `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. This lands before parallel two-hop generation adds a second thread to compose. |
-| Formal verification (optional) | Can any order of steps break the dedupe promise, within stated bounds? | Skipped (owner, 2026-12-05). No TLA+ model. Step 5 property tests cover the PR #39 slot-release bug class. | Revisit only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. |
+| Concurrency and properties | Does shared state stay correct under every outcome and interleaving we can generate? | Hand-written single-flight and timeout tests, plus generated sequences in `A2UiIngressMapPropertyTest` (jqwik 1.9.3, test scope) for run, return, throw, join, waiter timeout, TTL expiry, and a full map on `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. | Generated sequences of run, throw, join, timeout, and eviction against `A2UiIngressDeduper` and `A2UiPendingRendererCalls`. Shipped before parallel two-hop compose added a second compose thread. |
+| Formal verification (optional) | Can any order of steps break the dedupe promise, within stated bounds? | Skipped (owner, 2026-12-05). No TLA+ model. Step 5 property tests cover the PR #39 slot-release bug class. | Revisit only if a review flags ordering risk between compose threads and `A2UiIngressDeduper`. |
 | Guardrail lints | Does the build reject a pattern that caused a past bug? | Reflective deduper check; ArchUnit on showcase packages; `RuntimeLibraryArchitectureRulesTest` on core / starter / web-starter layering | Extend ArchUnit when a new dependency mistake class appears; each rule cites the bug or decision it encodes (per `.cursor/rules/guardrails.mdc`). |
 | Docs accuracy | Do names, error codes, defaults, and versions in docs match the code? | `DocsAccuracyTest` in the showcase reads `README.md`, `docs/guides/*.md` (migration guides excluded), and `docs/rest-api.md`. It fails when a backticked `A2Ui*` type does not load, when an error code is missing from `A2UiErrorCode`, `A2UiActionErrorCodes`, `SurfaceErrorCodes`, and the other holders, or when a relative Markdown link does not resolve. `CHANGELOG.md` and ADRs are excluded from that scan. The ADR 004 rule trace is checked on its own: each named test class and method must exist under `packages/**/src/test/java`. | A JUnit test that reads Markdown and fails on a backticked `A2Ui*` type, or an error code, that does not exist in code. Upstream claims carry a date and a link. |
 | Real browser end-to-end | Does a real renderer in a real browser render our surface and post an action the backend accepts? | Out of scope for the library suite | Not a CI gate. `mvn verify` covers library modules only. A cloud agent may record a manual demo proof when the owner names `mvp-demo-host` / `mvp-demo-fe` (`.cursor/rules/work-lanes.mdc`). |
@@ -220,7 +220,24 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 
 ## Confirmation
 
-Confirmed by the maintainer (2026-11-29). These gate the first implementation PR from [the phased plan](../plans/verification-framework.md):
+### Implementation record (`3.1.0`)
+
+| Step | Outcome | PRs |
+|------|---------|-----|
+| 1. CI on every PR, one `mvn verify` | Done | (prior stack) |
+| 2. Merge-gate rule + PR template | Done | #47 area |
+| 3. Emitted envelope schema validation | Done | #59 |
+| 4. Docs-accuracy | Done | #60 |
+| 5. Ingress property tests (jqwik) | Done | #62 |
+| 6. ADR 004 traceability | Done | #63 |
+| 7. ArchUnit guardrails | Done | #64 |
+| 8. Review-guide CI check | Done | #65 |
+| 9. Formal dedupe model | Skipped | — |
+| 10. Keyless showcase profile | Done | #66 |
+| 11. Repo-local verification skill | Done | #67 |
+| 12. Stored model responses on v1.0 | Done | #68 |
+
+Confirmed by the maintainer (2026-11-29). These gate the implementation work above:
 
 1. Only deterministic verification gates merges. The runtime ships no evaluation layer. The live prompt smoke is manual, optional, and reports meter counts only.
 2. CI runs on every pull request, whatever its base, and runs `mvn verify` once (step 1).
@@ -235,7 +252,6 @@ Confirmed by the maintainer (2026-11-29). These gate the first implementation PR
 ## References
 
 - [ADR 001](001-streaming-surface-generation.md), [ADR 002](002-in-product-surfaces.md), [ADR 004](004-action-and-function-identity.md)
-- [Phased plan](../plans/verification-framework.md)
-- [BACKLOG: Verification framework](../../BACKLOG.md#next--verification-framework)
+- [BACKLOG](../../BACKLOG.md) — shipped verification framework on **`3.1.0`**
 - `.cursor/rules/guardrails.mdc`, `.cursor/rules/work-lanes.mdc`, `AGENTS.md` (learned rules)
 - pstack skills: `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, `correct`, `blast-radius`, `interrogate`, `principle-prove-it-works`, `principle-test-behavior-not-implementation`, `benchmark-checklist`

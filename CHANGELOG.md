@@ -5,9 +5,41 @@ All notable changes to spring-a2ui-runtime are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/).
 
-Library **`3.0.0`** is the A2UI **v1.0** line. It breaks **`2.2.x`**, which speaks A2UI v0.9.1. Stay on **`2.2.x`** for A2UI v0.9.1. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md). The `1.1.x` line remains A2UI v0.8 Legacy.
+Library **`3.0.0`** and newer continue the A2UI **v1.0** line. They break **`2.2.x`**, which speaks A2UI v0.9.1. Stay on **`2.2.x`** for A2UI v0.9.1. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md). The `1.1.x` line remains A2UI v0.8 Legacy.
 
 ## [Unreleased]
+
+## [3.1.0] — unreleased
+
+Minor release on the A2UI **v1.0** line: verification framework on the merge gate, parallel dynamic compose, live SSE lifecycle during hops, and stricter shipped-example guardrails. Wire and public API stay compatible with **`3.0.0`** except for new configuration properties and observability.
+
+### Added
+
+- **Merge gate and verification layers** ([ADR 005](docs/adr/005-verification-framework.md), PRs #59–#68): CI on every pull request with one `mvn verify`; PR template and review-guide headings enforced in CI (#65); integration tests validate every emitted SSE envelope and every `POST /a2ui/actions` success array against the pinned v1.0 `agent_to_renderer.json` schema (#59); docs-accuracy test against loaded types (#60); jqwik property sequences on `A2UiIngressDeduper` and `A2UiPendingRendererCalls` (#62); ADR 004 rule-to-test traceability (#63); ArchUnit rules on library packages (#64); stored model responses replayed through the real v1.0 compose path, ported from PR #32 without re-record (#68).
+- **Keyless showcase profile** (`spring.profiles.active=keyless`) and **repo-local verification skill** at `.cursor/skills/verify-spring-a2ui/` — drive HTTP/SSE on port 5001 without a provider key (#66–#67).
+- **Parallel two-hop dynamic compose** — planner `renderA2Ui` starts on a bounded executor when the primary hop starts; `generateA2Ui` joins the planner task. Micrometer timer `a2ui.dynamic.hop` with tag `hop` (`primary`, `planner`) per `ChatClient.call` (#70–#72).
+- **Configuration** — `a2ui.web.runtime.compose-parallelism` (default `8`, minimum `1`). Fixed pool `a2ui-compose-N`, shut down with dynamic compose beans. Template mode does not create the pool. Documented in [REST API](docs/rest-api.md) and [dynamic generative UI](docs/guides/dynamic-generative-ui.md).
+- **Live lifecycle on SSE** — when stream lifecycle events are enabled, `toolProgress` and related collector events are written to the SSE flux as each hop runs; surface envelopes still follow the joined planner result (#72).
+- **Shipped-example guardrails** (PR #74) — `A2UiPinnedV1EnvelopeSchema`; build tests fail on RAW v1.0 example drift in showcase few-shots, `META-INF/a2ui/fixtures/*`, golden wire tests, and replay accepts.
+
+### Changed
+
+- **Dynamic compose threading** — overlapping primary and planner hops reduces wall-clock versus serial two-hop calls; when the pool is saturated, `CallerRunsPolicy` runs the planner on the calling thread so output matches the overlapped path (#71).
+- **Planner cancellation** — failed primary hop, primary hop that never calls `generateA2Ui`, and client disconnect cancel the planner task; cancelled planner output is never emitted (#71–#72).
+- **Showcase and docs examples** — planner-visible few-shots and canonical guides use v1.0 shapes (`@path`, `caption`/`body`, object `action`); legacy shapes remain only in labeled normalizer or replay inputs (#74).
+
+### Fixed
+
+- **Hop timer recording** — a Micrometer failure while timing a hop no longer replaces the underlying compose error (#70).
+- **Example drift** — pre-v1.0 `{path}` bindings in showcase catalog few-shots no longer teach shapes the vendored v1.0 basic catalog rejects (#74).
+
+### Packages
+
+Published to Maven Central when the owner tags **`3.1.0`**:
+
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-core:3.1.0`
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-spring-starter:3.1.0`
+- `com.kutaybuyukkorukcu.a2ui.runtime:a2ui-runtime-spring-web-starter:3.1.0`
 
 ## [3.0.0] — 2026-11-29
 
@@ -194,6 +226,7 @@ Published to Maven Central:
 Early publish of this repository to Maven Central (pre–Phase 0–2.5 GA).
 Kept for history; use **2.0.0** for v0.9.1 (or **1.1.1** for Legacy v0.8).
 
+[3.1.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/3.1.0
 [3.0.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/3.0.0
 [2.2.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/2.2.0
 [2.1.0]: https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/releases/tag/2.1.0

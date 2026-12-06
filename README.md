@@ -12,7 +12,7 @@ You keep the design system and the frontend. The runtime owns compose, validate,
 
 ## Status
 
-Library **`3.0.0`** is the A2UI **v1.0** line. It breaks **`2.2.x`**, which stays the A2UI **v0.9.1** line. **`1.1.x`** stays the v0.8 Legacy patch line. Stay on **`2.2.x`** when the client still speaks v0.9.1. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
+Library **`3.1.0`** is the current A2UI **v1.0** line (`3.1.0-SNAPSHOT` on `main` until the owner tags Central). **`3.0.0`** remains the last published Central release until then. The line breaks **`2.2.x`** (A2UI v0.9.1). **`1.1.x`** stays the v0.8 Legacy patch line. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
 
 Both generation modes ship. **When to use them** is [ADR 002](docs/adr/002-in-product-surfaces.md):
 
@@ -31,11 +31,11 @@ Add the web starter to a Spring Boot 3.4+ application (Java 21) that already con
 <dependency>
   <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
   <artifactId>a2ui-runtime-spring-web-starter</artifactId>
-  <version>3.0.0</version>
+  <version>3.1.0</version>
 </dependency>
 ```
 
-`3.0.0` speaks A2UI v1.0. Stay on `2.2.0` when the client still speaks A2UI v0.9.1.
+`3.1.0` speaks A2UI v1.0. Stay on `2.2.0` when the client still speaks A2UI v0.9.1.
 
 Set a generation mode explicitly (library default is `dynamic` if omitted). Use **dynamic** when this case’s tree is not predetermined; use **template** only if you still want LLM slot-fill of a registered spec. Known acks should **assemble** in the host with no model call.
 
