@@ -122,6 +122,29 @@ public class A2UiRuntimeMetrics {
         }
     }
 
+    /**
+     * Records one compose {@code ChatClient.call}. {@code hop} is {@code primary} or {@code planner}.
+     * A validation retry records another {@code planner} sample.
+     */
+    public void recordComposeHop(A2UiComposeHop hop, Duration duration) {
+        if (hop == null || duration == null || duration.isNegative()) {
+            return;
+        }
+        try {
+            MeterRegistry registry = meterRegistrySupplier.get();
+            if (registry == null) {
+                return;
+            }
+            Timer.builder("a2ui.dynamic.hop")
+                    .tag("hop", hop.tag())
+                    .register(registry)
+                    .record(duration);
+        } catch (RuntimeException ex) {
+            // The hop timer sits in a finally around ChatClient.call. A meter failure must not
+            // replace that call's exception.
+        }
+    }
+
     public void recordDynamicSurfaceGenerated() {
         incrementCounter("a2ui.dynamic.surface.generated");
     }
