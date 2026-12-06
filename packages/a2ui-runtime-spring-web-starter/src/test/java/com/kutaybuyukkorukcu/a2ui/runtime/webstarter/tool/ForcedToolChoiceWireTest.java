@@ -91,8 +91,7 @@ class ForcedToolChoiceWireTest {
     @Test
     void openAiRequestCarriesNamedToolChoiceAndAReplyWithoutAToolCallFailsClosed() throws Exception {
         try (CapturingServer server = new CapturingServer()) {
-            OpenAiChatModel model =
-                    OpenAiChatModel.builder().openAiClient(openAiClient(server.baseUrl())).build();
+            OpenAiChatModel model = openAiChatModel(server.baseUrl());
             MockEnvironment environment =
                     new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
             A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
@@ -141,8 +140,7 @@ class ForcedToolChoiceWireTest {
     @Test
     void openAiRenderHopCarriesNamedRenderToolChoice() throws Exception {
         try (CapturingServer server = new CapturingServer()) {
-            OpenAiChatModel model =
-                    OpenAiChatModel.builder().openAiClient(openAiClient(server.baseUrl())).build();
+            OpenAiChatModel model = openAiChatModel(server.baseUrl());
             MockEnvironment environment =
                     new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
             A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
@@ -305,6 +303,14 @@ class ForcedToolChoiceWireTest {
 
     private static ChatOptions.Builder<?> forcedOptions(ChatOptions options) {
         return options.mutate();
+    }
+
+    private static OpenAiChatModel openAiChatModel(String baseUrl) {
+        com.openai.client.OpenAIClient client = openAiClient(baseUrl);
+        return OpenAiChatModel.builder()
+                .openAiClient(client)
+                .openAiClientAsync(client.async())
+                .build();
     }
 
     private static com.openai.client.OpenAIClient openAiClient(String baseUrl) {
