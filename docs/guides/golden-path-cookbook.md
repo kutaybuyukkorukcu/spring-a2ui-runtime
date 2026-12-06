@@ -133,6 +133,7 @@ output should error with diagnostics.
 
 ## Next reading
 
+* [Mixed flow in your Spring Boot app](mixed-flow-in-your-app.md) — wire your catalog; checkout stays assembled  
 * [Getting started](getting-started.md) — shortest first stream  
 * [Ops and diagnostics](ops-and-diagnostics.md)  
 * [Multi-provider Spring AI](multi-provider-spring-ai.md)  
