@@ -25,7 +25,7 @@ Surfaces are streamed as **A2UI v1.0 envelopes over SSE** (`"version":"1.0"`, `c
 
 ## Getting started
 
-Add the web starter to a Spring Boot 3.4+ application (Java 21) that already configures Spring AI chat:
+Add the web starter to a Spring Boot 4.2+ application (Java 21) that already configures Spring AI chat:
 
 ```xml
 <dependency>

@@ -51,6 +51,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.codec.ServerCodecConfigurer;
+import org.springframework.http.codec.json.Jackson2JsonDecoder;
+import org.springframework.http.codec.json.Jackson2JsonEncoder;
+import org.springframework.web.reactive.config.WebFluxConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
@@ -60,6 +67,45 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "a2ui.web", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(A2UiWebProperties.class)
 public class A2UiWebAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(com.fasterxml.jackson.databind.ObjectMapper.class)
+    public ObjectMapper a2UiJackson2ObjectMapper() {
+        return new ObjectMapper().registerModule(new A2UiJacksonModule());
+    }
+
+    /**
+     * Boot 4 registers Jackson 3 for MVC JSON by default. Runtime wire types and {@code JsonNode}
+     * ingress still use Jackson 2 ({@link A2UiJacksonModule}); prefer that converter for HTTP JSON.
+     */
+    @Bean
+    public WebFluxConfigurer a2UiJackson2WebFluxConfigurer(ObjectMapper a2UiJackson2ObjectMapper) {
+        Jackson2JsonEncoder encoder = new Jackson2JsonEncoder(a2UiJackson2ObjectMapper);
+        Jackson2JsonDecoder decoder = new Jackson2JsonDecoder(a2UiJackson2ObjectMapper);
+        return new WebFluxConfigurer() {
+            @Override
+            public void configureHttpMessageCodecs(ServerCodecConfigurer configurer) {
+                configurer.defaultCodecs().jackson2JsonEncoder(encoder);
+                configurer.defaultCodecs().jackson2JsonDecoder(decoder);
+            }
+        };
+    }
+
+    @Bean
+    public WebMvcConfigurer a2UiJackson2HttpMessageConverterConfigurer(ObjectMapper a2UiJackson2ObjectMapper) {
+        MappingJackson2HttpMessageConverter jackson2 =
+                new MappingJackson2HttpMessageConverter(a2UiJackson2ObjectMapper);
+        return new WebMvcConfigurer() {
+            @Override
+            public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+                converters.removeIf(
+                        converter ->
+                                "JacksonJsonHttpMessageConverter"
+                                        .equals(converter.getClass().getSimpleName()));
+                converters.add(0, jackson2);
+            }
+        };
+    }
 
     @Bean
     @ConditionalOnMissingBean

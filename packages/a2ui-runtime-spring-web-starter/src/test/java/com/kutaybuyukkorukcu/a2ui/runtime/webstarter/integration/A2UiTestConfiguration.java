@@ -1,5 +1,7 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.integration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionHandler;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
@@ -20,6 +22,11 @@ import java.util.List;
 @Configuration
 @EnableAutoConfiguration
 public class A2UiTestConfiguration {
+
+    @Bean
+    public ObjectMapper objectMapper() {
+        return new ObjectMapper().registerModule(new A2UiJacksonModule());
+    }
 
     @Bean
     public ChatModel chatModel() {

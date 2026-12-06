@@ -227,25 +227,22 @@ public final class A2UiForcedToolChoiceFactory {
 
         static ChatOptions create(String toolName) throws ReflectiveOperationException {
             ClassLoader loader = classLoader();
-            Class<?> toolChoiceBuilderClass =
-                    Class.forName(
-                            "org.springframework.ai.openai.api.OpenAiApi$ChatCompletionRequest$ToolChoiceBuilder",
-                            true,
-                            loader);
             Class<?> openAiOptionsClass =
                     Class.forName("org.springframework.ai.openai.OpenAiChatOptions", true, loader);
-            Object toolChoice =
-                    toolChoiceBuilderClass.getMethod("function", String.class).invoke(null, toolName);
+            String toolChoiceJson =
+                    "{\"type\":\"function\",\"function\":{\"name\":\""
+                            + toolName
+                            + "\"}}";
             Object builder = openAiOptionsClass.getMethod("builder").invoke(null);
             Class<?> builderClass = builder.getClass();
-            builderClass.getMethod("toolChoice", Object.class).invoke(builder, toolChoice);
+            builderClass.getMethod("toolChoice", Object.class).invoke(builder, toolChoiceJson);
             return (ChatOptions) builderClass.getMethod("build").invoke(builder);
         }
     }
 
     /**
-      * Spring AI 1.1.8 {@code AnthropicApi.ToolChoiceTool} is {@code {"type":"tool","name":...}}.
-      * The Anthropic chat model merges that field onto the Messages request.
+      * Spring AI 2.1 {@code com.anthropic.models.messages.ToolChoice} named-tool shape is
+      * {@code {"type":"tool","name":...}} on the Messages request.
       */
     private static final class AnthropicForcedToolChoice {
 
@@ -253,18 +250,16 @@ public final class A2UiForcedToolChoiceFactory {
 
         static ChatOptions create(String toolName) throws ReflectiveOperationException {
             ClassLoader loader = classLoader();
-            Class<?> toolChoiceType =
-                    Class.forName(
-                            "org.springframework.ai.anthropic.api.AnthropicApi$ToolChoice", true, loader);
-            Class<?> namedToolChoice =
-                    Class.forName(
-                            "org.springframework.ai.anthropic.api.AnthropicApi$ToolChoiceTool", true, loader);
+            Class<?> toolChoiceClass =
+                    Class.forName("com.anthropic.models.messages.ToolChoice", true, loader);
             Class<?> optionsClass =
                     Class.forName("org.springframework.ai.anthropic.AnthropicChatOptions", true, loader);
-            Object toolChoice = namedToolChoice.getConstructor(String.class).newInstance(toolName);
+            Object companion = toolChoiceClass.getField("Companion").get(null);
+            Object toolChoice =
+                    companion.getClass().getMethod("ofTool", String.class).invoke(companion, toolName);
             Object builder = optionsClass.getMethod("builder").invoke(null);
             Class<?> builderClass = builder.getClass();
-            builderClass.getMethod("toolChoice", toolChoiceType).invoke(builder, toolChoice);
+            builderClass.getMethod("toolChoice", toolChoiceClass).invoke(builder, toolChoice);
             return (ChatOptions) builderClass.getMethod("build").invoke(builder);
         }
     }

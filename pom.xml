@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -20,9 +20,9 @@
     <url>https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime</url>
 
     <properties>
-        <revision>3.1.0-SNAPSHOT</revision>
+        <revision>4.0.0-SNAPSHOT</revision>
         <java.version>21</java.version>
-        <spring-ai.version>1.1.8</spring-ai.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.gpg.plugin.version>3.2.7</maven.gpg.plugin.version>
@@ -89,6 +89,11 @@
                 <groupId>net.jqwik</groupId>
                 <artifactId>jqwik</artifactId>
                 <version>${jqwik.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>1.5.2</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

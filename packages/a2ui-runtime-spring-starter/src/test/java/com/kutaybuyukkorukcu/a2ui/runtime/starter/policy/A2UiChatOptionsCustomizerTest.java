@@ -2,10 +2,8 @@ package com.kutaybuyukkorukcu.a2ui.runtime.starter.policy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.ai.openai.api.ResponseFormat;
-import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions;
 
 import java.util.List;
 
@@ -34,8 +32,9 @@ class A2UiChatOptionsCustomizerTest {
 
     @Test
     void openAiShouldPreserveForcedToolChoiceWhenPolicyClearsResponseFormat() {
+        String toolChoiceJson = "{\"type\":\"function\",\"function\":{\"name\":\"generateA2Ui\"}}";
         OpenAiChatOptions incoming = OpenAiChatOptions.builder()
-                .toolChoice(OpenAiApi.ChatCompletionRequest.ToolChoiceBuilder.function("generateA2Ui"))
+                .toolChoice(toolChoiceJson)
                 .build();
         A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
         policy.setTemperature(0.0);
@@ -52,7 +51,9 @@ class A2UiChatOptionsCustomizerTest {
     @Test
     void openAiShouldClearResponseFormatForNone() {
         OpenAiChatOptions incoming = OpenAiChatOptions.builder()
-                .responseFormat(ResponseFormat.builder().type(ResponseFormat.Type.JSON_OBJECT).build())
+                .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                        .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                        .build())
                 .build();
         A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
         policy.setResponseFormat(A2UiGenerationPolicyProperties.ResponseFormatMode.NONE);
@@ -64,34 +65,7 @@ class A2UiChatOptionsCustomizerTest {
     }
 
     @Test
-    void vertexShouldClearJsonMimeForNone() {
-        VertexAiGeminiChatOptions incoming = VertexAiGeminiChatOptions.builder()
-                .responseMimeType("application/json")
-                .maxOutputTokens(512)
-                .build();
-        A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
-        policy.setResponseFormat(A2UiGenerationPolicyProperties.ResponseFormatMode.NONE);
-
-        VertexAiGeminiChatOptions customized = (VertexAiGeminiChatOptions) new VertexAiGeminiChatOptionsCustomizer()
-                .customize(incoming, policy);
-
-        assertThat(customized.getResponseMimeType()).isNull();
-        assertThat(customized.getMaxOutputTokens()).isEqualTo(512);
-    }
-
-    @Test
-    void vertexShouldSetJsonMimeForJsonObject() {
-        A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
-        policy.setResponseFormat(A2UiGenerationPolicyProperties.ResponseFormatMode.JSON_OBJECT);
-
-        VertexAiGeminiChatOptions customized = (VertexAiGeminiChatOptions) new VertexAiGeminiChatOptionsCustomizer()
-                .customize(null, policy);
-
-        assertThat(customized.getResponseMimeType()).isEqualTo("application/json");
-    }
-
-    @Test
-    void openAiAndVertexApplyEveryDeclaredResponseFormatMode() {
+    void openAiApplyEveryDeclaredResponseFormatMode() {
         for (A2UiGenerationPolicyProperties.ResponseFormatMode mode
                 : A2UiGenerationPolicyProperties.ResponseFormatMode.values()) {
             A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
@@ -99,15 +73,11 @@ class A2UiChatOptionsCustomizerTest {
 
             OpenAiChatOptions openAi = (OpenAiChatOptions) new OpenAiChatOptionsCustomizer()
                     .customize(null, policy);
-            VertexAiGeminiChatOptions vertex = (VertexAiGeminiChatOptions) new VertexAiGeminiChatOptionsCustomizer()
-                    .customize(null, policy);
 
             if (mode == A2UiGenerationPolicyProperties.ResponseFormatMode.NONE) {
                 assertThat(openAi.getResponseFormat()).isNull();
-                assertThat(vertex.getResponseMimeType()).isNull();
             } else if (mode == A2UiGenerationPolicyProperties.ResponseFormatMode.JSON_OBJECT) {
-                assertThat(openAi.getResponseFormat().getType()).isEqualTo(ResponseFormat.Type.JSON_OBJECT);
-                assertThat(vertex.getResponseMimeType()).isEqualTo("application/json");
+                assertThat(openAi.getResponseFormat().getType()).isEqualTo(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT);
             } else {
                 throw new AssertionError("undeclared response format mode " + mode);
             }
@@ -115,16 +85,32 @@ class A2UiChatOptionsCustomizerTest {
     }
 
     @Test
-    void genericShouldFailWhenCopiedOptionsLackSetter() {
+    void anthropicShouldApplyModelAndMaxTokensWithoutSamplingFields() {
+        org.springframework.ai.anthropic.AnthropicChatOptions incoming =
+                org.springframework.ai.anthropic.AnthropicChatOptions.builder().maxTokens(2048).build();
+        A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
+        policy.setModel("claude-sonnet-4-20250514");
+        policy.setTemperature(0.0);
+        policy.setTopP(0.5);
+        policy.setMaxTokens(1024);
+
+        var customized = (org.springframework.ai.anthropic.AnthropicChatOptions) new AnthropicChatOptionsCustomizer()
+                .customize(incoming, policy);
+
+        assertThat(customized.getMaxTokens()).isEqualTo(1024);
+        assertThat(customized.getModel().toString()).contains("claude-sonnet-4-20250514");
+    }
+
+    @Test
+    void genericShouldFailWhenMutateIsUnsupported() {
         A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
         policy.setTemperature(0.0);
 
-        assertThatThrownBy(() -> new GenericChatOptionsCustomizer().customize(new CopyOnlyChatOptions(), policy))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("setTemperature");
+        assertThatThrownBy(() -> new GenericChatOptionsCustomizer().customize(new MutateUnsupportedChatOptions(), policy))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
-    private static final class CopyOnlyChatOptions implements ChatOptions {
+    private static final class MutateUnsupportedChatOptions implements ChatOptions {
         @Override
         public String getModel() {
             return "stub";
@@ -166,9 +152,8 @@ class A2UiChatOptionsCustomizerTest {
         }
 
         @Override
-        @SuppressWarnings("unchecked")
-        public <T extends ChatOptions> T copy() {
-            return (T) this;
+        public ChatOptions.Builder mutate() {
+            throw new UnsupportedOperationException("mutate");
         }
     }
 }

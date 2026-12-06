@@ -84,7 +84,7 @@ public class A2UiMessageSerializer extends JsonSerializer<A2UiMessage> {
         gen.writeEndObject();
     }
 
-    static final class ComponentDefinitionSerializer extends JsonSerializer<A2UiMessage.ComponentDefinition> {
+    public static final class ComponentDefinitionSerializer extends JsonSerializer<A2UiMessage.ComponentDefinition> {
         @Override
         public void serialize(
                 A2UiMessage.ComponentDefinition value,

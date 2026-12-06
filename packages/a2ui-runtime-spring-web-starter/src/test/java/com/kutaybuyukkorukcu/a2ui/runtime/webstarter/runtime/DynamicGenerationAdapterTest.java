@@ -152,12 +152,13 @@ class DynamicGenerationAdapterTest {
                 .contains(
                         A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME,
                         A2UiForcedToolChoiceFactory.RENDER_TOOL_NAME);
-        ArgumentCaptor<ChatOptions> optionsCaptor = ArgumentCaptor.forClass(ChatOptions.class);
+        @SuppressWarnings("rawtypes")
+        ArgumentCaptor<ChatOptions.Builder> optionsCaptor = ArgumentCaptor.forClass(ChatOptions.Builder.class);
         verify(requestSpec, atLeastOnce()).options(optionsCaptor.capture());
-        assertThat(optionsCaptor.getAllValues()).allSatisfy(options -> assertThat(options.getClass().getName())
-                .isEqualTo("org.springframework.ai.openai.OpenAiChatOptions"));
+        assertThat(optionsCaptor.getAllValues())
+                .allSatisfy(builder -> assertThat(builder.build().getClass().getName())
+                        .isEqualTo("org.springframework.ai.openai.OpenAiChatOptions"));
         verify(requestSpec, never()).tools(any());
-        verify(requestSpec, never()).toolNames(anyString());
     }
 
     @Test

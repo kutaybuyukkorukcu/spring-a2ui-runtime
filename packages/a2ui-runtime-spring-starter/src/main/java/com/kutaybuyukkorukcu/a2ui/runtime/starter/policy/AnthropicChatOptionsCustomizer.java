@@ -1,10 +1,15 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.starter.policy;
 
+import com.anthropic.models.messages.Model;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
 
+/**
+ * Applies deterministic model and token limits. Spring AI 2.1 discards temperature, topP, and topK on
+ * the Anthropic wire; those policy fields are intentionally not copied here.
+ */
 public class AnthropicChatOptionsCustomizer implements A2UiChatOptionsCustomizer {
 
     @Override
@@ -14,15 +19,14 @@ public class AnthropicChatOptionsCustomizer implements A2UiChatOptionsCustomizer
 
     @Override
     public @NonNull ChatOptions customize(@Nullable ChatOptions incomingOptions, @NonNull A2UiGenerationPolicy policy) {
-        AnthropicChatOptions options = incomingOptions instanceof AnthropicChatOptions anthropic
-                ? AnthropicChatOptions.fromOptions(anthropic)
-                : AnthropicChatOptions.builder().build();
+        AnthropicChatOptions.Builder builder = incomingOptions instanceof AnthropicChatOptions anthropic
+                ? anthropic.mutate()
+                : AnthropicChatOptions.builder();
 
-        A2UiChatOptionsApply.textIfPresent(policy.getModel(), options::setModel);
-        A2UiChatOptionsApply.ifPresent(policy.getTemperature(), options::setTemperature);
-        A2UiChatOptionsApply.ifPresent(policy.getTopP(), options::setTopP);
-        A2UiChatOptionsApply.ifPresent(policy.getMaxTokens(), options::setMaxTokens);
-        return options;
+        A2UiChatOptionsApply.textIfPresent(policy.getModel(), model -> builder.model(Model.of(model)));
+        A2UiChatOptionsApply.ifPresent(policy.getMaxTokens(), builder::maxTokens);
+        A2UiChatOptionsApply.copyToolCalling(incomingOptions, builder);
+        return builder.build();
     }
 
     @Override

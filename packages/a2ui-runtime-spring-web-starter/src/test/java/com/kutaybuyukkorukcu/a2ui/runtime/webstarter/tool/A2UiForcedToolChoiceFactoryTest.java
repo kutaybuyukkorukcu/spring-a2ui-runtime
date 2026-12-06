@@ -16,8 +16,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import com.anthropic.models.messages.ToolChoice;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.mistralai.MistralAiChatOptions;
 import org.springframework.ai.mistralai.api.MistralAiApi;
@@ -27,14 +27,10 @@ class A2UiForcedToolChoiceFactoryTest {
 
     private static final Map<A2UiProviderType, String> UNSUPPORTED_OPTIONS =
             Map.of(
-                    A2UiProviderType.VERTEX_AI_GEMINI,
-                            "org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions",
                     A2UiProviderType.GOOGLE_GENAI,
                             "org.springframework.ai.google.genai.GoogleGenAiChatOptions",
                     A2UiProviderType.BEDROCK_CONVERSE,
                             "org.springframework.ai.bedrock.converse.BedrockChatOptions",
-                    A2UiProviderType.AZURE_OPENAI,
-                            "org.springframework.ai.azure.openai.AzureOpenAiChatOptions",
                     A2UiProviderType.OLLAMA, "org.springframework.ai.ollama.api.OllamaChatOptions");
 
     @Test
@@ -79,13 +75,11 @@ class A2UiForcedToolChoiceFactoryTest {
                 (AnthropicChatOptions)
                         A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(A2UiProviderType.ANTHROPIC);
         A2UiGenerationPolicy policy = new A2UiGenerationPolicy();
-        policy.setTemperature(0.0);
         policy.setMaxTokens(1024);
 
         ChatOptions customized = new AnthropicChatOptionsCustomizer().customize(incoming, policy);
 
         assertNamedAnthropicTool(customized, "generateA2Ui");
-        assertThat(customized.getTemperature()).isEqualTo(0.0);
         assertThat(customized.getMaxTokens()).isEqualTo(1024);
     }
 
@@ -124,13 +118,7 @@ class A2UiForcedToolChoiceFactoryTest {
     @ParameterizedTest
     @EnumSource(
             value = A2UiProviderType.class,
-            names = {
-                "VERTEX_AI_GEMINI",
-                "GOOGLE_GENAI",
-                "BEDROCK_CONVERSE",
-                "AZURE_OPENAI",
-                "OLLAMA"
-            })
+            names = {"GOOGLE_GENAI", "BEDROCK_CONVERSE", "OLLAMA"})
     void shouldFailClosedWhenProviderTypesArePresentButCannotForce(A2UiProviderType provider) {
         assertThatCode(() -> Class.forName(UNSUPPORTED_OPTIONS.get(provider)))
                 .doesNotThrowAnyException();
@@ -209,14 +197,23 @@ class A2UiForcedToolChoiceFactoryTest {
                 .isEqualTo(SurfaceErrorCodes.TOOL_CHOICE_UNAVAILABLE);
     }
 
+    @Test
+    void shouldFailClosedWhenRemovedProviderArtifactsAreNotOnClasspath() {
+        assertThatThrownBy(
+                        () -> A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(
+                                A2UiProviderType.VERTEX_AI_GEMINI))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .hasMessageContaining("not on the classpath")
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(SurfaceErrorCodes.TOOL_CHOICE_UNAVAILABLE);
+    }
+
     private static void assertNamedAnthropicTool(ChatOptions options, String toolName) {
         assertThat(options).isInstanceOf(AnthropicChatOptions.class);
-        assertThat(((AnthropicChatOptions) options).getToolChoice())
-                .isInstanceOf(AnthropicApi.ToolChoiceTool.class);
-        AnthropicApi.ToolChoiceTool toolChoice =
-                (AnthropicApi.ToolChoiceTool) ((AnthropicChatOptions) options).getToolChoice();
-        assertThat(toolChoice.type()).isEqualTo("tool");
-        assertThat(toolChoice.name()).isEqualTo(toolName);
+        ToolChoice toolChoice = ((AnthropicChatOptions) options).getToolChoice();
+        assertThat(toolChoice).isNotNull();
+        assertThat(toolChoice.tool()).isPresent();
+        assertThat(toolChoice.tool().orElseThrow().name()).isEqualTo(toolName);
     }
 
     @Test

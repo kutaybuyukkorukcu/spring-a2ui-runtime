@@ -5,7 +5,9 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
@@ -37,6 +39,11 @@ final class ScriptedSurfaceChatModel implements ChatModel {
 
     ScriptedSurfaceChatModel(ToolCallingManager toolCallingManager) {
         this.toolCallingManager = toolCallingManager;
+    }
+
+    @Override
+    public ChatOptions getOptions() {
+        return OpenAiChatOptions.builder().model("scripted").build();
     }
 
     @Override

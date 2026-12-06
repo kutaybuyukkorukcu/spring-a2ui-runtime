@@ -260,7 +260,7 @@ public class A2UiDynamicTools {
                             promptContext, session.surfaceId(), validationDiagnostics))
                     .toolCallbacks(renderToolCallback)
                     .toolContext(plannerToolContext)
-                    .options(options)
+                    .options(options.mutate())
                     .call()
                     .content();
         } finally {

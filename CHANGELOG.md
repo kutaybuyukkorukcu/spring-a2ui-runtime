@@ -9,6 +9,32 @@ Library **`3.0.0`** and newer continue the A2UI **v1.0** line. They break **`2.2
 
 ## [Unreleased]
 
+## [4.0.0] — unreleased
+
+Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0 wire, SSE event names, catalog validation, and dynamic compose forcing for OpenAI, Anthropic, and native Mistral stay as on **3.1.x**; this release is primarily a framework upgrade.
+
+### Host migration (breaking)
+
+- **Java 21** required (unchanged from 3.1.x).
+- **Spring Boot 4.2** and **Spring AI 2.1** on the classpath; replace Boot 3 test starters (`@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.*`, WebTestClient → `webtestclient`, `TestRestTemplate` → `resttestclient`).
+- **`ChatOptions.copy()`** removed upstream — policy code uses **`mutate()`**; hosts that wrap options the same way must follow Spring AI 2.1.
+- **Vertex AI Gemini chat** and **native Azure OpenAI chat** starters are not published on Spring AI 2.x — remove those dependencies. Use **OpenAI-compatible** clients for Azure or Gemini when you need forced `tool_choice`.
+- **Anthropic deterministic policy** no longer sets temperature, topP, or topK (Spring AI 2.1 drops them on the wire).
+- Pin **`com.networknt:json-schema-validator:1.5.2`** in your BOM if you override Spring Boot 4’s transitive validator 3.x (core still uses the 1.5.x API).
+
+### Added
+
+- **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.
+
+### Changed
+
+- Reactor **`revision`** is **`4.0.0-SNAPSHOT`**.
+- Web starter registers Jackson 2 **`ObjectMapper`** + codecs so MVC, actions, and WebFlux SSE keep v1.0 envelope bytes while the rest of Boot 4 uses Jackson 3.
+
+### Removed
+
+- `VertexAiGeminiChatOptionsCustomizer` and optional `spring-ai-vertex-ai-gemini` dependency.
+
 ## [3.1.0] — unreleased
 
 Minor release on the A2UI **v1.0** line: verification framework on the merge gate, parallel dynamic compose, live SSE lifecycle during hops, and stricter shipped-example guardrails. Wire and public API stay compatible with **`3.0.0`** except for new configuration properties and observability.

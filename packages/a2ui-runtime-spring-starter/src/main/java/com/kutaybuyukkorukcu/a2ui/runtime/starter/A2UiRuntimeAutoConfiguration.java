@@ -13,7 +13,6 @@ import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.A2UiProviderResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.AnthropicChatOptionsCustomizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.GenericChatOptionsCustomizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.OpenAiChatOptionsCustomizer;
-import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.VertexAiGeminiChatOptionsCustomizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -84,12 +83,6 @@ public class A2UiRuntimeAutoConfiguration {
     @ConditionalOnClass(name = "org.springframework.ai.anthropic.AnthropicChatOptions")
     public A2UiChatOptionsCustomizer anthropicChatOptionsCustomizer() {
         return new AnthropicChatOptionsCustomizer();
-    }
-
-    @Bean
-    @ConditionalOnClass(name = "org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions")
-    public A2UiChatOptionsCustomizer vertexAiGeminiChatOptionsCustomizer() {
-        return new VertexAiGeminiChatOptionsCustomizer();
     }
 
     @Bean

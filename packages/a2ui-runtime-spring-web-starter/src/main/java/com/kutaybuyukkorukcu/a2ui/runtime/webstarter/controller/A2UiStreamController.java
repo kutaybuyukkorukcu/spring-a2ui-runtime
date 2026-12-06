@@ -59,7 +59,8 @@ public class A2UiStreamController {
     }
 
     @PostMapping(value = STREAM_PATH, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> streamSurface(
+    @SuppressWarnings("rawtypes")
+    public Flux<ServerSentEvent> streamSurface(
             @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false) String requestIdHeader,
             @RequestBody A2UiSurfaceRequest request) {
         String requestId = requestCorrelationService.resolveRequestId(requestIdHeader);
@@ -73,12 +74,12 @@ public class A2UiStreamController {
         })
                 .map(outgoing -> {
                     try {
-                        return A2UiSseEventMapper.toSse(outgoing, objectMapper);
+                        return A2UiSseEventMapper.toSse(outgoing);
                     } catch (Exception e) {
                         LOGGER.error("Failed to serialize streaming runtime event", e);
-                        return ServerSentEvent.<String>builder()
+                        return ServerSentEvent.builder()
                                 .event("error")
-                                .data(errorEventData("Serialization failed", "SERIALIZATION_FAILED"))
+                                .data(errorEventPayload("Serialization failed", "SERIALIZATION_FAILED"))
                                 .build();
                     }
                 })
@@ -120,10 +121,11 @@ public class A2UiStreamController {
         return prepared == surface.message() ? event : new A2UiRuntimeEvent.Surface(prepared);
     }
 
-    private Flux<ServerSentEvent<String>> lifecycleAwareErrorFlux(String requestId, String errorCode, String message) {
-        Flux<ServerSentEvent<String>> errorEvent = Flux.just(ServerSentEvent.<String>builder()
+    @SuppressWarnings("rawtypes")
+    private Flux<ServerSentEvent> lifecycleAwareErrorFlux(String requestId, String errorCode, String message) {
+        Flux<ServerSentEvent> errorEvent = Flux.just(ServerSentEvent.builder()
                 .event("error")
-                .data(errorEventData(message, errorCode))
+                .data(errorEventPayload(message, errorCode))
                 .build());
 
         if (!webProperties.getStream().isLifecycleEvents()) {
@@ -131,9 +133,8 @@ public class A2UiStreamController {
         }
 
         try {
-            ServerSentEvent<String> runError = A2UiSseEventMapper.toSse(
-                    new A2UiRuntimeEvent.RunError(requestId, errorCode, message),
-                    objectMapper);
+            ServerSentEvent runError =
+                    A2UiSseEventMapper.toSse(new A2UiRuntimeEvent.RunError(requestId, errorCode, message));
             return Flux.just(runError).concatWith(errorEvent);
         } catch (Exception serializationError) {
             LOGGER.warn("Failed to serialize runError event", serializationError);
@@ -141,15 +142,10 @@ public class A2UiStreamController {
         }
     }
 
-    private String errorEventData(String message, String errorCode) {
+    private Map<String, String> errorEventPayload(String message, String errorCode) {
         Map<String, String> payload = new LinkedHashMap<>();
         payload.put("error", message == null ? "" : message);
         payload.put("errorCode", errorCode == null ? "" : errorCode);
-        try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
-            LOGGER.error("Failed to serialize SSE error payload", e);
-            return "{\"error\":\"Serialization failed\",\"errorCode\":\"SERIALIZATION_FAILED\"}";
-        }
+        return payload;
     }
 }
