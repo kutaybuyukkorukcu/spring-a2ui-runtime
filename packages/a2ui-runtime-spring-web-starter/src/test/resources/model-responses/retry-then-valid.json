@@ -24,7 +24,11 @@
           "id": "root",
           "component": "Button",
           "child": "labelChild",
-          "action": "submit"
+          "action": {
+            "event": {
+              "name": "submit"
+            }
+          }
         },
         {
           "id": "labelChild",

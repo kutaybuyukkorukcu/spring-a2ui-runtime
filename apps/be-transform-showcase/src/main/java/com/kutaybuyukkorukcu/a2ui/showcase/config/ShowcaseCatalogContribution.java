@@ -17,8 +17,8 @@ public final class ShowcaseCatalogContribution implements A2UiCatalogContributio
             Valid renderA2Ui components (every child id is also an entry):
             [
               {"id":"root","component":"Column","children":["notesField","submitBtn"]},
-              {"id":"notesField","component":"TextField","label":"Notes","value":{"path":"/notes"}},
-              {"id":"submitBtn","component":"Button","child":"submitBtnText","action":{"event":{"name":"submit_change","context":{"notes":{"path":"/notes"}}}}},
+              {"id":"notesField","component":"TextField","label":"Notes","value":{"@path":"/notes"}},
+              {"id":"submitBtn","component":"Button","child":"submitBtnText","action":{"event":{"name":"submit_change","context":{"notes":{"@path":"/notes"}}}}},
               {"id":"submitBtnText","component":"Text","text":"Submit for review"}
             ]
 

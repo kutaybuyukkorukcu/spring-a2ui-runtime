@@ -51,9 +51,9 @@ public class TextCardTemplateConfiguration {
                 new A2UiMessage.ComponentDefinition(
                         "root", "Column", Map.of("children", List.of("title_txt", "body_txt"), "justify", "start")),
                 new A2UiMessage.ComponentDefinition(
-                        "title_txt", "Text", Map.of("text", Map.of("path", "/title"), "variant", "h2")),
+                        "title_txt", "Text", Map.of("text", Map.of("@path", "/title"), "variant", "body")),
                 new A2UiMessage.ComponentDefinition(
-                        "body_txt", "Text", Map.of("text", Map.of("path", "/body"))));
+                        "body_txt", "Text", Map.of("text", Map.of("@path", "/body"))));
     }
 }
 ```
