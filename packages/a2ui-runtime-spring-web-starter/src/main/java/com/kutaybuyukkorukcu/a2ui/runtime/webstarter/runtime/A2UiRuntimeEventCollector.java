@@ -3,9 +3,13 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
- * Collects utilization events during a synchronous tool run. Thread-safe for single-run use.
+ * Collects utilization events for one request. Thread-safe for that request.
+ * {@link #sendLive(Consumer)} hands each event to the SSE flux and does not also buffer it.
+ * {@link #DISABLED} ignores hooks so a shared singleton cannot carry one request's cancel.
  */
 public final class A2UiRuntimeEventCollector {
 
@@ -14,6 +18,9 @@ public final class A2UiRuntimeEventCollector {
     private final String runId;
     private final boolean enabled;
     private final List<A2UiRuntimeEvent> events = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicBoolean cancelled = new AtomicBoolean();
+    private volatile Consumer<A2UiRuntimeEvent> live;
+    private volatile Runnable onCancel;
 
     public A2UiRuntimeEventCollector(String runId, boolean enabled) {
         this.runId = runId;
@@ -24,25 +31,69 @@ public final class A2UiRuntimeEventCollector {
         return enabled;
     }
 
+    /**
+     * Delivers later events to {@code consumer} instead of the buffer. One request, one consumer.
+     */
+    public void sendLive(Consumer<A2UiRuntimeEvent> consumer) {
+        if (this == DISABLED || consumer == null) {
+            return;
+        }
+        this.live = consumer;
+    }
+
+    /**
+     * Runs {@code action} when the subscriber cancels. An action registered after
+     * {@link #cancel()} still runs, so a disconnect during setup is not lost.
+     */
+    public void onCancel(Runnable action) {
+        if (this == DISABLED || action == null) {
+            return;
+        }
+        this.onCancel = action;
+        if (cancelled.get()) {
+            action.run();
+        }
+    }
+
+    public void cancel() {
+        if (this == DISABLED) {
+            return;
+        }
+        cancelled.set(true);
+        Runnable action = this.onCancel;
+        if (action != null) {
+            action.run();
+        }
+    }
+
     public void toolStart(String toolName) {
         if (!enabled) {
             return;
         }
-        events.add(new A2UiRuntimeEvent.ToolProgress(runId, toolName, A2UiRuntimeEvent.ToolProgress.PHASE_START));
+        publish(new A2UiRuntimeEvent.ToolProgress(runId, toolName, A2UiRuntimeEvent.ToolProgress.PHASE_START));
     }
 
     public void toolEnd(String toolName) {
         if (!enabled) {
             return;
         }
-        events.add(new A2UiRuntimeEvent.ToolProgress(runId, toolName, A2UiRuntimeEvent.ToolProgress.PHASE_END));
+        publish(new A2UiRuntimeEvent.ToolProgress(runId, toolName, A2UiRuntimeEvent.ToolProgress.PHASE_END));
     }
 
     public void assistantText(String delta) {
         if (!enabled || delta == null || delta.isBlank()) {
             return;
         }
-        events.add(new A2UiRuntimeEvent.AssistantText(runId, delta, true));
+        publish(new A2UiRuntimeEvent.AssistantText(runId, delta, true));
+    }
+
+    private void publish(A2UiRuntimeEvent event) {
+        Consumer<A2UiRuntimeEvent> consumer = this.live;
+        if (consumer != null) {
+            consumer.accept(event);
+            return;
+        }
+        events.add(event);
     }
 
     public List<A2UiRuntimeEvent> drain() {

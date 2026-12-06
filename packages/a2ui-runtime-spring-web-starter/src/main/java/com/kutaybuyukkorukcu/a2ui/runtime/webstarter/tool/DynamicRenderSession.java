@@ -18,6 +18,7 @@ public final class DynamicRenderSession {
     private final String contextHints;
     private final A2UiRuntimeEventCollector eventCollector;
     private volatile List<A2UiMessage> renderedMessages;
+    private volatile PlannerHop plannerHop;
 
     public DynamicRenderSession(
             String surfaceId,
@@ -66,5 +67,13 @@ public final class DynamicRenderSession {
 
     public boolean hasRenderedMessages() {
         return renderedMessages != null && !renderedMessages.isEmpty();
+    }
+
+    void attachPlanner(PlannerHop plannerHop) {
+        this.plannerHop = plannerHop;
+    }
+
+    PlannerHop plannerHop() {
+        return plannerHop;
     }
 }

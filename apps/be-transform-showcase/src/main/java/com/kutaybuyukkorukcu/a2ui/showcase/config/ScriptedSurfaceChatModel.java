@@ -1,0 +1,85 @@
+package com.kutaybuyukkorukcu.a2ui.showcase.config;
+
+import java.util.List;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.model.tool.ToolExecutionResult;
+import org.springframework.ai.tool.ToolCallback;
+
+/**
+ * Returns one fixed tool call per compose hop. Hop 1 is {@code generateA2Ui}
+ * with empty arguments. Hop 2 is {@code renderA2Ui} with one Text surface.
+ * Spring AI runs the callback, including {@code returnDirect}, the same way
+ * a provider chat model would after a tool-call response.
+ */
+final class ScriptedSurfaceChatModel implements ChatModel {
+
+    static final String SURFACE_TEXT = "Keyless showcase";
+
+    static final String GENERATE_TOOL = "generateA2Ui";
+
+    static final String RENDER_TOOL = "renderA2Ui";
+
+    private static final String RENDER_ARGUMENTS = "{"
+            + "\"surfaceId\":\"main\","
+            + "\"root\":\"root\","
+            + "\"components\":["
+            + "{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"title\"],\"justify\":\"start\"},"
+            + "{\"id\":\"title\",\"component\":\"Text\",\"text\":\"" + SURFACE_TEXT + "\"}"
+            + "]}";
+
+    private final ToolCallingManager toolCallingManager;
+
+    ScriptedSurfaceChatModel(ToolCallingManager toolCallingManager) {
+        this.toolCallingManager = toolCallingManager;
+    }
+
+    @Override
+    public ChatResponse call(Prompt prompt) {
+        String toolName = singleToolName(prompt);
+        String arguments = argumentsFor(toolName);
+        AssistantMessage assistant = AssistantMessage.builder()
+                .content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall(
+                        "scripted-" + toolName, "function", toolName, arguments)))
+                .build();
+        ChatResponse scripted = new ChatResponse(List.of(new Generation(assistant)));
+        ToolExecutionResult executed = toolCallingManager.executeToolCalls(prompt, scripted);
+        if (!executed.returnDirect()) {
+            throw new IllegalStateException(
+                    "Scripted showcase model expected returnDirect for " + toolName);
+        }
+        return ChatResponse.builder()
+                .from(scripted)
+                .generations(ToolExecutionResult.buildGenerations(executed))
+                .build();
+    }
+
+    private static String argumentsFor(String toolName) {
+        if (GENERATE_TOOL.equals(toolName)) {
+            return "{}";
+        }
+        if (RENDER_TOOL.equals(toolName)) {
+            return RENDER_ARGUMENTS;
+        }
+        throw new IllegalStateException("Scripted showcase model has no arguments for tool " + toolName);
+    }
+
+    private static String singleToolName(Prompt prompt) {
+        if (!(prompt.getOptions() instanceof ToolCallingChatOptions options)) {
+            throw new IllegalStateException("Scripted showcase model expected tool-calling options");
+        }
+        List<ToolCallback> callbacks = options.getToolCallbacks();
+        if (callbacks == null || callbacks.size() != 1) {
+            int count = callbacks == null ? 0 : callbacks.size();
+            throw new IllegalStateException(
+                    "Scripted showcase model expected one tool callback, got " + count);
+        }
+        return callbacks.get(0).getToolDefinition().name();
+    }
+}

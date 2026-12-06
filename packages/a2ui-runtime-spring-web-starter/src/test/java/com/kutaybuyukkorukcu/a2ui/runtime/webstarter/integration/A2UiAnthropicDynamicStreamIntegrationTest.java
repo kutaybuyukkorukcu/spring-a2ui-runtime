@@ -85,8 +85,9 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
                         });
 
         assertThat(BODIES).hasSize(2);
-        assertThat(toolChoiceName(BODIES.get(0))).isEqualTo("generateA2Ui");
-        assertThat(toolChoiceName(BODIES.get(1))).isEqualTo("renderA2Ui");
+        assertThat(BODIES)
+                .extracting(A2UiAnthropicDynamicStreamIntegrationTest::toolChoiceName)
+                .containsExactlyInAnyOrder("generateA2Ui", "renderA2Ui");
     }
 
     private static String toolChoiceName(String requestBody) {

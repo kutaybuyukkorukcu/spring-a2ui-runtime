@@ -162,6 +162,7 @@ Optional utilization events (`runStarted`, `toolProgress`, …) are documented i
 
 When debugging dynamic mode, also check Actuator metrics if exposed:
 
+* `a2ui.dynamic.hop` (tag `hop`: `primary` or `planner`)
 * `a2ui.dynamic.surface.generated`
 * `a2ui.dynamic.validation.failed`
 * `a2ui.dynamic.validation.retry.success`
@@ -174,6 +175,13 @@ From this repository:
 ```bash
 export OPENAI_API_KEY=...
 mvn -pl apps/be-transform-showcase spring-boot:run
+```
+
+To drive the same host with no provider key, use the non-default `keyless` profile. It returns one fixed surface and does not call a provider. The default profile still requires a key.
+
+```bash
+mvn -pl apps/be-transform-showcase spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.active=keyless"
 ```
 
 Then open the frontend demo or hit the curl example above against

@@ -501,15 +501,16 @@ Shipped: v1.0 ingress and assemble; event vs function identity (`A2UiAction` / `
 **Status:** Next, top priority. **Before** parallel two-hop generation, which adds threads to compose.  
 **Docs:** [ADR 005](docs/adr/005-verification-framework.md) (accepted) · [plan](docs/plans/verification-framework.md)
 
-A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, an optional formal model of the dedupe slots, ArchUnit guardrails, and a docs-accuracy check. Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
+A merge needs deterministic evidence the owner can read in the PR body, without a line-by-line review. Layers: unit, schema conformance of emitted envelopes, ADR-rule traceability, mocked-provider integration, concurrency sequences on the ingress maps, ArchUnit guardrails, and a docs-accuracy check. The optional formal model of the dedupe slots is skipped (owner, 2026-12-05). Every PR carries a review guide. A risk tier scales review effort to change risk. Tier 3 is one `claude-opus-5-5` cross-check per stack (precedent: the review of PR #39 before merge). There is no evaluation layer: model-graded scores never gate a merge.
 
-**First steps:** Steps 1–7 are done (through ArchUnit library guardrails in the showcase test module). Next is the PR-body review-guide CI check (plan step 8). The plan has twelve steps, each at most about 400 lines.
+**First steps:** Steps 1–8 are done (through the PR-body review-guide CI check). Step 9 (formal TLA+ model of the dedupe slots) is skipped by the owner (2026-12-05): no adopters yet, stay pragmatic; step 5 property tests already catch the PR #39 bug class. Revisit only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. Step 10 (keyless showcase profile) is done. Step 11 (repo-local verification skill at `.cursor/skills/verify-spring-a2ui/`) is done. Step 12 (stored model responses replayed on the `3.0.0` line, ported from PR #32, no re-record) is done. The plan's remaining item is to fold it into ADR 005 once this stack is on `main`. The plan has twelve steps, each at most about 400 lines.
 
 ---
 
 ## Next — Parallel two-hop generation
 
-**Status:** Next. **Before** host compose tools (facts hop).  
+**Status:** Implemented on the stack. The plan stays until the stack is on `main`. Branches: `cursor/parallel-two-hop-plan-timer-452a`, `cursor/parallel-two-hop-executor-452a`, `cursor/parallel-two-hop-live-events-452a`. **Before** host compose tools (facts hop).  
+**Docs:** [plan](docs/plans/parallel-two-hop.md)  
 **Does not reopen** [ADR 001](docs/adr/001-streaming-surface-generation.md): still two hops, still forced one-shot `renderA2Ui`, still `returnDirect`.
 
 Today `generateA2Ui` nests `renderA2Ui` and the two LLM calls are serial. Overlap them to cut two-hop wall-clock before a facts hop stacks a third serial round trip on `POST /a2ui/surface/stream`.

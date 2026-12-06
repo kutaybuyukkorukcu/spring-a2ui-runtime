@@ -78,10 +78,13 @@ public class A2UiWebProperties {
     public static class RuntimeProperties {
         private String modelName;
         private String generationMode = "dynamic";
+        private int composeParallelism = 8;
 
         public String getModelName() { return modelName; }
         public void setModelName(String modelName) { this.modelName = modelName; }
         public String getGenerationMode() { return generationMode; }
         public void setGenerationMode(String generationMode) { this.generationMode = generationMode; }
+        public int getComposeParallelism() { return composeParallelism; }
+        public void setComposeParallelism(int composeParallelism) { this.composeParallelism = composeParallelism; }
     }
 }
