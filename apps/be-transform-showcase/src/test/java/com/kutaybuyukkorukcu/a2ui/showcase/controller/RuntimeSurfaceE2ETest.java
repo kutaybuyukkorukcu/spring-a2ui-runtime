@@ -402,15 +402,18 @@ class RuntimeSurfaceE2ETest {
                 null,
                 new A2UiSurfaceRequest.ClientCapabilities(List.of(DEFAULT_CATALOG_ID)));
 
-        mockMvc.perform(
+        MvcResult result = mockMvc.perform(
                         post(STREAM_PATH)
                                 .header(REQUEST_ID_HEADER, "req-e2e-missing-content")
                                 .accept(MediaType.TEXT_EVENT_STREAM)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("CONTENT_REQUIRED")))
-                .andExpect(content().string(containsString("event:error")));
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        result.getAsyncResult(5_000L);
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).contains("CONTENT_REQUIRED");
+        assertThat(body).contains("event:error");
     }
 
     @Test
