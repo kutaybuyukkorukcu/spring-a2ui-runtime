@@ -7,17 +7,13 @@ import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRefSchemas;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiMaps;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiDiagnostic;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SchemaValidatorsConfig;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
-import com.networknt.schema.regex.JoniRegularExpressionFactory;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -32,7 +28,8 @@ public final class A2UiCatalogSchemaValidator {
 
     private final A2UiCatalogRegistry catalogRegistry;
     private final ObjectMapper objectMapper;
-    private final Map<String, JsonSchema> schemaCache;
+    private final Map<String, Schema> schemaCache;
+    private final SchemaRegistry draft7Registry;
 
     public A2UiCatalogSchemaValidator(A2UiCatalogRegistry catalogRegistry) {
         this(catalogRegistry, OBJECT_MAPPER);
@@ -42,6 +39,7 @@ public final class A2UiCatalogSchemaValidator {
         this.catalogRegistry = catalogRegistry;
         this.objectMapper = objectMapper;
         this.schemaCache = new ConcurrentHashMap<>();
+        this.draft7Registry = A2UiNetworkntSchemas.draft7Registry();
     }
 
     /**
@@ -55,7 +53,7 @@ public final class A2UiCatalogSchemaValidator {
      */
     public List<A2UiDiagnostic> validateComponentProps(
             String componentType, String catalogId, Map<String, Object> props, String pathPrefix) {
-        JsonSchema schema = resolveSchema(catalogId, componentType);
+        Schema schema = resolveSchema(catalogId, componentType);
         if (schema == null) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("componentType", componentType);
@@ -69,18 +67,23 @@ public final class A2UiCatalogSchemaValidator {
         }
 
         JsonNode propsNode = objectMapper.valueToTree(props != null ? props : Map.of());
-        Set<ValidationMessage> errors = schema.validate(propsNode);
+        List<Error> errors;
+        try {
+            errors = A2UiNetworkntSchemas.validate(schema, propsNode);
+        } catch (Exception ex) {
+            throw new IllegalStateException("failed to validate component props", ex);
+        }
 
         List<A2UiDiagnostic> diagnostics = new ArrayList<>(errors.size());
-        for (ValidationMessage error : errors) {
+        for (Error error : errors) {
             diagnostics.add(toDiagnostic(error, componentType, pathPrefix));
         }
         return diagnostics;
     }
 
-    private JsonSchema resolveSchema(String catalogId, String componentType) {
+    private Schema resolveSchema(String catalogId, String componentType) {
         String cacheKey = catalogId + "::" + componentType;
-        JsonSchema cached = schemaCache.get(cacheKey);
+        Schema cached = schemaCache.get(cacheKey);
         if (cached != null) {
             return cached;
         }
@@ -90,13 +93,13 @@ public final class A2UiCatalogSchemaValidator {
         }
         Map<String, Object> adapted = adaptSchemaForPropValidation(schemaMap);
         JsonNode schemaNode = objectMapper.valueToTree(adapted);
-        JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
-        SchemaValidatorsConfig config = SchemaValidatorsConfig.builder()
-                .regularExpressionFactory(JoniRegularExpressionFactory.getInstance())
-                .build();
-        JsonSchema schema = factory.getSchema(schemaNode, config);
-        schemaCache.put(cacheKey, schema);
-        return schema;
+        try {
+            Schema schema = A2UiNetworkntSchemas.schemaFromJacksonTree(draft7Registry, schemaNode);
+            schemaCache.put(cacheKey, schema);
+            return schema;
+        } catch (Exception ex) {
+            throw new IllegalStateException("failed to compile component schema", ex);
+        }
     }
 
     /**
@@ -224,8 +227,8 @@ public final class A2UiCatalogSchemaValidator {
         return ref != null && ref.contains(fragment);
     }
 
-    private A2UiDiagnostic toDiagnostic(ValidationMessage error, String componentType, String pathPrefix) {
-        String errorType = error.getType();
+    private A2UiDiagnostic toDiagnostic(Error error, String componentType, String pathPrefix) {
+        String errorType = error.getKeyword();
         String instancePath = formatPath(error.getInstanceLocation().toString(), pathPrefix);
         String message = error.getMessage();
         A2UiErrorCode code = mapErrorCode(errorType, error);
@@ -245,7 +248,7 @@ public final class A2UiCatalogSchemaValidator {
                 details);
     }
 
-    private A2UiErrorCode mapErrorCode(String errorType, ValidationMessage error) {
+    private A2UiErrorCode mapErrorCode(String errorType, Error error) {
         return switch (errorType) {
             case "required" -> A2UiErrorCode.MISSING_REQUIRED_PROP;
             case "additionalProperties" -> A2UiErrorCode.UNKNOWN_PROP;
@@ -258,7 +261,7 @@ public final class A2UiCatalogSchemaValidator {
         };
     }
 
-    private boolean isPathBindingFailure(ValidationMessage error) {
+    private boolean isPathBindingFailure(Error error) {
         String schemaLocation = error.getSchemaLocation() != null
                 ? error.getSchemaLocation().toString()
                 : "";

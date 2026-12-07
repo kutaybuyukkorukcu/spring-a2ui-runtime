@@ -2,6 +2,8 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.autoconfigure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireHttpMessageConverter;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.A2UiProviderResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
@@ -52,11 +54,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.springframework.http.codec.ServerCodecConfigurer;
-import org.springframework.http.codec.json.Jackson2JsonDecoder;
-import org.springframework.http.codec.json.Jackson2JsonEncoder;
-import org.springframework.web.reactive.config.WebFluxConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
@@ -69,40 +66,18 @@ import java.util.List;
 public class A2UiWebAutoConfiguration {
 
     @Bean
-    @ConditionalOnMissingBean(com.fasterxml.jackson.databind.ObjectMapper.class)
-    public ObjectMapper a2UiJackson2ObjectMapper() {
-        return new ObjectMapper().registerModule(new A2UiJacksonModule());
-    }
-
-    /**
-     * Boot 4 registers Jackson 3 for MVC JSON by default. Runtime wire types and {@code JsonNode}
-     * ingress still use Jackson 2 ({@link A2UiJacksonModule}); prefer that converter for HTTP JSON.
-     */
-    @Bean
-    public WebFluxConfigurer a2UiJackson2WebFluxConfigurer(ObjectMapper a2UiJackson2ObjectMapper) {
-        Jackson2JsonEncoder encoder = new Jackson2JsonEncoder(a2UiJackson2ObjectMapper);
-        Jackson2JsonDecoder decoder = new Jackson2JsonDecoder(a2UiJackson2ObjectMapper);
-        return new WebFluxConfigurer() {
-            @Override
-            public void configureHttpMessageCodecs(ServerCodecConfigurer configurer) {
-                configurer.defaultCodecs().jackson2JsonEncoder(encoder);
-                configurer.defaultCodecs().jackson2JsonDecoder(decoder);
-            }
-        };
+    @ConditionalOnMissingBean
+    public A2UiWireObjectMapper a2UiWireObjectMapper() {
+        return new A2UiWireObjectMapper();
     }
 
     @Bean
-    public WebMvcConfigurer a2UiJackson2HttpMessageConverterConfigurer(ObjectMapper a2UiJackson2ObjectMapper) {
-        MappingJackson2HttpMessageConverter jackson2 =
-                new MappingJackson2HttpMessageConverter(a2UiJackson2ObjectMapper);
+    public WebMvcConfigurer a2UiWireHttpMessageConverterConfigurer(A2UiWireObjectMapper wireObjectMapper) {
+        A2UiWireHttpMessageConverter converter = new A2UiWireHttpMessageConverter(wireObjectMapper);
         return new WebMvcConfigurer() {
             @Override
             public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-                converters.removeIf(
-                        converter ->
-                                "JacksonJsonHttpMessageConverter"
-                                        .equals(converter.getClass().getSimpleName()));
-                converters.add(0, jackson2);
+                converters.addFirst(converter);
             }
         };
     }
@@ -182,14 +157,14 @@ public class A2UiWebAutoConfiguration {
     public A2UiDynamicAssemblyService a2UiDynamicAssemblyService(
             A2UiDynamicComponentNormalizer componentNormalizer,
             A2UiMessageValidator messageValidator,
-            ObjectMapper objectMapper,
+            A2UiWireObjectMapper wireObjectMapper,
             ObjectProvider<A2UiActionAllowList> actionAllowList,
             A2UiSurfacePolicy surfacePolicy,
             A2UiRuntimeMetrics runtimeMetrics) {
         return new A2UiDynamicAssemblyService(
                 componentNormalizer,
                 messageValidator,
-                objectMapper,
+                wireObjectMapper,
                 () -> actionAllowList.getIfAvailable(A2UiActionAllowList::empty),
                 surfacePolicy,
                 runtimeMetrics);
@@ -440,8 +415,22 @@ public class A2UiWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "a2ui.web.stream", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public A2UiStreamController a2UiStreamController(A2UiSurfaceService surfaceService, RequestCorrelationService requestCorrelationService, A2UiWebProperties properties, A2UiRuntimeMetrics runtimeMetrics, ObjectMapper objectMapper, A2UiRequestCatalogNegotiator catalogNegotiator, A2UiRendererCallGuard rendererCallGuard) {
-        return new A2UiStreamController(surfaceService, requestCorrelationService, properties, runtimeMetrics, objectMapper, catalogNegotiator, rendererCallGuard);
+    public A2UiStreamController a2UiStreamController(
+            A2UiSurfaceService surfaceService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWebProperties properties,
+            A2UiRuntimeMetrics runtimeMetrics,
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiRequestCatalogNegotiator catalogNegotiator,
+            A2UiRendererCallGuard rendererCallGuard) {
+        return new A2UiStreamController(
+                surfaceService,
+                requestCorrelationService,
+                properties,
+                runtimeMetrics,
+                wireObjectMapper,
+                catalogNegotiator,
+                rendererCallGuard);
     }
 
     @Bean
@@ -454,7 +443,10 @@ public class A2UiWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "a2ui.web.actions", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public A2UiActionController a2UiActionController(A2UiActionService actionService, RequestCorrelationService requestCorrelationService) {
-        return new A2UiActionController(actionService, requestCorrelationService);
+    public A2UiActionController a2UiActionController(
+            A2UiActionService actionService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWireObjectMapper wireObjectMapper) {
+        return new A2UiActionController(actionService, requestCorrelationService, wireObjectMapper);
     }
 }

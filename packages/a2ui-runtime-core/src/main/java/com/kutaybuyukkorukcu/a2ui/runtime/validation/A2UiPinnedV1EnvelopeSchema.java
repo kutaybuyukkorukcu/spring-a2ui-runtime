@@ -4,17 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SchemaValidatorsConfig;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
-import com.networknt.schema.regex.JoniRegularExpressionFactory;
-import com.networknt.schema.resource.ClasspathSchemaLoader;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 
 /**
  * Validates JSON envelopes against the vendored A2UI v1.0 {@code agent_to_renderer.json}
@@ -23,19 +18,18 @@ import java.util.Set;
  */
 public final class A2UiPinnedV1EnvelopeSchema {
 
-    private static final String CATALOG_ALIAS = "https://a2ui.org/specification/v1_0/catalog.json";
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final SchemaValidatorsConfig CONFIG = SchemaValidatorsConfig.builder()
-            .regularExpressionFactory(JoniRegularExpressionFactory.getInstance())
-            .build();
-    private static final JsonSchema SCHEMA = loadSchema();
+    private static final Schema SCHEMA = loadSchema();
 
-    private A2UiPinnedV1EnvelopeSchema() {
-    }
+    private A2UiPinnedV1EnvelopeSchema() {}
 
     /** Validate a full wire envelope ({@code version} + one lifecycle key). */
-    public static Set<ValidationMessage> validateEnvelope(JsonNode envelope) {
-        return SCHEMA.validate(envelope);
+    public static List<Error> validateEnvelope(JsonNode envelope) {
+        try {
+            return A2UiNetworkntSchemas.validate(SCHEMA, envelope);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("failed to validate envelope", ex);
+        }
     }
 
     /**
@@ -55,21 +49,14 @@ public final class A2UiPinnedV1EnvelopeSchema {
         return envelope;
     }
 
-    private static JsonSchema loadSchema() {
+    private static Schema loadSchema() {
         try {
             ObjectNode catalog = (ObjectNode) MAPPER.readTree(resource("META-INF/a2ui/v1/catalog.json"));
-            catalog.put("$id", CATALOG_ALIAS);
+            catalog.put("$id", A2UiNetworkntSchemas.catalogAlias());
             String catalogJson = MAPPER.writeValueAsString(catalog);
-            JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012, builder -> builder
-                    .schemaMappers(mappers -> mappers.mappings(
-                            iri -> iri.startsWith("https://a2ui.org/specification/v1_0/")
-                                    && !iri.contains("catalog.json"),
-                            iri -> "classpath:META-INF/a2ui/v1/"
-                                    + iri.substring("https://a2ui.org/specification/v1_0/".length())))
-                    .schemaLoaders(loaders -> loaders
-                            .add(new ClasspathSchemaLoader())
-                            .schemas(Map.of(CATALOG_ALIAS, catalogJson))));
-            return factory.getSchema(MAPPER.readTree(resource("META-INF/a2ui/v1/agent_to_renderer.json")), CONFIG);
+            SchemaRegistry registry = A2UiNetworkntSchemas.draft202012Registry(catalogJson);
+            JsonNode root = MAPPER.readTree(resource("META-INF/a2ui/v1/agent_to_renderer.json"));
+            return A2UiNetworkntSchemas.pinnedAgentToRendererSchema(registry, root);
         } catch (IOException ex) {
             throw new IllegalStateException("failed to load pinned v1.0 agent_to_renderer schema", ex);
         }

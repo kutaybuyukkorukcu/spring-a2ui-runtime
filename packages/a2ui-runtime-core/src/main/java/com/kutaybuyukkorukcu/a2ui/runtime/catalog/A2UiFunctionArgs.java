@@ -2,16 +2,14 @@ package com.kutaybuyukkorukcu.a2ui.runtime.catalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SchemaValidatorsConfig;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiNetworkntSchemas;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class A2UiFunctionArgs {
 
@@ -26,18 +24,22 @@ public final class A2UiFunctionArgs {
             return List.of();
         }
         JsonNode schemaNode = MAPPER.valueToTree(resolveSchema(argsSchema));
-        JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
-        SchemaValidatorsConfig config = SchemaValidatorsConfig.builder().build();
-        JsonSchema schema = factory.getSchema(schemaNode, config);
-        Set<ValidationMessage> messages = schema.validate(MAPPER.valueToTree(args == null ? Map.of() : args));
-        if (messages.isEmpty()) {
-            return List.of();
+        try {
+            SchemaRegistry registry = A2UiNetworkntSchemas.inlineDraft202012Registry();
+            Schema schema = A2UiNetworkntSchemas.schemaFromJacksonTree(registry, schemaNode);
+            List<Error> messages =
+                    A2UiNetworkntSchemas.validate(schema, MAPPER.valueToTree(args == null ? Map.of() : args));
+            if (messages.isEmpty()) {
+                return List.of();
+            }
+            List<String> violations = new ArrayList<>();
+            for (Error message : messages) {
+                violations.add(message.getMessage());
+            }
+            return List.copyOf(violations);
+        } catch (Exception ex) {
+            throw new IllegalStateException("failed to validate function args", ex);
         }
-        List<String> violations = new ArrayList<>();
-        for (ValidationMessage message : messages) {
-            violations.add(message.getMessage());
-        }
-        return List.copyOf(violations);
     }
 
     @SuppressWarnings("unchecked")

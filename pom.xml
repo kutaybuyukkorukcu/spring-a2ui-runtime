@@ -38,6 +38,7 @@
         <module>packages/a2ui-runtime-spring-starter</module>
         <module>packages/a2ui-runtime-spring-web-starter</module>
         <module>apps/be-transform-showcase</module>
+        <module>verification/host-validator-resolution</module>
     </modules>
 
     <licenses>
@@ -93,7 +94,7 @@
             <dependency>
                 <groupId>com.networknt</groupId>
                 <artifactId>json-schema-validator</artifactId>
-                <version>1.5.2</version>
+                <version>3.0.1</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

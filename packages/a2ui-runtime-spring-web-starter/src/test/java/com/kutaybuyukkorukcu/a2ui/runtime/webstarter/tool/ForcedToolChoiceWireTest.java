@@ -47,6 +47,8 @@ import org.springframework.ai.mistralai.MistralAiChatModel;
 import org.springframework.ai.mistralai.api.MistralAiApi;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.mock.env.MockEnvironment;
 import reactor.test.StepVerifier;
 
@@ -58,6 +60,24 @@ import reactor.test.StepVerifier;
 class ForcedToolChoiceWireTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final String RESPONSES_WITHOUT_TOOL_CALL =
+            """
+                        {
+                          "id": "resp_test",
+                          "object": "response",
+                          "created_at": 1,
+                          "status": "completed",
+                          "model": "gpt-4.1",
+                          "output": [{
+                            "id": "msg_test",
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [{"type": "output_text", "text": "I will not call a tool", "annotations": []}]
+                          }]
+                        }
+                        """;
 
     private static final String COMPLETION_WITHOUT_TOOL_CALL =
             """
@@ -134,6 +154,43 @@ class ForcedToolChoiceWireTest {
             JsonNode primaryChoice = JSON.readTree(server.bodies.get(1)).path("tool_choice");
             assertThat(primaryChoice.path("type").asText()).isEqualTo("function");
             assertThat(primaryChoice.path("function").path("name").asText()).isEqualTo("generateA2Ui");
+        }
+    }
+
+    @Test
+    void openAiResponsesRequestCarriesFlatNamedToolChoice() throws Exception {
+        String previous = System.setProperty("spring.ai.openai.chat.api", "responses");
+        try (CapturingServer server = new CapturingServer(RESPONSES_WITHOUT_TOOL_CALL)) {
+            OpenAiResponsesChatModel model = OpenAiResponsesChatModel.builder()
+                    .openAiClient(openAiClient(server.baseUrl()))
+                    .openAiClientAsync(openAiClient(server.baseUrl()).async())
+                    .build();
+            MockEnvironment environment =
+                    new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
+            A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
+            ChatClient client =
+                    ChatClient.builder(model).defaultAdvisors(advisor(environment, resolver)).build();
+
+            var options = A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(A2UiProviderType.OPENAI);
+            assertThat(options).isInstanceOf(OpenAiResponsesChatOptions.class);
+
+            client.prompt()
+                    .user("compose")
+                    .toolCallbacks(generateTool())
+                    .options(forcedOptions(options))
+                    .call()
+                    .content();
+
+            assertThat(server.bodies).hasSize(1);
+            JsonNode toolChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
+            assertThat(toolChoice.path("type").asText()).isEqualTo("function");
+            assertThat(toolChoice.path("name").asText()).isEqualTo("generateA2Ui");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("spring.ai.openai.chat.api");
+            } else {
+                System.setProperty("spring.ai.openai.chat.api", previous);
+            }
         }
     }
 

@@ -42,6 +42,23 @@ class A2UiForcedToolChoiceFactoryTest {
     }
 
     @Test
+    void shouldForceNamedOpenAiResponsesToolChoiceWhenResponsesApiIsConfigured() {
+        String previous = System.setProperty("spring.ai.openai.chat.api", "responses");
+        try {
+            ChatOptions generateOptions =
+                    A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(A2UiProviderType.OPENAI);
+            assertThat(generateOptions.getClass().getName())
+                    .isEqualTo("org.springframework.ai.openai.responses.OpenAiResponsesChatOptions");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("spring.ai.openai.chat.api");
+            } else {
+                System.setProperty("spring.ai.openai.chat.api", previous);
+            }
+        }
+    }
+
+    @Test
     void shouldForceNamedOpenAiToolChoiceWhenThatProviderIsActive() {
         ChatOptions generateOptions =
                 A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(A2UiProviderType.OPENAI);

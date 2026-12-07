@@ -1,10 +1,12 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record A2UiSurfaceRequest(
         @JsonProperty("content") String content,
         @JsonInclude(JsonInclude.Include.NON_NULL)
