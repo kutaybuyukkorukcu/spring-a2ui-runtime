@@ -90,7 +90,7 @@ With `createSurface.sendDataModel: true`, v1.0 expects `a2uiRendererDataModel` i
 
 ### Other explore / non-goals
 
-- **Native structured output** — evaluate Spring AI `outputSchema` / OpenAI `text.format` json_schema as an alternative to forced tool choice; check catalog schema size vs strict-mode limits per provider.
+- **Native structured output** — Spike: [native structured output](docs/plans/native-structured-output.md). Evaluate Spring AI `outputSchema` / OpenAI `text.format` json_schema as an alternative to forced tool choice; check catalog schema size vs strict-mode limits per provider.
 - **Provider prompt cache** — only where `ChatOptions` already supports it; no new provider layer.
 - **Multi-surface session handoff** — docs patterns only unless demand proves runtime need.
 - **Foreign-client bridge / A2A / MCP as identity** — not planned; native SSE stays the pipe.

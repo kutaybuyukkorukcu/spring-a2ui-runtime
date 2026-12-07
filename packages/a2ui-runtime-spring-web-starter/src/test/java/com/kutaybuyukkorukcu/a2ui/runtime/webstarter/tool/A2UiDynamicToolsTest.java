@@ -240,6 +240,9 @@ class A2UiDynamicToolsTest {
         assertThat(inputSchema).contains("\"label\"");
         assertThat(inputSchema).contains("additionalProperties");
         assertThat(inputSchema).doesNotContain("\"checked\"");
+        assertThat(inputSchema)
+                .isEqualTo(new A2UiToolSchemaGenerator(A2UiCatalogRegistry.shared())
+                        .renderA2UiInputSchema(A2UiCatalogIds.BASIC_V1));
     }
 
     @Test
@@ -247,7 +250,8 @@ class A2UiDynamicToolsTest {
         ToolCallback callback = dynamicTools.buildGenerateA2UiToolCallback();
 
         assertThat(callback.getToolDefinition().name()).isEqualTo("generateA2Ui");
-        assertThat(callback.getToolDefinition().inputSchema()).contains("\"type\":\"object\"");
+        assertThat(callback.getToolDefinition().inputSchema())
+                .isEqualTo(A2UiDynamicTools.GENERATE_A2UI_INPUT_SCHEMA);
     }
 
     @Test

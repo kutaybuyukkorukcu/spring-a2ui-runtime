@@ -41,6 +41,9 @@ import java.util.concurrent.FutureTask;
  */
 public class A2UiDynamicTools {
 
+    static final String GENERATE_A2UI_INPUT_SCHEMA =
+            "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+
     public static final String SESSION_CONTEXT_KEY = "a2ui.dynamicRenderSession";
 
     /**
@@ -278,7 +281,7 @@ public class A2UiDynamicTools {
             ToolDefinition toolDef = ToolDefinition.builder()
                     .name(A2UiForcedToolChoiceFactory.generateToolName())
                     .description("Generate a rich A2UI visual surface when a visual UI would help the user.")
-                    .inputSchema("{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")
+                    .inputSchema(GENERATE_A2UI_INPUT_SCHEMA)
                     .build();
 
             return MethodToolCallback.builder()
