@@ -51,9 +51,10 @@ public final class A2UiNetworkntSchemas {
                 builder -> builder.schemaRegistryConfig(joniConfig()));
     }
 
+    /** Pinned {@code agent_to_renderer.json} root; same compilation path as {@link #schemaFromJacksonTree}. */
     public static Schema pinnedAgentToRendererSchema(SchemaRegistry registry, JsonNode schemaRoot)
             throws JsonProcessingException {
-        return registry.getSchema(toNetworkntNode(schemaRoot));
+        return schemaFromJacksonTree(registry, schemaRoot);
     }
 
     public static Schema schemaFromJacksonTree(SchemaRegistry registry, JsonNode schemaRoot)

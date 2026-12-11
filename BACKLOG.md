@@ -63,6 +63,7 @@ Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
 | Keyless showcase + verification skill | **`3.1.0`** | `.cursor/skills/verify-spring-a2ui/` — #66–#67 |
 | Stored model response replay (v1.0) | **`3.1.0`** | PR #32 corpus ported, no re-record — #68 |
 | Shipped-example schema guardrails | **`3.1.0`** | PR #74 (after merge) |
+| Mixed-flow guide (checkout/payment rule) | **`3.1.0`** | [mixed-flow guide](docs/guides/mixed-flow-in-your-app.md) — PR #76 |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
 
@@ -95,7 +96,7 @@ With `createSurface.sendDataModel: true`, v1.0 expects `a2uiRendererDataModel` i
 - **Multi-surface session handoff** — docs patterns only unless demand proves runtime need.
 - **Foreign-client bridge / A2A / MCP as identity** — not planned; native SSE stays the pipe.
 - **First-party visualization packs / catalog marketplace** — hosts register via SPI + their FE.
-- **UCP commerce adapter** — tracked as [issue #29](https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime/issues/29); owner decides adapter vs showcase vs recipe.
+- **UCP commerce adapter** — deferred post-**`4.0.0`** (host catalog + actions recipe when demand; not a first-party pack). Issue #29 closed not planned.
 
 ---
 
