@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Map;
 
 public class A2UiMessageSerializer extends JsonSerializer<A2UiMessage> {
@@ -84,7 +85,7 @@ public class A2UiMessageSerializer extends JsonSerializer<A2UiMessage> {
         gen.writeEndObject();
     }
 
-    static final class ComponentDefinitionSerializer extends JsonSerializer<A2UiMessage.ComponentDefinition> {
+    public static final class ComponentDefinitionSerializer extends JsonSerializer<A2UiMessage.ComponentDefinition> {
         @Override
         public void serialize(
                 A2UiMessage.ComponentDefinition value,
@@ -93,11 +94,17 @@ public class A2UiMessageSerializer extends JsonSerializer<A2UiMessage> {
             gen.writeStartObject();
             gen.writeStringField("id", value.id());
             gen.writeStringField("component", value.component());
-            for (Map.Entry<String, Object> entry : value.properties().entrySet()) {
-                if (entry.getValue() != null) {
-                    gen.writeObjectField(entry.getKey(), entry.getValue());
-                }
-            }
+            value.properties().entrySet().stream()
+                    .filter(entry -> entry.getValue() != null)
+                    .sorted(Map.Entry.comparingByKey())
+                    .forEach(
+                            entry -> {
+                                try {
+                                    gen.writeObjectField(entry.getKey(), entry.getValue());
+                                } catch (IOException e) {
+                                    throw new UncheckedIOException(e);
+                                }
+                            });
             gen.writeEndObject();
         }
     }

@@ -2,7 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.validation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.Error;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -54,7 +54,7 @@ public final class ValidateEnvelopeFilesCli {
     }
 
     private static void assertValid(JsonNode envelope, String where) {
-        Set<ValidationMessage> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
+        List<Error> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
         if (!errors.isEmpty()) {
             throw new IllegalStateException(where + " failed schema: " + errors);
         }

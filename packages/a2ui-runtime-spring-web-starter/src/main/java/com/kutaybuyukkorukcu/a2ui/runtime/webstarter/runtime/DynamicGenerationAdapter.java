@@ -101,7 +101,7 @@ public final class DynamicGenerationAdapter implements GenerationModeAdapter {
                         .user(promptProvider.createPrimaryUserPrompt(promptContext))
                         .toolCallbacks(generateToolCallback)
                         .toolContext(Map.of(A2UiDynamicTools.SESSION_CONTEXT_KEY, session))
-                        .options(primaryOptions)
+                        .options(primaryOptions.mutate())
                         .call()
                         .content();
             } finally {

@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiIdentifiers;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,6 +114,7 @@ public sealed interface A2UiMessage {
      * Flat v0.9.1 component: {@code {"id":"...","component":"Text","text":"Hello"}}.
      * Sibling properties (excluding {@code id} and {@code component}) live in {@link #properties()}.
      */
+    @JsonSerialize(using = A2UiMessageSerializer.ComponentDefinitionSerializer.class)
     record ComponentDefinition(
             @JsonProperty("id") String id,
             @JsonProperty("component") String component,

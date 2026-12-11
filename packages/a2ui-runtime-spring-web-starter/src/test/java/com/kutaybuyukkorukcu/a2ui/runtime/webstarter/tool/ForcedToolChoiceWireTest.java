@@ -35,13 +35,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import com.anthropic.backends.AnthropicBackend;
+import com.anthropic.client.AnthropicClientImpl;
+import com.anthropic.core.ClientOptions;
+import com.openai.client.OpenAIClientImpl;
 import org.springframework.ai.anthropic.AnthropicChatModel;
-import org.springframework.ai.anthropic.api.AnthropicApi;
+import org.springframework.ai.anthropic.http.okhttp.SpringAiAnthropicHttpClient;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.mistralai.MistralAiChatModel;
 import org.springframework.ai.mistralai.api.MistralAiApi;
 import org.springframework.ai.openai.OpenAiChatModel;
-import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.mock.env.MockEnvironment;
 import reactor.test.StepVerifier;
 
@@ -53,6 +60,24 @@ import reactor.test.StepVerifier;
 class ForcedToolChoiceWireTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final String RESPONSES_WITHOUT_TOOL_CALL =
+            """
+                        {
+                          "id": "resp_test",
+                          "object": "response",
+                          "created_at": 1,
+                          "status": "completed",
+                          "model": "gpt-4.1",
+                          "output": [{
+                            "id": "msg_test",
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [{"type": "output_text", "text": "I will not call a tool", "annotations": []}]
+                          }]
+                        }
+                        """;
 
     private static final String COMPLETION_WITHOUT_TOOL_CALL =
             """
@@ -86,8 +111,7 @@ class ForcedToolChoiceWireTest {
     @Test
     void openAiRequestCarriesNamedToolChoiceAndAReplyWithoutAToolCallFailsClosed() throws Exception {
         try (CapturingServer server = new CapturingServer()) {
-            OpenAiApi api = OpenAiApi.builder().baseUrl(server.baseUrl()).apiKey("test-key").build();
-            OpenAiChatModel model = OpenAiChatModel.builder().openAiApi(api).build();
+            OpenAiChatModel model = openAiChatModel(server.baseUrl());
             MockEnvironment environment =
                     new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
             A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
@@ -134,10 +158,46 @@ class ForcedToolChoiceWireTest {
     }
 
     @Test
+    void openAiResponsesRequestCarriesFlatNamedToolChoice() throws Exception {
+        String previous = System.setProperty("spring.ai.openai.chat.api", "responses");
+        try (CapturingServer server = new CapturingServer(RESPONSES_WITHOUT_TOOL_CALL)) {
+            OpenAiResponsesChatModel model = OpenAiResponsesChatModel.builder()
+                    .openAiClient(openAiClient(server.baseUrl()))
+                    .openAiClientAsync(openAiClient(server.baseUrl()).async())
+                    .build();
+            MockEnvironment environment =
+                    new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
+            A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
+            ChatClient client =
+                    ChatClient.builder(model).defaultAdvisors(advisor(environment, resolver)).build();
+
+            var options = A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(A2UiProviderType.OPENAI);
+            assertThat(options).isInstanceOf(OpenAiResponsesChatOptions.class);
+
+            client.prompt()
+                    .user("compose")
+                    .toolCallbacks(generateTool())
+                    .options(forcedOptions(options))
+                    .call()
+                    .content();
+
+            assertThat(server.bodies).hasSize(1);
+            JsonNode toolChoice = JSON.readTree(server.bodies.get(0)).path("tool_choice");
+            assertThat(toolChoice.path("type").asText()).isEqualTo("function");
+            assertThat(toolChoice.path("name").asText()).isEqualTo("generateA2Ui");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("spring.ai.openai.chat.api");
+            } else {
+                System.setProperty("spring.ai.openai.chat.api", previous);
+            }
+        }
+    }
+
+    @Test
     void openAiRenderHopCarriesNamedRenderToolChoice() throws Exception {
         try (CapturingServer server = new CapturingServer()) {
-            OpenAiApi api = OpenAiApi.builder().baseUrl(server.baseUrl()).apiKey("test-key").build();
-            OpenAiChatModel model = OpenAiChatModel.builder().openAiApi(api).build();
+            OpenAiChatModel model = openAiChatModel(server.baseUrl());
             MockEnvironment environment =
                     new MockEnvironment().withProperty("spring.ai.openai.chat.options.model", "gpt-4.1");
             A2UiProviderResolver resolver = new A2UiProviderResolver(environment);
@@ -148,8 +208,8 @@ class ForcedToolChoiceWireTest {
                     client
                             .prompt()
                             .user("compose")
-                            .options(
-                                    A2UiForcedToolChoiceFactory.forcedRenderA2UiToolChoice(A2UiProviderType.OPENAI))
+                            .options(forcedOptions(
+                                    A2UiForcedToolChoiceFactory.forcedRenderA2UiToolChoice(A2UiProviderType.OPENAI)))
                             .call()
                             .content();
 
@@ -163,8 +223,8 @@ class ForcedToolChoiceWireTest {
     @Test
     void anthropicReplyWithoutAToolCallFailsClosed() throws Exception {
         try (CapturingServer server = new CapturingServer(ANTHROPIC_MESSAGE)) {
-            AnthropicApi api = AnthropicApi.builder().baseUrl(server.baseUrl()).apiKey("test-key").build();
-            AnthropicChatModel model = AnthropicChatModel.builder().anthropicApi(api).build();
+            AnthropicChatModel model =
+                    AnthropicChatModel.builder().anthropicClient(anthropicClient(server.baseUrl())).build();
             MockEnvironment environment =
                     new MockEnvironment()
                             .withProperty(
@@ -225,8 +285,8 @@ class ForcedToolChoiceWireTest {
     private void assertAnthropicToolChoice(String toolName, A2UiProviderType provider, boolean generate)
             throws Exception {
         try (CapturingServer server = new CapturingServer(ANTHROPIC_MESSAGE)) {
-            AnthropicApi api = AnthropicApi.builder().baseUrl(server.baseUrl()).apiKey("test-key").build();
-            AnthropicChatModel model = AnthropicChatModel.builder().anthropicApi(api).build();
+            AnthropicChatModel model =
+                    AnthropicChatModel.builder().anthropicClient(anthropicClient(server.baseUrl())).build();
             MockEnvironment environment =
                     new MockEnvironment()
                             .withProperty(
@@ -240,9 +300,11 @@ class ForcedToolChoiceWireTest {
                             .user("compose")
                             .toolCallbacks(generateTool())
                             .options(
-                                    generate
-                                            ? A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(provider)
-                                            : A2UiForcedToolChoiceFactory.forcedRenderA2UiToolChoice(provider));
+                                    forcedOptions(
+                                            generate
+                                                    ? A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(provider)
+                                                    : A2UiForcedToolChoiceFactory.forcedRenderA2UiToolChoice(
+                                                            provider)));
             String content = prompt.call().content();
 
             assertThat(content).contains("not call");
@@ -271,8 +333,9 @@ class ForcedToolChoiceWireTest {
                             .user("compose")
                             .toolCallbacks(generateTool())
                             .options(
-                                    A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(
-                                            A2UiProviderType.MISTRAL))
+                                    forcedOptions(
+                                            A2UiForcedToolChoiceFactory.forcedGenerateA2UiToolChoice(
+                                                    A2UiProviderType.MISTRAL)))
                             .call()
                             .content();
 
@@ -293,6 +356,38 @@ class ForcedToolChoiceWireTest {
                                 new A2UiDynamicComponentNormalizer(), new A2UiMessageValidator()),
                         A2UiCatalogRegistry.shared());
         return tools.buildGenerateA2UiToolCallback();
+    }
+
+    private static ChatOptions.Builder<?> forcedOptions(ChatOptions options) {
+        return options.mutate();
+    }
+
+    private static OpenAiChatModel openAiChatModel(String baseUrl) {
+        com.openai.client.OpenAIClient client = openAiClient(baseUrl);
+        return OpenAiChatModel.builder()
+                .openAiClient(client)
+                .openAiClientAsync(client.async())
+                .build();
+    }
+
+    private static com.openai.client.OpenAIClient openAiClient(String baseUrl) {
+        return new OpenAIClientImpl(
+                com.openai.core.ClientOptions.builder()
+                        .baseUrl(baseUrl)
+                        .apiKey("test-key")
+                        .httpClient(SpringAiOpenAiHttpClient.builder().build())
+                        .build());
+    }
+
+    private static com.anthropic.client.AnthropicClient anthropicClient(String baseUrl) {
+        AnthropicBackend backend =
+                AnthropicBackend.builder().baseUrl(baseUrl).apiKey("test-key").build();
+        return new AnthropicClientImpl(
+                ClientOptions.builder()
+                        .baseUrl(baseUrl)
+                        .httpClient(
+                                SpringAiAnthropicHttpClient.builder().backend(backend).build())
+                        .build());
     }
 
     private static DeterministicOptionsAdvisor advisor(

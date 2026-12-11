@@ -1,6 +1,6 @@
 # Boot 4.2 and Spring AI 2.1 upgrade
 
-Status: in flight. Spike only. The migration is not implemented.
+Status: implemented on `cursor/boot4-upgrade-pr1-b5a0` (PR 1). Merged `origin/main` after #76 and #77; spike sections below remain historical context from the plan doc landing on `main`.
 
 Branch for this plan: the docs PR that adds this file. Implementation branches start only after the owner answers the decisions below.
 

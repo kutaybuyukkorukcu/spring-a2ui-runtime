@@ -1,6 +1,8 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.integration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogContribution;
+import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiAction;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiEventName;
@@ -28,9 +30,10 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpEntity;
@@ -49,6 +52,7 @@ import static org.mockito.Mockito.when;
 
 @SpringBootTest(classes = A2UiFunctionIngressIntegrationTest.Config.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
+@AutoConfigureTestRestTemplate
 class A2UiFunctionIngressIntegrationTest {
 
     private static final String HOST = "https://example.com/catalogs/host/1.0";
@@ -262,6 +266,11 @@ class A2UiFunctionIngressIntegrationTest {
     @Configuration
     @EnableAutoConfiguration
     static class Config {
+
+        @Bean
+        ObjectMapper objectMapper() {
+            return new ObjectMapper().registerModule(new A2UiJacksonModule());
+        }
 
         @Bean
         ChatModel chatModel() {

@@ -9,6 +9,38 @@ Library **`3.0.0`** and newer continue the A2UI **v1.0** line. They break **`2.2
 
 ## [Unreleased]
 
+## [4.0.0] — unreleased
+
+Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0 wire, SSE event names, catalog validation, and dynamic compose forcing for OpenAI, Anthropic, and native Mistral stay as on **3.1.x**; this release is primarily a framework upgrade.
+
+### Host migration (breaking)
+
+- **Java 21** required (unchanged from 3.1.x).
+- **Spring Boot 4.2** and **Spring AI 2.1** on the classpath; replace Boot 3 test starters (`@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.*`, WebTestClient → `webtestclient`, `TestRestTemplate` → `resttestclient`).
+- **`ChatOptions.copy()`** removed upstream — policy code uses **`mutate()`**; hosts that wrap options the same way must follow Spring AI 2.1.
+- **Vertex AI Gemini chat** and **native Azure OpenAI chat** starters are not published on Spring AI 2.x — remove those dependencies. Use **OpenAI-compatible** clients for Azure or Gemini when you need forced `tool_choice`.
+- **Anthropic deterministic policy** no longer sets temperature, topP, or topK (Spring AI 2.1 drops them on the wire).
+- **`a2ui-runtime-core`** uses **networknt json-schema-validator 3.x** (`SchemaRegistry` / `Error`). Align with Spring Boot 4 / Spring AI’s transitive validator; do not pin 1.5.x over core.
+- **Host JSON is isolated from A2UI wire JSON** — Boot 4’s default Jackson 3 mapper handles host MVC; A2UI SSE and dynamic assemble use internal **`A2UiWireObjectMapper`** (Jackson 2 + `A2UiJacksonModule`). Do not rely on the runtime registering a global Jackson 2 `ObjectMapper` or reordering `HttpMessageConverter`s.
+- **OpenAI Responses API** (`spring.ai.openai.chat.api=responses`) uses flat `tool_choice` `{"type":"function","name":...}` via `OpenAiResponsesChatOptions`. Chat Completions keep the nested `function.name` shape.
+- Hand-built **`OpenAiChatModel`** beans must supply both sync and **async** OpenAI clients (`openAiClient` + `openAiClientAsync`) on Spring AI 2.1.
+
+### Added
+
+- **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.
+- **`A2UiHostJacksonIsolationIntegrationTest`** — host Jackson 3 stays default for MVC; `A2UiWireObjectMapper` owns SSE bytes; `done` frame is exactly `event:done` / `data:[DONE]`.
+- **`verification/host-validator-resolution`** — Boot 4 host classpath resolves validator **3.x** through Spring AI before `a2ui-runtime-core`.
+
+### Changed
+
+- Reactor **`revision`** is **`4.0.0-SNAPSHOT`**.
+- Core catalog validation migrates to **json-schema-validator 3.x** (`A2UiNetworkntSchemas` bridges Jackson 2 trees to tools.jackson for schema evaluation).
+- Web starter exposes qualified **`A2UiWireObjectMapper`** for SSE and dynamic assemble; stream returns `Flux<ServerSentEvent<String>>` with JSON string `data` lines.
+
+### Removed
+
+- `VertexAiGeminiChatOptionsCustomizer` and optional `spring-ai-vertex-ai-gemini` dependency.
+
 ## [3.1.0] — unreleased
 
 Minor release on the A2UI **v1.0** line: verification framework on the merge gate, parallel dynamic compose, live SSE lifecycle during hops, and stricter shipped-example guardrails. Wire and public API stay compatible with **`3.0.0`** except for new configuration properties and observability.

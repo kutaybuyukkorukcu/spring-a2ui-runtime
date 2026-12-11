@@ -7,15 +7,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SchemaValidatorsConfig;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
-import com.networknt.schema.regex.JoniRegularExpressionFactory;
-import com.networknt.schema.resource.ClasspathSchemaLoader;
+import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiPinnedV1EnvelopeSchema;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,11 +42,7 @@ public final class A2UiEmittedEnvelopeAssert {
             "callRendererFunction",
             "agentFunctionResponse");
 
-    private static final String CATALOG_ALIAS = "https://a2ui.org/specification/v1_0/catalog.json";
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final SchemaValidatorsConfig CONFIG = SchemaValidatorsConfig.builder()
-            .regularExpressionFactory(JoniRegularExpressionFactory.getInstance())
-            .build();
 
     private A2UiEmittedEnvelopeAssert() {
     }
@@ -119,8 +108,7 @@ public final class A2UiEmittedEnvelopeAssert {
             assertHostCatalogCallShape(node, where);
             return;
         }
-        Set<ValidationMessage> messages = schema().validate(node);
-        assertThat(messages)
+        assertThat(A2UiPinnedV1EnvelopeSchema.validateEnvelope(node))
                 .as("%s is not a valid agent_to_renderer envelope:%n%s", where, node)
                 .isEmpty();
     }
@@ -242,42 +230,5 @@ public final class A2UiEmittedEnvelopeAssert {
         return frames;
     }
 
-    private static JsonSchema schema() {
-        return SchemaHolder.SCHEMA;
-    }
-
-    private record SseFrame(String event, String data) {
-    }
-
-    private static final class SchemaHolder {
-        private static final JsonSchema SCHEMA = load();
-
-        private static JsonSchema load() {
-            try {
-                ObjectNode catalog = (ObjectNode) MAPPER.readTree(resource("META-INF/a2ui/v1/catalog.json"));
-                catalog.put("$id", CATALOG_ALIAS);
-                String catalogJson = MAPPER.writeValueAsString(catalog);
-                JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012, builder -> builder
-                        .schemaMappers(mappers -> mappers.mappings(
-                                iri -> iri.startsWith("https://a2ui.org/specification/v1_0/")
-                                        && !iri.contains("catalog.json"),
-                                iri -> "classpath:META-INF/a2ui/v1/"
-                                        + iri.substring("https://a2ui.org/specification/v1_0/".length())))
-                        .schemaLoaders(loaders -> loaders
-                                .add(new ClasspathSchemaLoader())
-                                .schemas(Map.of(CATALOG_ALIAS, catalogJson))));
-                return factory.getSchema(MAPPER.readTree(resource("META-INF/a2ui/v1/agent_to_renderer.json")), CONFIG);
-            } catch (IOException ex) {
-                throw new IllegalStateException("failed to load agent_to_renderer.json", ex);
-            }
-        }
-
-        private static InputStream resource(String path) {
-            InputStream in = A2UiEmittedEnvelopeAssert.class.getClassLoader().getResourceAsStream(path);
-            if (in == null) {
-                throw new IllegalStateException("missing resource " + path);
-            }
-            return in;
-        }
-    }
+    private record SseFrame(String event, String data) {}
 }

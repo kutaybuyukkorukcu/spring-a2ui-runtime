@@ -7,7 +7,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.surface.A2UiDynamicComponentNormalizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiPinnedV1EnvelopeSchema;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.Error;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
 import java.util.LinkedHashSet;
@@ -32,10 +32,10 @@ class ShowcaseCatalogContributionExampleTest {
     void buttonSiblingExampleShouldMatchPinnedSchemaBeforeNormalization() throws Exception {
         JsonNode array = parseComponentsArray(ShowcaseCatalogContribution.BUTTON_SIBLING_EXAMPLE);
         JsonNode envelope = A2UiPinnedV1EnvelopeSchema.updateComponentsEnvelope("main", array);
-        Set<ValidationMessage> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
+        List<Error> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
         assertThat(errors)
                 .as("showcase few-shot raw schema errors: %s", errors.stream()
-                        .map(ValidationMessage::getMessage)
+                        .map(Error::getMessage)
                         .collect(Collectors.joining("; ")))
                 .isEmpty();
     }

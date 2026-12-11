@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiEnvelopeException;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiErrorResponse;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiRendererToAgentParser;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 public class A2UiActionController {
 
@@ -25,22 +28,28 @@ public class A2UiActionController {
 
     private final A2UiActionService actionService;
     private final RequestCorrelationService requestCorrelationService;
+    private final A2UiWireObjectMapper wireObjectMapper;
 
-    public A2UiActionController(A2UiActionService actionService, RequestCorrelationService requestCorrelationService) {
+    public A2UiActionController(
+            A2UiActionService actionService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWireObjectMapper wireObjectMapper) {
         this.actionService = actionService;
         this.requestCorrelationService = requestCorrelationService;
+        this.wireObjectMapper = wireObjectMapper;
     }
 
     @PostMapping(ACTIONS_PATH)
     public ResponseEntity<?> handleClientEvent(
             @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false) String requestIdHeader,
             @RequestHeader(value = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
-            @RequestBody JsonNode payload) {
+            @RequestBody Map<String, Object> payload) {
         String requestId = requestCorrelationService.resolveRequestId(requestIdHeader);
 
         try {
+            JsonNode json = wireObjectMapper.valueToTree(payload);
             A2UiIngressResult result = actionService.handle(
-                    A2UiRendererToAgentParser.parse(payload), requestId, idempotencyKey);
+                    A2UiRendererToAgentParser.parse(json), requestId, idempotencyKey);
             return ResponseEntity.status(result.status())
                     .header(RequestCorrelationService.REQUEST_ID_HEADER, requestId)
                     .body(result.body());

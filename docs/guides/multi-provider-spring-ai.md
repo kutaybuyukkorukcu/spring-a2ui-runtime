@@ -8,10 +8,11 @@ Getting started stays OpenAI-default: [Getting started](getting-started.md).
 
 ## What the runtime already does
 
-Provider-aware chat option customizers exist for OpenAI, Anthropic, and Vertex
-AI Gemini (classpath-conditional in `a2ui-runtime-spring-starter`). Deterministic
-temperature / top-p / etc. are applied via advisors when enabled. That apply
-keeps a forced tool choice already set on the request options.
+Provider-aware chat option customizers exist for OpenAI and Anthropic
+(classpath-conditional in `a2ui-runtime-spring-starter`). Deterministic model and
+token limits are applied via advisors when enabled; Anthropic no longer copies
+temperature / top-p / top-k on Spring AI 2.1. Policy apply preserves tool
+callbacks on provider options when the upstream stack attaches them.
 
 Dynamic compose still forces one-shot `generateA2Ui` / `renderA2Ui`
 (`returnDirect`). The active provider comes from the configured chat model
@@ -23,21 +24,21 @@ If the active provider cannot force the tool, the stream emits SSE
 `event: error` with `TOOL_CHOICE_UNAVAILABLE`. The runtime does not continue
 with empty `ChatOptions`. Getting started stays OpenAI.
 
-Checked against Spring AI **`1.1.8`** source (tag `v1.1.8`), the BOM in the root `pom.xml`. The runtime parent stays Spring Boot **3.4.1**. Spring AI 1.1.8 is the newest 1.1 GA. Spring builds that line with Boot 3.5.x; this repo already ran 1.1.0-M2 (itself built against Boot 3.5.6) on Boot 3.4.1, and 1.1.8 stays in that arrangement. Spring AI 2.x needs Boot 4 and is not taken.
+Checked against Spring AI **`2.1.0`** and Spring Boot **`4.2.0`** (BOM in the root `pom.xml`, reactor **`4.0.0-SNAPSHOT`**). Java **21**. Named Google GenAI forcing is planned as a follow-up PR on this line.
 
 ## Forced tool choice
 
 | Provider | Dynamic force | What goes on the wire |
 |----------|---------------|------------------------|
-| OpenAI | Forced | Named `tool_choice` function (`generateA2Ui` or `renderA2Ui`). Golden path. Spring AI 1.1.8 names the helper `ToolChoiceBuilder.function`. |
+| OpenAI | Forced | Named `tool_choice` function JSON (`generateA2Ui` or `renderA2Ui`). Golden path. |
 | OpenAI-compatible servers (Groq, Kimi / Moonshot, DeepSeek, Mistral, Ollama, vLLM, Azure OpenAI through the OpenAI client) | Forced, same OpenAI path | Same `tool_choice` body. The call works only when **that server honors `tool_choice`**. Open models such as Kimi do not get a separate client. |
-| Anthropic (direct) | Forced | `AnthropicChatOptions.toolChoice` is `AnthropicApi.ToolChoiceTool`: `tool_choice` `{"type":"tool","name":"generateA2Ui"}` or `renderA2Ui`. The chat model merges that field onto the Messages request. |
-| Mistral native (`spring-ai-mistral-ai`) | Forced | Spring AI 1.1.8 exposes `tool_choice` as `auto` / `any` / `none`, not a function name. Each hop registers one tool, so the runtime sends `any`. |
-| Vertex AI Gemini | Fail-closed | `VertexAiGeminiChatOptions` in 1.1.8 has tool callbacks and no function-calling mode or allowed-function name. No Spring AI release on the Boot 3 line adds one. Spring AI 2.0.2 removes the Vertex Gemini chat module (embeddings remain) and that release requires Boot 4. |
-| Google GenAI | Fail-closed | `GoogleGenAiChatOptions` in 1.1.8 has tool callbacks and no function-calling mode. Spring AI 2.0.2 adds `ToolChoice` mode `ANY` plus `allowedFunctionNames`, mapped to `toolConfig.functionCallingConfig`. That release requires Boot 4, which this runtime does not take. Interim: Google documents an OpenAI-compatible chat completions base URL, `https://generativelanguage.googleapis.com/v1beta/openai/`, including function calling. Their sample sends `tool_choice` `auto`. Use the OpenAI client against that base URL when that server honors the named `tool_choice` this runtime sends. |
-| AWS Bedrock Converse | Fail-closed | `BedrockChatOptions` has no tool choice in 1.1.8 or in 2.0.2. `BedrockProxyChatModel` builds Converse `ToolConfiguration` from tool definitions only (`tools`, no `toolChoice`). |
-| Azure OpenAI native starter (`spring-ai-azure-openai`) | Fail-closed | `AzureOpenAiChatOptions` in 1.1.8 has no tool choice. Spring AI 2.0.2 removes the native Azure OpenAI chat module. Use the OpenAI-compatible client (row above) when Azure should force. |
-| Ollama native (`spring-ai-ollama`) | Fail-closed | `OllamaChatOptions` has no tool choice in 1.1.8 or in 2.0.2. Use Ollama's OpenAI-compatible endpoint on the OpenAI path when the server honors `tool_choice`. |
+| Anthropic (direct) | Forced | `tool_choice` `{"type":"tool","name":"generateA2Ui"}` or `renderA2Ui` on the Messages API. |
+| Mistral native (`spring-ai-mistral-ai`) | Forced | `tool_choice` `any` when a single tool is registered on the hop. |
+| Vertex AI Gemini chat | Removed | Spring AI 2.x does not publish a Vertex Gemini **chat** module (embeddings remain). Use the OpenAI-compatible Gemini base URL with the OpenAI client when you need forced `tool_choice`. |
+| Google GenAI | Fail-closed (named force in PR 2) | Spring AI 2.1 exposes tool choice modes; this runtime’s named GenAI mapping ships in a follow-up PR. Until then, use the OpenAI-compatible Gemini URL on the OpenAI path when it honors `tool_choice`. |
+| AWS Bedrock Converse | Fail-closed | `BedrockChatOptions` still has no tool choice in 2.1.0. |
+| Azure OpenAI native chat starter | Removed | Use the OpenAI-compatible Azure endpoint with the OpenAI client. |
+| Ollama native (`spring-ai-ollama`) | Fail-closed | Use Ollama's OpenAI-compatible endpoint on the OpenAI path when the server honors `tool_choice`. |
 
 Template mode and host `assemble` do not force these tools. They stay available
 when dynamic compose fail-closes.

@@ -1,6 +1,6 @@
 # Backlog
 
-Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** (PR #74) → **`3.1.0` release prep** (this PR) → **Later** (facts hop → Spring AI 2.x / Boot 4 → progressive rendering; residual).
+Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4 / Spring AI 2.1** (PR 1 of [boot4-upgrade plan](docs/plans/boot4-upgrade.md)) → **`4.0.0` release** → **Later** (Google GenAI named forcing → facts hop → progressive rendering; residual).
 
 ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md)
 
@@ -41,14 +41,15 @@ Stream-only `POST /a2ui/surface/stream`, `POST /a2ui/actions`, catalog routes. F
 
 ### Dynamic tool forcing (shipped / paused)
 
-On Spring AI **1.1.8** / Boot **3.4.1**:
+On Spring AI **2.1.0** / Boot **4.2.0** ( **`4.0.0-SNAPSHOT`** on `main`):
 
 | Provider | Status |
 |----------|--------|
 | OpenAI (+ OpenAI-compatible, e.g. Groq) | ✅ named `tool_choice` |
 | Anthropic | ✅ named `tool_choice` |
 | Native Mistral | ✅ `any` |
-| Vertex Gemini, Google GenAI, Bedrock Converse, native Azure OpenAI, native Ollama | ⏸ `TOOL_CHOICE_UNAVAILABLE` until Boot 4 line |
+| Vertex Gemini chat, native Azure OpenAI chat | ❌ module removed — use OpenAI-compatible client |
+| Google GenAI, Bedrock Converse, native Ollama | ⏸ `TOOL_CHOICE_UNAVAILABLE` (named GenAI forcing is PR 2) |
 
 Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
 
@@ -89,6 +90,7 @@ With `createSurface.sendDataModel: true`, v1.0 expects `a2uiRendererDataModel` i
 
 ### Other explore / non-goals
 
+- **Native structured output** — evaluate Spring AI `outputSchema` / OpenAI `text.format` json_schema as an alternative to forced tool choice; check catalog schema size vs strict-mode limits per provider.
 - **Provider prompt cache** — only where `ChatOptions` already supports it; no new provider layer.
 - **Multi-surface session handoff** — docs patterns only unless demand proves runtime need.
 - **Foreign-client bridge / A2A / MCP as identity** — not planned; native SSE stays the pipe.

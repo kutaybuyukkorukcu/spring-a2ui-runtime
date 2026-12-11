@@ -5,7 +5,6 @@ import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 
-import java.lang.reflect.Method;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -21,9 +20,9 @@ public class GenericChatOptionsCustomizer implements A2UiChatOptionsCustomizer {
         if (incomingOptions == null || isDefaultChatOptions(incomingOptions)) {
             return buildDefaultChatOptions(incomingOptions, policy);
         }
-        ChatOptions copiedOptions = Objects.requireNonNull(incomingOptions.copy());
-        applyPolicy(copiedOptions, policy);
-        return copiedOptions;
+        ChatOptions.Builder builder = incomingOptions.mutate();
+        applyPolicy(builder, policy);
+        return Objects.requireNonNull(builder.build());
     }
 
     private @NonNull ChatOptions buildDefaultChatOptions(@Nullable ChatOptions incomingOptions, @NonNull A2UiGenerationPolicy policy) {
@@ -48,13 +47,6 @@ public class GenericChatOptionsCustomizer implements A2UiChatOptionsCustomizer {
         applyIfPresent(policy.getMaxTokens(), builder::maxTokens);
     }
 
-    private void applyPolicy(ChatOptions copiedOptions, @NonNull A2UiGenerationPolicy policy) {
-        applyTextIfPresent(policy.getModel(), value -> setIfPresent(copiedOptions, "setModel", String.class, value));
-        applyIfPresent(policy.getTemperature(), value -> setIfPresent(copiedOptions, "setTemperature", Double.class, value));
-        applyIfPresent(policy.getTopP(), value -> setIfPresent(copiedOptions, "setTopP", Double.class, value));
-        applyIfPresent(policy.getMaxTokens(), value -> setIfPresent(copiedOptions, "setMaxTokens", Integer.class, value));
-    }
-
     private void applyTextIfPresent(@Nullable String value, Consumer<String> applier) {
         if (StringUtils.hasText(value)) {
             applier.accept(Objects.requireNonNull(value));
@@ -69,19 +61,5 @@ public class GenericChatOptionsCustomizer implements A2UiChatOptionsCustomizer {
 
     private boolean isDefaultChatOptions(@NonNull ChatOptions incomingOptions) {
         return incomingOptions.getClass().getSimpleName().contains("DefaultChatOptions");
-    }
-
-    private <T> void setIfPresent(Object target, String methodName, Class<T> parameterType, @Nullable T value) {
-        if (value == null) return;
-        try {
-            Method method = target.getClass().getMethod(methodName, parameterType);
-            method.invoke(target, value);
-        } catch (NoSuchMethodException ex) {
-            throw new IllegalStateException(
-                    "Failed to apply deterministic option " + methodName + " on " + target.getClass().getName(),
-                    ex);
-        } catch (ReflectiveOperationException ex) {
-            throw new IllegalStateException("Failed to apply deterministic option " + methodName + " on " + target.getClass().getName(), ex);
-        }
     }
 }

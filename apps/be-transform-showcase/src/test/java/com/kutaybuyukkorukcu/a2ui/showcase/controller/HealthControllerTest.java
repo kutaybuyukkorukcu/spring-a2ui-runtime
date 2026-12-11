@@ -3,7 +3,7 @@ package com.kutaybuyukkorukcu.a2ui.showcase.controller;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,7 +28,7 @@ class HealthControllerTest {
         mockMvc.perform(get("/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("healthy"))
-                .andExpect(jsonPath("$.version").value("3.1.0-SNAPSHOT"))
+                .andExpect(jsonPath("$.version").value("4.0.0-SNAPSHOT"))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
@@ -38,7 +38,7 @@ class HealthControllerTest {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("payments-api workspace"))
-                .andExpect(jsonPath("$.version").value("3.1.0-SNAPSHOT"))
+                .andExpect(jsonPath("$.version").value("4.0.0-SNAPSHOT"))
                 .andExpect(jsonPath("$.endpoints.surfaceStream").exists())
                 .andExpect(jsonPath("$.endpoints.actions").exists())
                 .andExpect(jsonPath("$.endpoints.catalog").exists())

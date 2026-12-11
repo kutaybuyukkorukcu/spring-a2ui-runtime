@@ -3,7 +3,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.verification;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiPinnedV1EnvelopeSchema;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.Error;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ class ShippedModelResponsesRawV1SchemaTest {
     private static void assertRenderPayload(ModelResponseFixture.RenderPayload payload, String where) throws Exception {
         JsonNode components = MAPPER.valueToTree(payload.components());
         JsonNode envelope = A2UiPinnedV1EnvelopeSchema.updateComponentsEnvelope(payload.surfaceId(), components);
-        Set<ValidationMessage> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
+        List<Error> errors = A2UiPinnedV1EnvelopeSchema.validateEnvelope(envelope);
         assertThat(errors).as("raw v1.0 schema (%s):%n%s", where, envelope).isEmpty();
     }
 }

@@ -2,6 +2,8 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.autoconfigure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireHttpMessageConverter;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.A2UiProviderResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
@@ -51,6 +53,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
@@ -60,6 +64,23 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "a2ui.web", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(A2UiWebProperties.class)
 public class A2UiWebAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public A2UiWireObjectMapper a2UiWireObjectMapper() {
+        return new A2UiWireObjectMapper();
+    }
+
+    @Bean
+    public WebMvcConfigurer a2UiWireHttpMessageConverterConfigurer(A2UiWireObjectMapper wireObjectMapper) {
+        A2UiWireHttpMessageConverter converter = new A2UiWireHttpMessageConverter(wireObjectMapper);
+        return new WebMvcConfigurer() {
+            @Override
+            public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+                converters.addFirst(converter);
+            }
+        };
+    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -136,14 +157,14 @@ public class A2UiWebAutoConfiguration {
     public A2UiDynamicAssemblyService a2UiDynamicAssemblyService(
             A2UiDynamicComponentNormalizer componentNormalizer,
             A2UiMessageValidator messageValidator,
-            ObjectMapper objectMapper,
+            A2UiWireObjectMapper wireObjectMapper,
             ObjectProvider<A2UiActionAllowList> actionAllowList,
             A2UiSurfacePolicy surfacePolicy,
             A2UiRuntimeMetrics runtimeMetrics) {
         return new A2UiDynamicAssemblyService(
                 componentNormalizer,
                 messageValidator,
-                objectMapper,
+                wireObjectMapper,
                 () -> actionAllowList.getIfAvailable(A2UiActionAllowList::empty),
                 surfacePolicy,
                 runtimeMetrics);
@@ -394,8 +415,22 @@ public class A2UiWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "a2ui.web.stream", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public A2UiStreamController a2UiStreamController(A2UiSurfaceService surfaceService, RequestCorrelationService requestCorrelationService, A2UiWebProperties properties, A2UiRuntimeMetrics runtimeMetrics, ObjectMapper objectMapper, A2UiRequestCatalogNegotiator catalogNegotiator, A2UiRendererCallGuard rendererCallGuard) {
-        return new A2UiStreamController(surfaceService, requestCorrelationService, properties, runtimeMetrics, objectMapper, catalogNegotiator, rendererCallGuard);
+    public A2UiStreamController a2UiStreamController(
+            A2UiSurfaceService surfaceService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWebProperties properties,
+            A2UiRuntimeMetrics runtimeMetrics,
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiRequestCatalogNegotiator catalogNegotiator,
+            A2UiRendererCallGuard rendererCallGuard) {
+        return new A2UiStreamController(
+                surfaceService,
+                requestCorrelationService,
+                properties,
+                runtimeMetrics,
+                wireObjectMapper,
+                catalogNegotiator,
+                rendererCallGuard);
     }
 
     @Bean
@@ -408,7 +443,10 @@ public class A2UiWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "a2ui.web.actions", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public A2UiActionController a2UiActionController(A2UiActionService actionService, RequestCorrelationService requestCorrelationService) {
-        return new A2UiActionController(actionService, requestCorrelationService);
+    public A2UiActionController a2UiActionController(
+            A2UiActionService actionService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWireObjectMapper wireObjectMapper) {
+        return new A2UiActionController(actionService, requestCorrelationService, wireObjectMapper);
     }
 }

@@ -165,6 +165,15 @@ public final class A2UiForcedToolChoiceFactory {
                     "ChatOptions type " + match.className() + " does not expose a forced tool choice");
         }
         if (provider == A2UiProviderType.OPENAI) {
+            if (openAiResponsesApiActive(toolName)) {
+                if (!classPresent("org.springframework.ai.openai.responses.OpenAiResponsesChatOptions")) {
+                    throw failClosed(
+                            toolName,
+                            provider,
+                            "Responses API is configured but OpenAiResponsesChatOptions is not on the classpath");
+                }
+                return OpenAiResponsesForcedToolChoice.create(toolName);
+            }
             return OpenAiForcedToolChoice.create(toolName);
         }
         if (provider == A2UiProviderType.ANTHROPIC) {
@@ -202,6 +211,20 @@ public final class A2UiForcedToolChoiceFactory {
                 Map.of("toolName", toolName, "provider", reported.name(), "reason", detail));
     }
 
+    private static boolean openAiResponsesApiActive(String toolName) {
+        String api = System.getProperty("spring.ai.openai.chat.api");
+        if (api == null || api.isBlank()) {
+            return false;
+        }
+        if ("responses".equalsIgnoreCase(api)) {
+            return true;
+        }
+        if ("chat".equalsIgnoreCase(api) || "completions".equalsIgnoreCase(api)) {
+            return false;
+        }
+        throw failClosed(toolName, A2UiProviderType.OPENAI, "unknown spring.ai.openai.chat.api value: " + api);
+    }
+
     private static boolean classPresent(String className) {
         try {
             Class.forName(className, false, classLoader());
@@ -221,31 +244,45 @@ public final class A2UiForcedToolChoiceFactory {
 
     private record ProviderOptions(A2UiProviderType type, String className, boolean canForce) {}
 
+    private static final class OpenAiResponsesForcedToolChoice {
+
+        private OpenAiResponsesForcedToolChoice() {}
+
+        static ChatOptions create(String toolName) throws ReflectiveOperationException {
+            ClassLoader loader = classLoader();
+            Class<?> optionsClass =
+                    Class.forName(
+                            "org.springframework.ai.openai.responses.OpenAiResponsesChatOptions", true, loader);
+            String toolChoiceJson = "{\"type\":\"function\",\"name\":\"" + toolName + "\"}";
+            Object builder = optionsClass.getMethod("builder").invoke(null);
+            Class<?> builderClass = builder.getClass();
+            builderClass.getMethod("toolChoice", Object.class).invoke(builder, toolChoiceJson);
+            return (ChatOptions) builderClass.getMethod("build").invoke(builder);
+        }
+    }
+
     private static final class OpenAiForcedToolChoice {
 
         private OpenAiForcedToolChoice() {}
 
         static ChatOptions create(String toolName) throws ReflectiveOperationException {
             ClassLoader loader = classLoader();
-            Class<?> toolChoiceBuilderClass =
-                    Class.forName(
-                            "org.springframework.ai.openai.api.OpenAiApi$ChatCompletionRequest$ToolChoiceBuilder",
-                            true,
-                            loader);
             Class<?> openAiOptionsClass =
                     Class.forName("org.springframework.ai.openai.OpenAiChatOptions", true, loader);
-            Object toolChoice =
-                    toolChoiceBuilderClass.getMethod("function", String.class).invoke(null, toolName);
+            String toolChoiceJson =
+                    "{\"type\":\"function\",\"function\":{\"name\":\""
+                            + toolName
+                            + "\"}}";
             Object builder = openAiOptionsClass.getMethod("builder").invoke(null);
             Class<?> builderClass = builder.getClass();
-            builderClass.getMethod("toolChoice", Object.class).invoke(builder, toolChoice);
+            builderClass.getMethod("toolChoice", Object.class).invoke(builder, toolChoiceJson);
             return (ChatOptions) builderClass.getMethod("build").invoke(builder);
         }
     }
 
     /**
-      * Spring AI 1.1.8 {@code AnthropicApi.ToolChoiceTool} is {@code {"type":"tool","name":...}}.
-      * The Anthropic chat model merges that field onto the Messages request.
+      * Spring AI 2.1 {@code com.anthropic.models.messages.ToolChoice} named-tool shape is
+      * {@code {"type":"tool","name":...}} on the Messages request.
       */
     private static final class AnthropicForcedToolChoice {
 
@@ -253,18 +290,16 @@ public final class A2UiForcedToolChoiceFactory {
 
         static ChatOptions create(String toolName) throws ReflectiveOperationException {
             ClassLoader loader = classLoader();
-            Class<?> toolChoiceType =
-                    Class.forName(
-                            "org.springframework.ai.anthropic.api.AnthropicApi$ToolChoice", true, loader);
-            Class<?> namedToolChoice =
-                    Class.forName(
-                            "org.springframework.ai.anthropic.api.AnthropicApi$ToolChoiceTool", true, loader);
+            Class<?> toolChoiceClass =
+                    Class.forName("com.anthropic.models.messages.ToolChoice", true, loader);
             Class<?> optionsClass =
                     Class.forName("org.springframework.ai.anthropic.AnthropicChatOptions", true, loader);
-            Object toolChoice = namedToolChoice.getConstructor(String.class).newInstance(toolName);
+            Object companion = toolChoiceClass.getField("Companion").get(null);
+            Object toolChoice =
+                    companion.getClass().getMethod("ofTool", String.class).invoke(companion, toolName);
             Object builder = optionsClass.getMethod("builder").invoke(null);
             Class<?> builderClass = builder.getClass();
-            builderClass.getMethod("toolChoice", toolChoiceType).invoke(builder, toolChoice);
+            builderClass.getMethod("toolChoice", toolChoiceClass).invoke(builder, toolChoice);
             return (ChatOptions) builderClass.getMethod("build").invoke(builder);
         }
     }

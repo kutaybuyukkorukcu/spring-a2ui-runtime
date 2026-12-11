@@ -16,12 +16,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import com.anthropic.backends.AnthropicBackend;
+import com.anthropic.client.AnthropicClientImpl;
+import com.anthropic.core.ClientOptions;
 import org.springframework.ai.anthropic.AnthropicChatModel;
-import org.springframework.ai.anthropic.api.AnthropicApi;
+import org.springframework.ai.anthropic.http.okhttp.SpringAiAnthropicHttpClient;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -164,8 +167,20 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
         @Bean
         ChatClient.Builder chatClientBuilder() {
             String baseUrl = "http://127.0.0.1:" + SERVER.getAddress().getPort();
-            AnthropicApi api = AnthropicApi.builder().baseUrl(baseUrl).apiKey("test-key").build();
-            AnthropicChatModel model = AnthropicChatModel.builder().anthropicApi(api).build();
+            AnthropicBackend backend =
+                    AnthropicBackend.builder().baseUrl(baseUrl).apiKey("test-key").build();
+            AnthropicChatModel model =
+                    AnthropicChatModel.builder()
+                            .anthropicClient(
+                                    new AnthropicClientImpl(
+                                            ClientOptions.builder()
+                                                    .baseUrl(baseUrl)
+                                                    .httpClient(
+                                                            SpringAiAnthropicHttpClient.builder()
+                                                                    .backend(backend)
+                                                                    .build())
+                                                    .build()))
+                            .build();
             return ChatClient.builder(model);
         }
 

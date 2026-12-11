@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiValidationException;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
@@ -38,42 +39,46 @@ public class A2UiStreamController {
     private final RequestCorrelationService requestCorrelationService;
     private final A2UiWebProperties webProperties;
     private final A2UiRuntimeMetrics runtimeMetrics;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper wireObjectMapper;
     private final A2UiRequestCatalogNegotiator catalogNegotiator;
     private final A2UiRendererCallGuard rendererCallGuard;
 
-    public A2UiStreamController(A2UiSurfaceService surfaceService,
-                                RequestCorrelationService requestCorrelationService,
-                                A2UiWebProperties webProperties,
-                                A2UiRuntimeMetrics runtimeMetrics,
-                                ObjectMapper objectMapper,
-                                A2UiRequestCatalogNegotiator catalogNegotiator,
-                                A2UiRendererCallGuard rendererCallGuard) {
+    public A2UiStreamController(
+            A2UiSurfaceService surfaceService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWebProperties webProperties,
+            A2UiRuntimeMetrics runtimeMetrics,
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiRequestCatalogNegotiator catalogNegotiator,
+            A2UiRendererCallGuard rendererCallGuard) {
         this.surfaceService = surfaceService;
         this.requestCorrelationService = requestCorrelationService;
         this.webProperties = webProperties;
         this.runtimeMetrics = runtimeMetrics;
-        this.objectMapper = objectMapper;
+        this.wireObjectMapper = wireObjectMapper;
         this.catalogNegotiator = catalogNegotiator;
         this.rendererCallGuard = rendererCallGuard;
     }
 
     @PostMapping(value = STREAM_PATH, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> streamSurface(
-            @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false) String requestIdHeader,
+            @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false)
+                    String requestIdHeader,
             @RequestBody A2UiSurfaceRequest request) {
         String requestId = requestCorrelationService.resolveRequestId(requestIdHeader);
         AtomicBoolean failed = new AtomicBoolean(false);
 
         return Flux.defer(() -> {
-            String catalogId = catalogNegotiator.negotiate(request);
-            A2UiRendererCallGuard.Batch rendererCalls = rendererCallGuard == null ? null : rendererCallGuard.batch();
-            return surfaceService.stream(request, requestId, catalogId)
-                    .map(event -> prepareRendererCall(rendererCalls, event));
-        })
+                    String catalogId = catalogNegotiator.negotiate(request);
+                    A2UiRendererCallGuard.Batch rendererCalls =
+                            rendererCallGuard == null ? null : rendererCallGuard.batch();
+                    return surfaceService
+                            .stream(request, requestId, catalogId)
+                            .map(event -> prepareRendererCall(rendererCalls, event));
+                })
                 .map(outgoing -> {
                     try {
-                        return A2UiSseEventMapper.toSse(outgoing, objectMapper);
+                        return A2UiSseEventMapper.toSse(outgoing, wireObjectMapper);
                     } catch (Exception e) {
                         LOGGER.error("Failed to serialize streaming runtime event", e);
                         return ServerSentEvent.<String>builder()
@@ -90,7 +95,8 @@ public class A2UiStreamController {
                 .onErrorResume(A2UiValidationException.class, ex -> {
                     failed.set(true);
                     runtimeMetrics.recordTransformFailure("stream", SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
-                    return lifecycleAwareErrorFlux(requestId, SurfaceErrorCodes.A2UI_VALIDATION_FAILED, ex.getMessage());
+                    return lifecycleAwareErrorFlux(
+                            requestId, SurfaceErrorCodes.A2UI_VALIDATION_FAILED, ex.getMessage());
                 })
                 .onErrorResume(Exception.class, ex -> {
                     failed.set(true);
@@ -112,7 +118,8 @@ public class A2UiStreamController {
                 });
     }
 
-    private static A2UiRuntimeEvent prepareRendererCall(A2UiRendererCallGuard.Batch rendererCalls, A2UiRuntimeEvent event) {
+    private static A2UiRuntimeEvent prepareRendererCall(
+            A2UiRendererCallGuard.Batch rendererCalls, A2UiRuntimeEvent event) {
         if (rendererCalls == null || !(event instanceof A2UiRuntimeEvent.Surface surface)) {
             return event;
         }
@@ -120,7 +127,8 @@ public class A2UiStreamController {
         return prepared == surface.message() ? event : new A2UiRuntimeEvent.Surface(prepared);
     }
 
-    private Flux<ServerSentEvent<String>> lifecycleAwareErrorFlux(String requestId, String errorCode, String message) {
+    private Flux<ServerSentEvent<String>> lifecycleAwareErrorFlux(
+            String requestId, String errorCode, String message) {
         Flux<ServerSentEvent<String>> errorEvent = Flux.just(ServerSentEvent.<String>builder()
                 .event("error")
                 .data(errorEventData(message, errorCode))
@@ -132,8 +140,7 @@ public class A2UiStreamController {
 
         try {
             ServerSentEvent<String> runError = A2UiSseEventMapper.toSse(
-                    new A2UiRuntimeEvent.RunError(requestId, errorCode, message),
-                    objectMapper);
+                    new A2UiRuntimeEvent.RunError(requestId, errorCode, message), wireObjectMapper);
             return Flux.just(runError).concatWith(errorEvent);
         } catch (Exception serializationError) {
             LOGGER.warn("Failed to serialize runError event", serializationError);
@@ -146,7 +153,7 @@ public class A2UiStreamController {
         payload.put("error", message == null ? "" : message);
         payload.put("errorCode", errorCode == null ? "" : errorCode);
         try {
-            return objectMapper.writeValueAsString(payload);
+            return wireObjectMapper.writeValueAsString(payload);
         } catch (Exception e) {
             LOGGER.error("Failed to serialize SSE error payload", e);
             return "{\"error\":\"Serialization failed\",\"errorCode\":\"SERIALIZATION_FAILED\"}";
