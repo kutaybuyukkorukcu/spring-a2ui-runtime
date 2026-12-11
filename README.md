@@ -10,6 +10,33 @@ A Spring Boot runtime for reliable, deterministic UI from model output. [A2UI](h
 
 You keep the design system and the frontend. The runtime owns compose, validate, stream, fail-fast, and actions. A surface is a process step or a page slot in a product you already ship. Identity: [ADR 002](docs/adr/002-in-product-surfaces.md).
 
+## Try it in 5 minutes
+
+No API key required — the showcase **keyless** profile returns one fixed, catalog-validated A2UI v1.0 surface.
+
+```shell
+git clone https://github.com/kutaybuyukkorukcu/spring-a2ui-runtime.git
+cd spring-a2ui-runtime
+mvn -pl apps/be-transform-showcase -am -DskipTests -B -ntp package && \
+java -jar apps/be-transform-showcase/target/a2ui-showcase-host-*.jar \
+  --spring.profiles.active=keyless
+```
+
+In another terminal, stream a surface (port **5001**):
+
+```shell
+curl -N -X POST http://localhost:5001/a2ui/surface/stream \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: text/event-stream' \
+  -d '{"content":"Show the keyless surface","a2uiClientCapabilities":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}'
+```
+
+You should see SSE events `createSurface`, `updateComponents`, text **Keyless showcase**, then `done` (v1.0 envelopes; no `event:error`). Optional UI: [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) on port 3000 pointed at `http://localhost:5001`.
+
+To call a real model, drop the profile flag and set `OPENAI_API_KEY` (or your Spring AI provider). Details: [Getting started](docs/guides/getting-started.md).
+
+Wire the starter into **your** app with your own catalog: [Mixed flow in your Spring Boot app](docs/guides/mixed-flow-in-your-app.md).
+
 ## Status
 
 Library **`3.1.0`** is the current A2UI **v1.0** line (`3.1.0-SNAPSHOT` on `main` until the owner tags Central). **`3.0.0`** remains the last published Central release until then. The line breaks **`2.2.x`** (A2UI v0.9.1). **`1.1.x`** stays the v0.8 Legacy patch line. See [Migrating to v1.0](docs/guides/migrating-to-v1.0.md).
@@ -127,6 +154,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for layout, PR expectations, and formatti
 
 * [Runtime positioning](docs/platform.md) — what we are, catalog ownership, roadmap  
 * [Getting started](docs/guides/getting-started.md)  
+* [Mixed flow in your Spring Boot app](docs/guides/mixed-flow-in-your-app.md) — catalog, assemble vs compose, checkout rule  
 * [Golden-path cookbook](docs/guides/golden-path-cookbook.md) — product loop  
 * [Ops and diagnostics](docs/guides/ops-and-diagnostics.md) · [Multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md)  
 * [Action round-trip](docs/guides/action-round-trip.md) · [Flow recompose](docs/guides/flow-recompose.md) · [FE binding](docs/guides/fe-design-system-binding.md)  

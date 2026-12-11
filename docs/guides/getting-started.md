@@ -189,6 +189,7 @@ Then open the frontend demo or hit the curl example above against
 
 ## Next reading
 
+* [Mixed flow in your Spring Boot app](mixed-flow-in-your-app.md) — catalog registration, assemble vs compose, checkout rule  
 * [Golden-path cookbook](golden-path-cookbook.md) — stream → action → host ack  
 * [Ops and diagnostics](ops-and-diagnostics.md)  
 * [Multi-provider Spring AI](multi-provider-spring-ai.md)  
