@@ -89,7 +89,9 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 8. **A2UI v1.0 actions / functions** ✅ — event vs function, identity, idempotency, routing observability. Library **`3.0.0`**. [Migrating to v1.0](guides/migrating-to-v1.0.md). [ADR 004](adr/004-action-and-function-identity.md)  
 9. **Verification framework** ✅ — merge gate and deterministic layers. Library **`3.1.0`**. [ADR 005](adr/005-verification-framework.md)  
 10. **Parallel two-hop dynamic compose** ✅ — bounded planner overlap, live SSE lifecycle, hop timers. Library **`3.1.0`**. [ADR 001](adr/001-streaming-surface-generation.md)  
-11. **Later (residual)** — host compose tools (facts hop), progressive rendering. Prompt-first generation and the OpenAI / Anthropic / Google GenAI scope are [ADR 006](adr/006-prompt-first-generation.md). **Not** “invent catalogs for hosts”
+11. **Boot 4.2, Spring AI 2.1, prompt-first** ✅. Library **`4.0.0-SNAPSHOT`**. [ADR 006](adr/006-prompt-first-generation.md). Explicit providers are OpenAI, Anthropic, and Google GenAI.
+12. **Progressive rendering**, in flight. [ADR 007](adr/007-progressive-rendering.md). The code on `main` still emits the full surface after `generate` returns.
+13. **`4.0.0` release**, then post-`4.0.0` `a2ui-agent-starter` for a turnkey host-tool facts hop. Core stays a UI runtime. The runtime does not invent catalogs for hosts.
 
 ## Where to go next
 
@@ -110,5 +112,5 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 - [ADR 001](adr/001-streaming-surface-generation.md) — stream-only, fail-fast, template + dynamic mechanisms  
 - [ADR 002](adr/002-in-product-surfaces.md) — in-product surfaces; when to compose vs assemble  
 - [ADR 003](adr/003-catalog-scoped-fail-fast.md) — catalog-scoped fail-fast, one compose module  
-- [`BACKLOG.md`](../BACKLOG.md) — Later: facts hop, Boot 4, progressive rendering
+- [`BACKLOG.md`](../BACKLOG.md) — execution order, progressive rendering ([ADR 007](adr/007-progressive-rendering.md)), post-`4.0.0` `a2ui-agent-starter`
 - [Architectural backlog (later)](architectural-backlog.md) — deferred `packages/` module deepening (assemble/compose split, shared fail-fast pipeline); not current Next  
