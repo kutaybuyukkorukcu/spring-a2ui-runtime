@@ -77,7 +77,7 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ### Spring AI 2.x / Boot 4 upgrade
 
-Unlocks Gemini/Bedrock forcing (as far as Spring AI supports) and tool-argument deltas for progressive rendering. [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md): do not bump BOM first without scheduling this.
+Unlocks provider forcing as far as Spring AI 2.1 supports (Google GenAI named; Bedrock still has no tool choice) and tool-argument deltas for progressive rendering. [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md): do not bump BOM first without scheduling this. Execution plan, from the 2026-12-06 spike against Boot **4.2.0** and Spring AI **2.1.0**: [Boot 4 / Spring AI 2.1](docs/plans/boot4-upgrade.md).
 
 ### Progressive rendering
 
