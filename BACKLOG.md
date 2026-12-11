@@ -31,7 +31,7 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 ### Generation (shipped)
 
-- **Dynamic (default):** two-hop tools (`generateA2Ui` → forced `renderA2Ui`), catalog vocabulary only — no page templates. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md)).
+- **Dynamic (default):** two-hop tools (`generateA2Ui` → `renderA2Ui`), prompt-first, catalog validation, one retry — no page templates and no `tool_choice`. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 006](docs/adr/006-prompt-first-generation.md)).
 - **Template (frozen):** host-registered specs; prefer host **`assemble`** when the tree is already known.
 - **Host catalog SPI:** vendored basic v1.0 catalog + `A2UiCatalogContribution`.
 
@@ -39,19 +39,9 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 Stream-only `POST /a2ui/surface/stream`, `POST /a2ui/actions`, catalog routes. Fail-fast `event: error`. Native SSE is product identity.
 
-### Dynamic tool forcing (shipped / paused)
+### Prompt-first generation (`4.0.0`)
 
-On Spring AI **2.1.0** / Boot **4.2.0** ( **`4.0.0-SNAPSHOT`** on `main`):
-
-| Provider | Status |
-|----------|--------|
-| OpenAI (+ OpenAI-compatible, e.g. Groq) | ✅ named `tool_choice` |
-| Anthropic | ✅ named `tool_choice` |
-| Native Mistral | ✅ `any` |
-| Vertex Gemini chat, native Azure OpenAI chat | ❌ module removed — use OpenAI-compatible client |
-| Google GenAI, Bedrock Converse, native Ollama | ⏸ `TOOL_CHOICE_UNAVAILABLE` (named GenAI forcing is PR 2) |
-
-Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
+Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google GenAI**. Dynamic compose asks for the tools in the prompt, validates against the catalog, and retries the planner once. There is no per-provider `tool_choice`. Mistral, Bedrock, and Ollama are not explicit support. Decision: [ADR 006](docs/adr/006-prompt-first-generation.md). Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
 
 ### Shipped on `main` (library lines)
 
@@ -75,11 +65,11 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ### Host compose tools (facts hop)
 
-**After** parallel two-hop (shipped in **`3.1.0`**). World facts stay **host tools or request `context`**, not runtime internet. Host tools may run on a **facts hop before the planner**; planner stays one-shot forced `renderA2Ui`.
+**After** parallel two-hop (shipped in **`3.1.0`**). World facts stay **host tools or request `context`**, not runtime internet. Host tools may run on a **facts hop before the planner**; the planner stays one-shot `renderA2Ui` (prompt-first, [ADR 006](docs/adr/006-prompt-first-generation.md)).
 
 ### Spring AI 2.x / Boot 4 upgrade
 
-Unlocks provider forcing as far as Spring AI 2.1 supports (Google GenAI named; Bedrock still has no tool choice) and tool-argument deltas for progressive rendering. [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md): do not bump BOM first without scheduling this. Execution plan, from the 2026-12-06 spike against Boot **4.2.0** and Spring AI **2.1.0**: [Boot 4 / Spring AI 2.1](docs/plans/boot4-upgrade.md).
+The Boot **4.2.0** / Spring AI **2.1.0** bump is on `main` (`4.0.0-SNAPSHOT`). Prompt-first generation is [ADR 006](docs/adr/006-prompt-first-generation.md). Tool-argument deltas for progressive rendering stay Later. Execution notes: [Boot 4 / Spring AI 2.1](docs/plans/boot4-upgrade.md).
 
 ### Progressive rendering
 

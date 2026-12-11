@@ -33,6 +33,8 @@ Does **not** reopen ADR 001 / 002: dual generation modes stay; template remains 
 
 ## Not in this ADR (BACKLOG Later)
 
+> **Superseded in part by [ADR 006](006-prompt-first-generation.md) (2026-12-11).** Forced tool-choice is not the compose path. The hop adapter bullet’s other half (one adapter around ChatClient and tools) is unchanged.
+
 - Spring AI hop adapter (ChatClient / tools / forced tool-choice behind one adapter)
 - Split catalog wiring from the AI starter so host `assemble` does not pull Spring AI
 - Spring AI 2.0 / Boot 4 (blocked on the adapter; do not bump the BOM first)

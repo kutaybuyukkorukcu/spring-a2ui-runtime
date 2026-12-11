@@ -4,7 +4,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiDynamicTools;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiForcedToolChoiceFactory;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiDynamicTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -77,7 +77,7 @@ class A2UiDynamicStreamIntegrationTest {
             ToolContext context = new ToolContext(toolContextRef.get());
             ToolCallback callback = tool.get();
             if (callback != null
-                    && A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
+                    && A2UiDynamicTools.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
                 dynamicTools.generateA2Ui(context);
             } else {
                 dynamicTools.renderA2Ui(

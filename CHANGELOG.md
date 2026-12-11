@@ -11,18 +11,18 @@ Library **`3.0.0`** and newer continue the A2UI **v1.0** line. They break **`2.2
 
 ## [4.0.0] — unreleased
 
-Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0 wire, SSE event names, catalog validation, and dynamic compose forcing for OpenAI, Anthropic, and native Mistral stay as on **3.1.x**; this release is primarily a framework upgrade.
+Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0 wire, SSE event names, and catalog validation stay as on **3.1.x**. Dynamic compose is prompt-first ([ADR 006](docs/adr/006-prompt-first-generation.md)). Explicit chat providers are OpenAI, Anthropic, and Google GenAI.
 
 ### Host migration (breaking)
 
 - **Java 21** required (unchanged from 3.1.x).
 - **Spring Boot 4.2** and **Spring AI 2.1** on the classpath; replace Boot 3 test starters (`@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.*`, WebTestClient → `webtestclient`, `TestRestTemplate` → `resttestclient`).
 - **`ChatOptions.copy()`** removed upstream — policy code uses **`mutate()`**; hosts that wrap options the same way must follow Spring AI 2.1.
-- **Vertex AI Gemini chat** and **native Azure OpenAI chat** starters are not published on Spring AI 2.x — remove those dependencies. Use **OpenAI-compatible** clients for Azure or Gemini when you need forced `tool_choice`.
+- **Vertex AI Gemini chat** and **native Azure OpenAI chat** starters are not published on Spring AI 2.x — remove those dependencies. Google means **Google GenAI**, which the host supplies.
+- **Dynamic compose no longer sets `tool_choice`.** Prompts ask for `generateA2Ui` and `renderA2Ui`. Catalog validation retries the planner once. `TOOL_CHOICE_UNAVAILABLE` and `A2UiForcedToolChoiceFactory` are removed. `A2UiProviderType` is OpenAI, Anthropic, Google GenAI, and unknown.
 - **Anthropic deterministic policy** no longer sets temperature, topP, or topK (Spring AI 2.1 drops them on the wire).
 - **`a2ui-runtime-core`** uses **networknt json-schema-validator 3.x** (`SchemaRegistry` / `Error`). Align with Spring Boot 4 / Spring AI’s transitive validator; do not pin 1.5.x over core.
 - **Host JSON is isolated from A2UI wire JSON** — Boot 4’s default Jackson 3 mapper handles host MVC; A2UI SSE and dynamic assemble use internal **`A2UiWireObjectMapper`** (Jackson 2 + `A2UiJacksonModule`). Do not rely on the runtime registering a global Jackson 2 `ObjectMapper` or reordering `HttpMessageConverter`s.
-- **OpenAI Responses API** (`spring.ai.openai.chat.api=responses`) uses flat `tool_choice` `{"type":"function","name":...}` via `OpenAiResponsesChatOptions`. Chat Completions keep the nested `function.name` shape.
 - Hand-built **`OpenAiChatModel`** beans must supply both sync and **async** OpenAI clients (`openAiClient` + `openAiClientAsync`) on Spring AI 2.1.
 
 ### Added

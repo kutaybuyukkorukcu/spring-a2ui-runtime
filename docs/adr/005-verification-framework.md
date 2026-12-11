@@ -21,6 +21,8 @@ Merges rest on deterministic evidence and a consistent, scalable way to run any 
 | `a2ui-runtime-core` | 167 | Unit tests (JUnit 5, AssertJ). `A2UiV1ConformanceTest` validates the official v1.0 fixtures at pin `7a776e7a4` against the vendored schemas. `A2UiShippedExamplesRawV1SchemaTest` guards RAW shipped examples. |
 | `a2ui-runtime-spring-starter` | 16 | Auto-configuration and policy unit tests. |
 | `a2ui-runtime-spring-web-starter` | 264 | Spring integration tests over MockMvc with a Mockito `ChatModel` / `ChatClient` (`A2UiTestConfiguration`). Parallel two-hop, live lifecycle, stored model replay, ingress property tests, emitted-envelope schema checks, and provider wire tests (`ForcedToolChoiceWireTest`). `A2UiIngressIdempotencyTest` covers single-flight and waiter timeout (one `@Disabled` probe for ADR 004 `TRUE` confirmation). |
+
+> **Superseded in part by [ADR 006](006-prompt-first-generation.md) (2026-12-11).** `ForcedToolChoiceWireTest` recorded named `tool_choice` bodies. That test is gone. Prompt-first coverage is the dynamic stream tests plus `A2UiCatalogRefSchemasTest` and `A2UiToolSchemaGeneratorTest`. The counts in this table are the `3.1.0` baseline, not the current suite.
 | `a2ui-showcase-host` | 41 | `RuntimeSurfaceE2ETest` drives the showcase over MockMvc. `KeylessShowcaseProfileTest`, docs-accuracy, catalog few-shot schema test. ArchUnit rules on showcase and library packages. Library verification does not include demo-app browser tests. |
 
 ### What it missed

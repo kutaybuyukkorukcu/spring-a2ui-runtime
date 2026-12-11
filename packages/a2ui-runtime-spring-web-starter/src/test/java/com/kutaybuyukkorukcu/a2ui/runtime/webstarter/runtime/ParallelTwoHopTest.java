@@ -269,7 +269,6 @@ class ParallelTwoHopTest {
         ChatClient.CallResponseSpec callResponse = mock(ChatClient.CallResponseSpec.class);
         when(callResponse.content()).thenReturn("ok");
 
-        A2UiProviderResolver resolver = openAiResolver();
         DynamicA2UiPromptProvider prompt = new DynamicA2UiPromptProvider();
         A2UiDynamicTools tools = new A2UiDynamicTools(
                 builder,
@@ -278,8 +277,7 @@ class ParallelTwoHopTest {
                 new A2UiDynamicAssemblyService(
                         new A2UiDynamicComponentNormalizer(), new A2UiMessageValidator()),
                 A2UiRuntimeMetrics.noop(),
-                A2UiCatalogRegistry.shared(),
-                resolver);
+                A2UiCatalogRegistry.shared());
         when(builder.clone()).thenReturn(builder);
         when(builder.defaultAdvisors(any(Advisor.class))).thenReturn(builder);
         AtomicInteger builds = new AtomicInteger();
@@ -292,7 +290,7 @@ class ParallelTwoHopTest {
                 List.of(),
                 new StandardEnvironment(),
                 properties,
-                new DynamicGenerationAdapter(prompt, tools, resolver, A2UiRuntimeMetrics.noop(), executor));
+                new DynamicGenerationAdapter(prompt, tools, A2UiRuntimeMetrics.noop(), executor));
         return new Wired(
                 runtime, tools, new Clients(primary, planner, primarySpec, plannerSpec, callResponse));
     }
@@ -351,11 +349,6 @@ class ParallelTwoHopTest {
                         new AnthropicChatOptionsCustomizer(),
                         new GenericChatOptionsCustomizer()));
         return new DeterministicOptionsAdvisor(applier);
-    }
-
-    private static A2UiProviderResolver openAiResolver() {
-        return new A2UiProviderResolver(new MockEnvironment()
-                .withProperty("spring.ai.openai.chat.options.model", "gpt-4.1"));
     }
 
     private static A2UiSurfaceRequest request() {

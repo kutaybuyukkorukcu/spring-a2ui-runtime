@@ -1,5 +1,7 @@
 # Boot 4.2 and Spring AI 2.1 upgrade
 
+> **Forcing steps in this plan are superseded by [ADR 006](../adr/006-prompt-first-generation.md) (2026-12-11).** Dynamic compose does not set `tool_choice`. Do not retarget `A2UiForcedToolChoiceFactory`; that class is removed. Explicit providers are OpenAI, Anthropic, and Google GenAI. The Boot 4 / Spring AI 2.1 bump itself is a separate change.
+
 Status: implemented on `cursor/boot4-upgrade-pr1-b5a0` (PR 1). Merged `origin/main` after #76 and #77; spike sections below remain historical context from the plan doc landing on `main`.
 
 Branch for this plan: the docs PR that adds this file. Implementation branches start only after the owner answers the decisions below.
