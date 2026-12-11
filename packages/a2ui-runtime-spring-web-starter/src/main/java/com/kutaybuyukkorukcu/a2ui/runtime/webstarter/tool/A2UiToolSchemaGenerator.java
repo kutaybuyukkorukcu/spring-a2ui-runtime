@@ -119,41 +119,19 @@ public final class A2UiToolSchemaGenerator {
                     continue;
                 }
                 if (entry.getValue() instanceof Map<?, ?> propSchema) {
-                    adaptedProps.put(propName, adaptPropSchema(propName, A2UiMaps.copyOf(propSchema)));
+                    adaptedProps.put(propName, adaptPropSchema(A2UiMaps.copyOf(propSchema)));
                 }
             }
         }
         return adaptedProps;
     }
 
-    private Map<String, Object> adaptPropSchema(String propName, Map<String, Object> catalogPropSchema) {
-        if ("children".equals(propName)) {
-            return withDescription(A2UiCatalogRefSchemas.childListSchema(),
-                    "Children: bare id array or {componentId, path} template");
-        }
-        if ("action".equals(propName)) {
-            return withDescription(A2UiCatalogRefSchemas.actionSchema(),
-                    "Action: string name or {event:{name, context?}}");
-        }
-        String ref = catalogPropSchema.get("$ref") instanceof String s ? s : null;
-        if (ref != null) {
-            Map<String, Object> inlined = A2UiCatalogRefSchemas.inline(ref);
-            if (inlined != null) {
-                Object description = catalogPropSchema.get("description");
-                if (description != null) {
-                    return withDescription(inlined, String.valueOf(description));
-                }
-                return inlined;
-            }
-        }
-        Map<String, Object> copied = A2UiMaps.deepCopy(catalogPropSchema);
-        copied.remove("$ref");
-        return copied;
-    }
-
-    private static Map<String, Object> withDescription(Map<String, Object> schema, String description) {
-        Map<String, Object> copy = new LinkedHashMap<>(schema);
-        copy.put("description", description);
-        return copy;
+    /**
+     * Inline every {@code $ref} in this prop, including refs nested under {@code items},
+     * {@code properties}, and {@code oneOf}. {@link A2UiCatalogRefSchemas#expand} throws when a
+     * ref would otherwise collapse to {@code {}}.
+     */
+    private Map<String, Object> adaptPropSchema(Map<String, Object> catalogPropSchema) {
+        return A2UiCatalogRefSchemas.expand(catalogPropSchema);
     }
 }

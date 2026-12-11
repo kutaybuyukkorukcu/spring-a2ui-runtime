@@ -89,14 +89,14 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 8. **A2UI v1.0 actions / functions** ✅ — event vs function, identity, idempotency, routing observability. Library **`3.0.0`**. [Migrating to v1.0](guides/migrating-to-v1.0.md). [ADR 004](adr/004-action-and-function-identity.md)  
 9. **Verification framework** ✅ — merge gate and deterministic layers. Library **`3.1.0`**. [ADR 005](adr/005-verification-framework.md)  
 10. **Parallel two-hop dynamic compose** ✅ — bounded planner overlap, live SSE lifecycle, hop timers. Library **`3.1.0`**. [ADR 001](adr/001-streaming-surface-generation.md)  
-11. **Later (residual)** — host compose tools (facts hop), Boot 4 / Spring AI 2.x, progressive rendering; paused Gemini/Bedrock/Azure/Ollama forcing — **not** “invent catalogs for hosts”
+11. **Later (residual)** — host compose tools (facts hop), progressive rendering. Prompt-first generation and the OpenAI / Anthropic / Google GenAI scope are [ADR 006](adr/006-prompt-first-generation.md). **Not** “invent catalogs for hosts”
 
 ## Where to go next
 
 - [Getting started](guides/getting-started.md) — dependency → first SSE stream  
 - [Golden-path cookbook](guides/golden-path-cookbook.md) — stream → utilization → action → host ack  
 - [Ops and diagnostics](guides/ops-and-diagnostics.md) — metrics, fail-fast playbook, latency/cost  
-- [Multi-provider Spring AI](guides/multi-provider-spring-ai.md) — OpenAI default; forced dynamic compose matrix  
+- [Multi-provider Spring AI](guides/multi-provider-spring-ai.md) — OpenAI default; prompt-first OpenAI, Anthropic, and Google GenAI  
 - [Action round-trip](guides/action-round-trip.md) — click → host write gate → ack surface  
 - [Flow recompose](guides/flow-recompose.md) — host state → next surface  
 - [FE design-system binding](guides/fe-design-system-binding.md) — catalog → widgets  

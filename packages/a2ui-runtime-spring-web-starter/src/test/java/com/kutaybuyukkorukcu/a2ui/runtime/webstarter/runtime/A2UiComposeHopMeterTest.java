@@ -2,7 +2,6 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
-import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.A2UiProviderResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.DynamicA2UiPromptProvider;
@@ -21,7 +20,6 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.core.env.StandardEnvironment;
-import org.springframework.mock.env.MockEnvironment;
 
 import java.util.List;
 import java.util.Map;
@@ -52,8 +50,6 @@ class A2UiComposeHopMeterTest {
         requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
         callResponseSpec = mock(ChatClient.CallResponseSpec.class);
 
-        A2UiProviderResolver resolver = new A2UiProviderResolver(new MockEnvironment()
-                .withProperty("spring.ai.openai.chat.options.model", "gpt-4.1"));
         DynamicA2UiPromptProvider promptProvider = new DynamicA2UiPromptProvider();
         dynamicTools = new A2UiDynamicTools(
                 builder,
@@ -62,14 +58,13 @@ class A2UiComposeHopMeterTest {
                 new A2UiDynamicAssemblyService(
                         new A2UiDynamicComponentNormalizer(), new A2UiMessageValidator()),
                 metrics,
-                A2UiCatalogRegistry.shared(),
-                resolver);
+                A2UiCatalogRegistry.shared());
         runtime = new SpringAiSurfaceRuntime(
                 builder,
                 List.of(),
                 new StandardEnvironment(),
                 new A2UiWebProperties(),
-                new DynamicGenerationAdapter(promptProvider, dynamicTools, resolver, metrics));
+                new DynamicGenerationAdapter(promptProvider, dynamicTools, metrics));
 
         when(builder.clone()).thenReturn(builder);
         when(builder.defaultAdvisors(any(org.springframework.ai.chat.client.advisor.api.Advisor.class)))

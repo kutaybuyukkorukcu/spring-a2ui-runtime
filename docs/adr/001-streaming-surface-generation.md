@@ -261,7 +261,9 @@ See [`BACKLOG.md`](../BACKLOG.md) for task breakdown.
 
 ## Parallel dynamic compose hops (`3.1.0`)
 
-Dynamic mode keeps two forced one-shot tools (`generateA2Ui` → `renderA2Ui`) and `returnDirect` ([ADR 003](003-catalog-scoped-fail-fast.md)). As of **`3.1.0`**, the planner hop may overlap the primary hop:
+> **Superseded in part by [ADR 006](006-prompt-first-generation.md) (2026-12-11).** The overlap, cancellation, and hop metrics below still stand. The sentence that dynamic mode forces `tool_choice` does not. Prompts ask for the tools. Catalog validation retries once. There is no per-provider force.
+
+Dynamic mode keeps two one-shot tools (`generateA2Ui` → `renderA2Ui`) and `returnDirect` ([ADR 003](003-catalog-scoped-fail-fast.md), [ADR 006](006-prompt-first-generation.md)). As of **`3.1.0`**, the planner hop may overlap the primary hop:
 
 - The planner `ChatClient` is cloned and submitted when `DynamicGenerationAdapter.generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default `8`, minimum `1`). Template mode does not create the pool. Threads are named `a2ui-compose-N` and shut down with the dynamic compose beans.
 - `generateA2Ui` joins the planner task. Output is identical to serial hops because the planner prompt is built only from the request (and validation retry diagnostics), not from hop 1 text.
@@ -275,6 +277,8 @@ Compose threads do not take locks on `A2UiIngressDeduper` or `A2UiPendingRendere
 ---
 
 ## Open items
+
+> **Superseded by [ADR 006](006-prompt-first-generation.md) (2026-12-11).** Explicit providers on v4.0.0 are OpenAI, Anthropic, and Google GenAI. Dynamic compose does not set `tool_choice`.
 
 None — provider scope decided **OpenAI-first** for MVP; tool forcing beyond OpenAI, Anthropic, and Mistral waits for Boot 4 ([multi-provider guide](../guides/multi-provider-spring-ai.md)).
 

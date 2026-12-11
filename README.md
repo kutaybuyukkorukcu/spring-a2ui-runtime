@@ -114,6 +114,7 @@ Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for loca
 * Validates messages against the **active** catalog (vendored basic v1.0, plus host-registered catalogs via [`A2UiCatalogContribution`](docs/guides/registering-catalogs.md))
 * Fails fast with SSE `event: error` — no silent fallback surfaces
 * Offers template tools for deterministic UX and a two-hop dynamic path for catalog composition
+* Explicit chat providers on this line: OpenAI, Anthropic, and Google GenAI. Dynamic compose is prompt-first (no `tool_choice`); see [ADR 006](docs/adr/006-prompt-first-generation.md)
 * Retries dynamic assembly once with validation diagnostics, then errors
 * Exposes Micrometer counters for dynamic generation / validation
 * Does **not** ship your design-system components — you author A2UI catalogs + FE renderers; we enforce on the JVM

@@ -33,8 +33,9 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Dynamic compose against a mocked Anthropic Messages API. The model replies with the forced tool
- * on each hop, and the stream endpoint emits a validated surface.
+ * Dynamic compose against a mocked Anthropic Messages API. Each hop registers one tool. The
+ * mock replies with that tool, and the stream endpoint emits a validated surface. The request
+ * does not set a named {@code tool_choice}.
  */
 @SpringBootTest(
         classes = A2UiAnthropicDynamicStreamIntegrationTest.AnthropicHttpConfiguration.class,
@@ -89,15 +90,19 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
 
         assertThat(BODIES).hasSize(2);
         assertThat(BODIES)
-                .extracting(A2UiAnthropicDynamicStreamIntegrationTest::toolChoiceName)
+                .extracting(A2UiAnthropicDynamicStreamIntegrationTest::registeredToolName)
                 .containsExactlyInAnyOrder("generateA2Ui", "renderA2Ui");
     }
 
-    private static String toolChoiceName(String requestBody) {
+    private static String registeredToolName(String requestBody) {
         try {
-            JsonNode toolChoice = JSON.readTree(requestBody).path("tool_choice");
-            assertThat(toolChoice.path("type").asText()).isEqualTo("tool");
-            return toolChoice.path("name").asText();
+            JsonNode root = JSON.readTree(requestBody);
+            JsonNode toolChoice = root.path("tool_choice");
+            assertThat(toolChoice.path("type").asText()).isNotEqualTo("tool");
+            JsonNode tools = root.path("tools");
+            assertThat(tools.isArray()).isTrue();
+            assertThat(tools).hasSize(1);
+            return tools.get(0).path("name").asText();
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
         }
@@ -128,7 +133,7 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
     }
 
     private static String responseFor(String requestBody) {
-        String toolName = toolChoiceName(requestBody);
+        String toolName = registeredToolName(requestBody);
         if ("renderA2Ui".equals(toolName)) {
             return anthropicToolUse(
                     "toolu_render",

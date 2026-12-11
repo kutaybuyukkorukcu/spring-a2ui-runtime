@@ -76,4 +76,20 @@ class A2UiToolSchemaGeneratorTest {
         assertThat(action.has("oneOf")).isTrue();
         assertThat(action.toString()).contains("event");
     }
+
+    @Test
+    void nestedCatalogRefsDoNotCollapseToEmptyObjects() throws Exception {
+        JsonNode properties = mapper.readTree(generator.renderA2UiInputSchema(A2UiCatalogIds.BASIC_V1))
+                .path("properties").path("components").path("items").path("properties");
+
+        assertThat(properties.path("weight").path("type").asText()).isEqualTo("number");
+        assertThat(properties.path("child").path("type").asText()).isEqualTo("string");
+        assertThat(properties.path("trigger").path("type").asText()).isEqualTo("string");
+        assertThat(properties.path("content").path("type").asText()).isEqualTo("string");
+        assertThat(properties.path("tabs").path("items").path("properties").path("child").path("type").asText())
+                .isEqualTo("string");
+        assertThat(properties.toString()).doesNotContain("\"$ref\"");
+        assertThat(properties.path("weight").isEmpty()).isFalse();
+        assertThat(properties.path("child").isEmpty()).isFalse();
+    }
 }

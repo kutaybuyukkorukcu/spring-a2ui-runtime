@@ -29,13 +29,15 @@ class A2UiProviderResolverTest {
     }
 
     @Test
-    void shouldResolveMistralNativeFromItsChatModelProperty() {
+    void shouldStayUnknownWhenOnlyAnUnsupportedProviderPropertyIsSet() {
         MockEnvironment environment =
                 new MockEnvironment()
-                        .withProperty("spring.ai.mistralai.chat.options.model", "mistral-small-latest");
+                        .withProperty("spring.ai.mistralai.chat.options.model", "mistral-small-latest")
+                        .withProperty("spring.ai.ollama.chat.options.model", "llama3.1")
+                        .withProperty("spring.ai.bedrock.converse.chat.options.model", "anthropic.claude");
 
         assertThat(new A2UiProviderResolver(environment).resolve(null))
-                .isEqualTo(A2UiProviderType.MISTRAL);
+                .isEqualTo(A2UiProviderType.UNKNOWN);
     }
 
     @Test

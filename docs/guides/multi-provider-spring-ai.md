@@ -1,79 +1,60 @@
 # Multi-provider Spring AI
 
 OpenAI remains the **golden path** for getting started. spring-a2ui uses Spring
-AI `ChatClient` + tools; other providers work when Spring AI supports them and
-tool calling is reliable enough for template/dynamic modes.
+AI `ChatClient` + tools. Explicit chat providers on **v4.0.0** are OpenAI,
+Anthropic, and Google GenAI. The host brings the chat model. This runtime does
+not add a provider dependency.
 
 Getting started stays OpenAI-default: [Getting started](getting-started.md).
+The compose decision is [ADR 006](../adr/006-prompt-first-generation.md).
 
 ## What the runtime already does
 
 Provider-aware chat option customizers exist for OpenAI and Anthropic
-(classpath-conditional in `a2ui-runtime-spring-starter`). Deterministic model and
-token limits are applied via advisors when enabled; Anthropic no longer copies
-temperature / top-p / top-k on Spring AI 2.1. Policy apply preserves tool
-callbacks on provider options when the upstream stack attaches them.
+(classpath-conditional in `a2ui-runtime-spring-starter`). Google GenAI uses the
+generic customizer. Deterministic model and token limits are applied via
+advisors when enabled; Anthropic no longer copies temperature / top-p / top-k
+on Spring AI 2.1. Policy apply preserves tool callbacks on provider options
+when the upstream stack attaches them.
 
-Dynamic compose still forces one-shot `generateA2Ui` / `renderA2Ui`
-(`returnDirect`). The active provider comes from the configured chat model
-property (`A2UiProviderResolver`). When no model property is set, a single
-provider `ChatOptions` type on the classpath is used. Several types and no
-configured provider is ambiguous.
+Dynamic compose is **prompt-first**. The primary prompt asks for `generateA2Ui`.
+The planner prompt asks for `renderA2Ui` exactly once. Both tools stay one-shot
+(`returnDirect`). The runtime does not set `tool_choice`. Catalog validation
+retries the planner once. The active provider comes from the configured chat
+model property (`A2UiProviderResolver`): OpenAI, then Anthropic, then Google
+GenAI. When no model property is set, a single recognized `ChatOptions` type on
+the classpath is used. Several types and no configured provider is ambiguous.
 
-If the active provider cannot force the tool, the stream emits SSE
-`event: error` with `TOOL_CHOICE_UNAVAILABLE`. The runtime does not continue
-with empty `ChatOptions`. Getting started stays OpenAI.
+Checked against Spring AI **`2.1.0`** and Spring Boot **`4.2.0`** (BOM in the root `pom.xml`, reactor **`4.0.0-SNAPSHOT`**). Java **21**.
 
-Checked against Spring AI **`2.1.0`** and Spring Boot **`4.2.0`** (BOM in the root `pom.xml`, reactor **`4.0.0-SNAPSHOT`**). Java **21**. Named Google GenAI forcing is planned as a follow-up PR on this line.
+## Explicit providers
 
-## Forced tool choice
+| Provider | Dynamic compose | What the host brings |
+|----------|-----------------|----------------------|
+| OpenAI | Prompt-first tools, catalog validation, one retry | `spring-ai-openai` (optional starter dependency) |
+| OpenAI-compatible base URL (the OpenAI client) | Same OpenAI path | OpenAI starter plus that server's base URL |
+| Anthropic | Same prompt-first path | `spring-ai-anthropic` (optional starter dependency) |
+| Google GenAI | Same prompt-first path | Host-supplied `spring-ai-google-genai`. This runtime does not depend on it. |
 
-| Provider | Dynamic force | What goes on the wire |
-|----------|---------------|------------------------|
-| OpenAI | Forced | Named `tool_choice` function JSON (`generateA2Ui` or `renderA2Ui`). Golden path. |
-| OpenAI-compatible servers (Groq, Kimi / Moonshot, DeepSeek, Mistral, Ollama, vLLM, Azure OpenAI through the OpenAI client) | Forced, same OpenAI path | Same `tool_choice` body. The call works only when **that server honors `tool_choice`**. Open models such as Kimi do not get a separate client. |
-| Anthropic (direct) | Forced | `tool_choice` `{"type":"tool","name":"generateA2Ui"}` or `renderA2Ui` on the Messages API. |
-| Mistral native (`spring-ai-mistral-ai`) | Forced | `tool_choice` `any` when a single tool is registered on the hop. |
-| Vertex AI Gemini chat | Removed | Spring AI 2.x does not publish a Vertex Gemini **chat** module (embeddings remain). Use the OpenAI-compatible Gemini base URL with the OpenAI client when you need forced `tool_choice`. |
-| Google GenAI | Fail-closed (named force in PR 2) | Spring AI 2.1 exposes tool choice modes; this runtime’s named GenAI mapping ships in a follow-up PR. Until then, use the OpenAI-compatible Gemini URL on the OpenAI path when it honors `tool_choice`. |
-| AWS Bedrock Converse | Fail-closed | `BedrockChatOptions` still has no tool choice in 2.1.0. |
-| Azure OpenAI native chat starter | Removed | Use the OpenAI-compatible Azure endpoint with the OpenAI client. |
-| Ollama native (`spring-ai-ollama`) | Fail-closed | Use Ollama's OpenAI-compatible endpoint on the OpenAI path when the server honors `tool_choice`. |
-
-Template mode and host `assemble` do not force these tools. They stay available
-when dynamic compose fail-closes.
+Mistral, Bedrock, and Ollama are not explicit support on this line. Vertex
+Gemini chat and native Azure OpenAI chat are not published as chat modules on
+Spring AI 2.1.
 
 Set the chat model property for the provider you run
-(`spring.ai.openai.chat.options.model`, `spring.ai.anthropic.chat.options.model`,
-`spring.ai.mistralai.chat.options.model`,
-`spring.ai.vertex.ai.gemini.chat.options.model`,
-`spring.ai.google.genai.chat.options.model`,
-`spring.ai.bedrock.converse.chat.options.model`,
-`spring.ai.azure.openai.chat.options.deployment-name`,
-`spring.ai.ollama.chat.options.model`). The first configured property in that
-resolver order wins. OpenAI is first, so a leftover OpenAI model property
+(`spring.ai.openai.chat.options.model`,
+`spring.ai.anthropic.chat.options.model`,
+`spring.ai.google.genai.chat.options.model`). The first configured property in
+that resolver order wins. OpenAI is first, so a leftover OpenAI model property
 selects the OpenAI path.
 
 ## Live smoke
 
-Mocked HTTP tests assert the OpenAI, Anthropic, and native Mistral request
-bodies that Spring AI sends. They do not call a provider. An Anthropic reply
-with no tool call fails closed. A mocked Anthropic dynamic stream emits a
-validated surface. A configured Google GenAI model emits
-`TOOL_CHOICE_UNAVAILABLE` on the stream endpoint.
+Mocked HTTP tests assert the OpenAI and Anthropic request bodies that Spring AI
+sends. They do not call a provider. A mocked Anthropic dynamic stream emits a
+validated surface. Those requests register one tool per hop and do not set a
+named `tool_choice`.
 
-One live OpenAI chat completion (model `gpt-4.1-mini`, named `tool_choice`
-function `generateA2Ui`) returned HTTP 200 with a tool call of that name.
-That call was repeated after the Spring AI 1.1.8 bump and again returned HTTP
-200 with a `generateA2Ui` tool call. It used the OpenAI HTTP API directly. It
-was not a dynamic compose stream through this runtime.
-
-Live dynamic compose was not run for Anthropic, Vertex, Google GenAI, Bedrock,
-native Azure OpenAI, native Mistral, Groq, or Ollama: this environment had no
-API keys for those providers. Vertex, Google GenAI, Bedrock, native Azure
-OpenAI, and native Ollama fail closed before a request on Spring AI 1.1.8, so
-a live call would surface `TOOL_CHOICE_UNAVAILABLE`. Anthropic and native
-Mistral would need a key to show the forced body accepted by the API.
+Live dynamic compose through this runtime was not run for this change.
 
 ## Recipes
 
@@ -140,39 +121,28 @@ spring:
           temperature: 0.0
 ```
 
-Dynamic compose sends a named Anthropic `tool_choice` (`type` `tool`, `name`
-`generateA2Ui` or `renderA2Ui`). Template mode and host `assemble` stay
-available and do not force those tools.
+Dynamic compose asks for `generateA2Ui` and `renderA2Ui` in the prompt. It does
+not set `tool_choice`. Template mode and host `assemble` do not use those tools.
 
-### Vertex AI Gemini
+### Google GenAI
 
-```xml
-<dependency>
-  <groupId>org.springframework.ai</groupId>
-  <artifactId>spring-ai-vertex-ai-gemini-spring-boot-starter</artifactId>
-</dependency>
-```
-
-Configure project/location/credentials per Spring AI Vertex docs, then:
+The host adds `spring-ai-google-genai`. This runtime does not depend on it.
 
 ```yaml
 spring:
   ai:
-    vertex:
-      ai:
-        gemini:
-          project-id: ${GCP_PROJECT}
-          location: ${GCP_LOCATION:us-central1}
-          chat:
-            options:
-              model: gemini-2.0-flash
-              temperature: 0.0
+    google:
+      genai:
+        api-key: ${GOOGLE_API_KEY}
+        chat:
+          options:
+            model: gemini-2.0-flash
+            temperature: 0.0
 ```
 
-Dynamic compose fail-closes (`TOOL_CHOICE_UNAVAILABLE`). Vertex and Google
-GenAI chat options in Spring AI 1.1.8 do not expose a function-calling mode.
-Google GenAI forcing exists in Spring AI 2.0.2 and needs Boot 4, which this
-runtime does not take. Template mode or host `assemble` still apply.
+Set `spring.ai.google.genai.chat.options.model` so `A2UiProviderResolver` selects
+Google GenAI. Dynamic compose uses the same prompt-first path as OpenAI and
+Anthropic.
 
 ## Smoke checklist (alternate provider)
 
@@ -182,7 +152,7 @@ Use this before calling a non-OpenAI stack “production ready”:
 2. [ ] `POST /a2ui/surface/stream` with a **template** prompt returns `createSurface` / `updateComponents` / `done`  
 3. [ ] With `lifecycle-events: true`, utilization events appear if expected  
 4. [ ] `POST /a2ui/actions` with a known action (`approve` / `confirm`) returns ack messages  
-5. [ ] Dynamic profile: one successful surface on a **forced** row of the matrix above. `TOOL_CHOICE_UNAVAILABLE` means this provider cannot force; stay on template or host `assemble`  
+5. [ ] Dynamic profile: one successful surface. The model must call the prompted tool; catalog validation retries once  
 6. [ ] Actuator: `a2ui.template.rendered` or `a2ui.dynamic.surface.generated` increments ([ops](ops-and-diagnostics.md))
 
 Showcase write-gate path: [Action round-trip](action-round-trip.md).
@@ -191,8 +161,8 @@ Showcase write-gate path: [Action round-trip](action-round-trip.md).
 
 | Topic | Reality |
 |-------|---------|
-| Golden path | OpenAI. OpenAI-compatible base URLs (Groq and the others in the matrix) stay on that path |
-| Dynamic + force tool | Named OpenAI `tool_choice`, named Anthropic `tool_choice`, native Mistral `any`. Vertex, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama stay fail-closed on Spring AI 1.1.8 (`TOOL_CHOICE_UNAVAILABLE`). A server on the OpenAI path still has to honor `tool_choice` (Kimi and other open models included) |
+| Explicit providers | OpenAI, Anthropic, and Google GenAI. An OpenAI-compatible base URL stays on the OpenAI client. |
+| Dynamic compose | Prompt-first tools, catalog validation, one planner retry. No `tool_choice`. |
 | Schema / JSON mode | `NONE` or `JSON_OBJECT` only. Dynamic mode resolves to `NONE`. There is no `JSON_SCHEMA` mode. |
 | Cost / latency | Varies widely — budget in [ops](ops-and-diagnostics.md) |
 

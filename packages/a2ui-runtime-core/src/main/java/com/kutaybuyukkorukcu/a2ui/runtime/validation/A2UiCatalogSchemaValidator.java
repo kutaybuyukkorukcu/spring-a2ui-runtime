@@ -126,7 +126,7 @@ public final class A2UiCatalogSchemaValidator {
                     continue;
                 }
                 if (entry.getValue() instanceof Map<?, ?> propSchema) {
-                    properties.put(name, resolvePropSchema(name, A2UiMaps.copyOf(propSchema)));
+                    properties.put(name, A2UiCatalogRefSchemas.expand(A2UiMaps.copyOf(propSchema)));
                 }
             }
         }
@@ -148,83 +148,6 @@ public final class A2UiCatalogSchemaValidator {
             adapted.put("required", required);
         }
         return adapted;
-    }
-
-    private Map<String, Object> resolvePropSchema(String propName, Map<String, Object> propSchema) {
-        String ref = refTarget(propSchema);
-        if (ref != null) {
-            Map<String, Object> inlined = inlineKnownRef(ref);
-            if (inlined != null) {
-                Object description = propSchema.get("description");
-                if (description != null) {
-                    Map<String, Object> withDesc = new LinkedHashMap<>(inlined);
-                    withDesc.put("description", description);
-                    return withDesc;
-                }
-                return inlined;
-            }
-        }
-
-        if ("children".equals(propName) || refContains(ref, "ChildList")) {
-            return A2UiCatalogRefSchemas.childListSchema();
-        }
-        if ("action".equals(propName) || refContains(ref, "Action")) {
-            return A2UiCatalogRefSchemas.actionSchema();
-        }
-
-        Map<String, Object> copied = A2UiMaps.deepCopy(propSchema);
-        copied.remove("$ref");
-
-        Object nestedProps = copied.get("properties");
-        if (nestedProps instanceof Map<?, ?> nestedMap) {
-            Map<String, Object> resolvedNested = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> entry : nestedMap.entrySet()) {
-                if (entry.getValue() instanceof Map<?, ?> nestedSchema) {
-                    resolvedNested.put(
-                            String.valueOf(entry.getKey()),
-                            resolvePropSchema(String.valueOf(entry.getKey()), A2UiMaps.copyOf(nestedSchema)));
-                } else {
-                    resolvedNested.put(String.valueOf(entry.getKey()), entry.getValue());
-                }
-            }
-            copied.put("properties", resolvedNested);
-        }
-
-        Object items = copied.get("items");
-        if (items instanceof Map<?, ?> itemsMap) {
-            copied.put("items", resolvePropSchema(propName + ".items", A2UiMaps.copyOf(itemsMap)));
-        }
-
-        Object oneOf = copied.get("oneOf");
-        if (oneOf instanceof List<?> oneOfList) {
-            List<Object> resolvedOneOf = new ArrayList<>(oneOfList.size());
-            for (Object alt : oneOfList) {
-                if (alt instanceof Map<?, ?> altMap) {
-                    resolvedOneOf.add(resolvePropSchema(propName, A2UiMaps.copyOf(altMap)));
-                } else {
-                    resolvedOneOf.add(alt);
-                }
-            }
-            copied.put("oneOf", resolvedOneOf);
-        }
-
-        if (!copied.containsKey("additionalProperties") && "object".equals(copied.get("type"))) {
-            copied.put("additionalProperties", false);
-        }
-        return copied;
-    }
-
-    private static Map<String, Object> inlineKnownRef(String ref) {
-        return A2UiCatalogRefSchemas.inline(ref);
-    }
-
-    private static String refTarget(Map<String, Object> schema) {
-        Object ref = schema.get("$ref");
-        return ref instanceof String s ? s : null;
-    }
-
-    private static boolean refContains(String ref, String fragment) {
-        return ref != null && ref.contains(fragment);
     }
 
     private A2UiDiagnostic toDiagnostic(Error error, String componentType, String pathPrefix) {

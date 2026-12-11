@@ -42,8 +42,8 @@ sequenceDiagram
     Client->>Compose: POST /a2ui/surface/stream
     Compose->>Adapter: generate
     par overlapped hops
-        Adapter->>Planner: forced renderA2Ui
-        Adapter->>Primary: forced generateA2Ui
+        Adapter->>Planner: renderA2Ui (prompt)
+        Adapter->>Primary: generateA2Ui (prompt)
     end
     Primary->>Tools: generateA2Ui joins the planner
     Planner->>Tools: renderA2Ui(components, data)
@@ -57,8 +57,8 @@ The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2U
 
 - **Primary agent** calls `generateA2Ui()` when a visual UI helps.
 - **Planner** must call `renderA2Ui` exactly once with flat planner-friendly component objects. The call starts with the request. It does not wait for hop 1 output.
-- Both tools are **one-shot** (`returnDirect`): Spring AI executes the forced tool and returns to the caller. It does not send the success string back under the same forced tool choice, which would make the model call the same tool again.
-- The force is provider-specific and fail-closed. OpenAI (and OpenAI-compatible servers) and Anthropic send a named `tool_choice`. Native Mistral sends `any`. Vertex, Google GenAI, Bedrock Converse, native Azure OpenAI, and native Ollama fail the stream with `TOOL_CHOICE_UNAVAILABLE` on Spring AI 1.1.8. Matrix: [multi-provider Spring AI](multi-provider-spring-ai.md).
+- Both tools are **one-shot** (`returnDirect`): the prompt asks for the call, and a successful tool result returns to the caller. The runtime does not set `tool_choice`.
+- A catalog validation failure retries the planner once with those diagnostics. A second failure fails the stream. Explicit chat providers are OpenAI, Anthropic, and Google GenAI. Matrix: [multi-provider Spring AI](multi-provider-spring-ai.md). Decision: [ADR 006](../adr/006-prompt-first-generation.md).
 - **`A2UiDynamicComponentNormalizer`** coerces a few legacy planner shapes, then produces flat v1.0 `ComponentDefinition`s for assembly (thin sanitize only).
 - **`responseFormat=NONE`** in dynamic mode. Tool calling is incompatible with global `JSON_OBJECT`.
 - Response format modes are `NONE` and `JSON_OBJECT` only. There is no `JSON_SCHEMA` mode. Dynamic compose constrains planner output with the `renderA2Ui` tool schema.

@@ -2,7 +2,6 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
-import com.kutaybuyukkorukcu.a2ui.runtime.starter.policy.A2UiProviderResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.validation.A2UiMessageValidator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
@@ -14,16 +13,13 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebPropertie
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.surface.A2UiDynamicComponentNormalizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiDynamicTools;
-import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool.A2UiForcedToolChoiceFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.core.env.StandardEnvironment;
-import org.springframework.mock.env.MockEnvironment;
 import reactor.test.StepVerifier;
 
 import java.util.List;
@@ -40,11 +36,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class DynamicGenerationAdapterTest {
-
-    private static A2UiProviderResolver openAiResolver() {
-        return new A2UiProviderResolver(new MockEnvironment()
-                .withProperty("spring.ai.openai.chat.options.model", "gpt-4.1"));
-    }
 
     private ChatClient.Builder builder;
     private ChatClient chatClient;
@@ -63,7 +54,6 @@ class DynamicGenerationAdapterTest {
         A2UiDynamicAssemblyService assemblyService = new A2UiDynamicAssemblyService(
                 new A2UiDynamicComponentNormalizer(),
                 new A2UiMessageValidator());
-        A2UiProviderResolver resolver = openAiResolver();
         DynamicA2UiPromptProvider promptProvider = new DynamicA2UiPromptProvider();
         dynamicTools = new A2UiDynamicTools(
                 builder,
@@ -71,14 +61,13 @@ class DynamicGenerationAdapterTest {
                 promptProvider,
                 assemblyService,
                 A2UiRuntimeMetrics.noop(),
-                A2UiCatalogRegistry.shared(),
-                resolver);
+                A2UiCatalogRegistry.shared());
         runtime = new SpringAiSurfaceRuntime(
                 builder,
                 List.of(),
                 new StandardEnvironment(),
                 new A2UiWebProperties(),
-                new DynamicGenerationAdapter(promptProvider, dynamicTools, resolver));
+                new DynamicGenerationAdapter(promptProvider, dynamicTools));
 
         when(builder.clone()).thenReturn(builder);
         when(builder.defaultAdvisors(any(org.springframework.ai.chat.client.advisor.api.Advisor.class)))
@@ -116,7 +105,7 @@ class DynamicGenerationAdapterTest {
             ToolContext context = new ToolContext(toolContextRef.get());
             ToolCallback callback = tool.get();
             if (callback != null
-                    && A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
+                    && A2UiDynamicTools.GENERATE_TOOL_NAME.equals(callback.getToolDefinition().name())) {
                 dynamicTools.generateA2Ui(context);
             } else {
                 dynamicTools.renderA2Ui(
@@ -150,14 +139,9 @@ class DynamicGenerationAdapterTest {
         assertThat(toolCallbackCaptor.getAllValues())
                 .extracting(callback -> callback.getToolDefinition().name())
                 .contains(
-                        A2UiForcedToolChoiceFactory.GENERATE_TOOL_NAME,
-                        A2UiForcedToolChoiceFactory.RENDER_TOOL_NAME);
-        @SuppressWarnings("rawtypes")
-        ArgumentCaptor<ChatOptions.Builder> optionsCaptor = ArgumentCaptor.forClass(ChatOptions.Builder.class);
-        verify(requestSpec, atLeastOnce()).options(optionsCaptor.capture());
-        assertThat(optionsCaptor.getAllValues())
-                .allSatisfy(builder -> assertThat(builder.build().getClass().getName())
-                        .isEqualTo("org.springframework.ai.openai.OpenAiChatOptions"));
+                        A2UiDynamicTools.GENERATE_TOOL_NAME,
+                        A2UiDynamicTools.RENDER_TOOL_NAME);
+        verify(requestSpec, never()).options(any());
         verify(requestSpec, never()).tools(any());
     }
 
