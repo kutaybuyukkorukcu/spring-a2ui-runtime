@@ -5,239 +5,201 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Shared JSON Schema fragments for catalog {@code $ref}s (Dynamic*, ChildList, Action).
- * Used by prop validation and by tool-schema generation.
+ * Resolves catalog {@code $ref}s from vendored {@code $defs} (common types and the basic catalog).
+ * A resolved ref is always a constrained schema. Callers must not delete an unresolved {@code $ref}
+ * and leave {@code {}}.
  */
 public final class A2UiCatalogRefSchemas {
 
-    private static final Map<String, Object> VENDORED_EXTENSIONS = vendoredDef("Extensions");
+    private static final Set<String> CONSTRAINT_KEYS = Set.of(
+            "type", "oneOf", "anyOf", "allOf", "const", "enum", "properties",
+            "patternProperties", "items", "prefixItems", "not", "additionalProperties", "required", "$ref");
+
+    /**
+     * Draft 2020-12 keywords the prop validator (draft 7) and tool schemas do not apply.
+     * Dropping them keeps a resolved ref from depending on a keyword that would be ignored
+     * or rejected, which is a different failure from collapsing the ref to {@code {}}.
+     */
+    private static final Set<String> DROPPED_KEYWORDS = Set.of(
+            "unevaluatedProperties", "unevaluatedItems", "$schema", "$id", "$comment",
+            "$anchor", "$dynamicRef", "$dynamicAnchor", "returnType", "allowedParents");
+
+    private static final Map<String, Map<String, Object>> DEFS = loadDefs();
 
     private A2UiCatalogRefSchemas() {
     }
 
+    /**
+     * Inline {@code ref} from vendored {@code $defs}. Returns null when the name is not a known def.
+     * Throws when a known def expands to a schema with no constraint.
+     */
     public static Map<String, Object> inline(String ref) {
-        String defName = defName(ref);
-        if (defName == null) {
+        String name = defName(ref);
+        if (name == null || !DEFS.containsKey(name)) {
             return null;
         }
-        return switch (defName) {
-            case "DynamicStringList" -> dynamicStringListSchema();
-            case "DynamicString" -> dynamicStringSchema();
-            case "DynamicNumber" -> dynamicNumberSchema();
-            case "DynamicBoolean" -> dynamicBooleanSchema();
-            case "DynamicValue" -> dynamicValueSchema();
-            case "DataBinding" -> dataBindingSchema();
-            case "ComponentId" -> Map.of("type", "string");
-            case "ChildList" -> childListSchema();
-            case "Action" -> actionSchema();
-            case "FunctionCall" -> functionCallSchema();
-            case "CheckRule" -> checkRuleSchema();
-            case "Checkable" -> checkableSchema();
-            case "AccessibilityAttributes" -> accessibilitySchema();
-            case "Extensions" -> extensionsSchema();
-            default -> null;
-        };
+        Map<String, Object> resolved = resolve(ref, new HashSet<>());
+        if (!isConstrained(resolved)) {
+            throw new IllegalStateException("catalog $ref collapsed to an empty schema: " + ref);
+        }
+        return resolved;
     }
 
-    public static Map<String, Object> dataBindingSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("type", "object");
-        schema.put("required", List.of("@path"));
-        schema.put("additionalProperties", false);
-        schema.put("properties", Map.of("@path", Map.of("type", "string")));
-        return schema;
-    }
-
-    public static Map<String, Object> dynamicStringSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(
-                Map.of("type", "string"),
-                dataBindingSchema(),
-                functionCallSchema()));
-        return schema;
-    }
-
-    public static Map<String, Object> dynamicNumberSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(
-                Map.of("type", "number"),
-                dataBindingSchema(),
-                functionCallSchema()));
-        return schema;
-    }
-
-    public static Map<String, Object> dynamicBooleanSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(
-                Map.of("type", "boolean"),
-                dataBindingSchema(),
-                functionCallSchema()));
-        return schema;
-    }
-
-    public static Map<String, Object> functionCallSchema() {
-        Map<String, Object> args = new LinkedHashMap<>();
-        args.put("type", "object");
-        args.put("additionalProperties", true);
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("type", "object");
-        schema.put("required", List.of("@call"));
-        schema.put("additionalProperties", true);
-        schema.put("properties", Map.of(
-                "@call", Map.of("type", "string"),
-                "catalogId", Map.of("type", "string"),
-                "args", args));
-        return schema;
-    }
-
-    public static Map<String, Object> dynamicStringListSchema() {
-        Map<String, Object> array = new LinkedHashMap<>();
-        array.put("type", "array");
-        array.put("items", Map.of("type", "string"));
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(array, dataBindingSchema()));
-        return schema;
-    }
-
-    public static Map<String, Object> dynamicValueSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(
-                Map.of("type", "string"),
-                Map.of("type", "number"),
-                Map.of("type", "boolean"),
-                Map.of("type", "array"),
-                Map.of("type", "object"),
-                dataBindingSchema(),
-                functionCallSchema()));
-        return schema;
-    }
-
-    public static Map<String, Object> childListSchema() {
-        Map<String, Object> bareList = new LinkedHashMap<>();
-        bareList.put("type", "array");
-        bareList.put("items", Map.of("type", "string"));
-
-        Map<String, Object> template = new LinkedHashMap<>();
-        template.put("type", "object");
-        template.put("required", List.of("componentId", "path"));
-        template.put("additionalProperties", false);
-        template.put("properties", Map.of(
-                "componentId", Map.of("type", "string"),
-                "path", Map.of("type", "string")));
-
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(bareList, template));
-        return schema;
-    }
-
-    public static Map<String, Object> checkRuleSchema() {
-        Map<String, Object> condition = new LinkedHashMap<>();
-        condition.put("oneOf", List.of(dataBindingSchema(), functionCallSchema()));
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("type", "object");
-        schema.put("additionalProperties", false);
-        schema.put("required", List.of("condition"));
-        schema.put("properties", Map.of(
-                "condition", condition,
-                "message", Map.of("type", "string")));
-        return schema;
-    }
-
-    public static Map<String, Object> checkableSchema() {
-        Map<String, Object> checks = new LinkedHashMap<>();
-        checks.put("type", "array");
-        checks.put("items", checkRuleSchema());
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("type", "object");
-        schema.put("additionalProperties", false);
-        schema.put("properties", Map.of("@checks", checks));
-        return schema;
-    }
-
-    public static Map<String, Object> accessibilitySchema() {
-        Map<String, Object> live = new LinkedHashMap<>();
-        live.put("type", "string");
-        live.put("enum", List.of("off", "polite", "assertive"));
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("label", dynamicStringSchema());
-        properties.put("description", dynamicStringSchema());
-        properties.put("live", live);
-        properties.put("hidden", dynamicBooleanSchema());
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("type", "object");
-        schema.put("additionalProperties", false);
-        schema.put("properties", properties);
-        return schema;
+    public static boolean isConstrained(Map<String, Object> schema) {
+        if (schema == null || schema.isEmpty()) {
+            return false;
+        }
+        for (String key : CONSTRAINT_KEYS) {
+            if (schema.containsKey(key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * {@code @metadata.extensions} uses the vendored {@code Extensions} def: UAX #31
-     * {@code patternProperties} and {@code additionalProperties: false}. A handwritten
-     * open object would accept keys the spec rejects, such as {@code 123start_with_number}.
+     * Walk {@code schema} and inline every nested {@code $ref}. An unresolved ref throws
+     * instead of being stripped to {@code {}}.
      */
-    public static Map<String, Object> extensionsSchema() {
-        Object patterns = VENDORED_EXTENSIONS.get("patternProperties");
-        if (!(patterns instanceof Map<?, ?> patternMap) || patternMap.isEmpty()) {
-            throw new IllegalStateException("vendored Extensions is missing patternProperties");
+    public static Map<String, Object> expand(Map<String, Object> schema) {
+        if (schema == null) {
+            throw new IllegalStateException("catalog schema collapsed to an empty schema");
         }
-        Object additional = VENDORED_EXTENSIONS.get("additionalProperties");
-        if (!Boolean.FALSE.equals(additional)) {
-            throw new IllegalStateException("vendored Extensions must set additionalProperties to false");
+        return expandNode(schema, new HashSet<>());
+    }
+
+    private static Map<String, Object> resolve(String ref, Set<String> stack) {
+        String name = defName(ref);
+        if (name == null) {
+            return null;
         }
+        if ("anyFunction".equals(name) || "anyComponent".equals(name)) {
+            return catalogUnion(name);
+        }
+        if (ref.contains("#/functions/") || ref.contains("#/components/")) {
+            return catalogUnion(ref.contains("#/functions/") ? "anyFunction" : "anyComponent");
+        }
+        Map<String, Object> def = DEFS.get(name);
+        if (def == null) {
+            return null;
+        }
+        if (!stack.add(name)) {
+            return cycleSchema(def);
+        }
+        try {
+            return expandNode(A2UiMaps.deepCopy(def), stack);
+        } finally {
+            stack.remove(name);
+        }
+    }
+
+    private static Map<String, Object> expandNode(Map<String, Object> schema, Set<String> stack) {
+        Object ref = schema.get("$ref");
+        if (ref instanceof String refString) {
+            Map<String, Object> inlined = resolve(refString, stack);
+            if (!isConstrained(inlined)) {
+                throw new IllegalStateException("catalog $ref collapsed to an empty schema: " + refString);
+            }
+            Map<String, Object> merged = new LinkedHashMap<>(inlined);
+            for (Map.Entry<String, Object> entry : schema.entrySet()) {
+                if ("$ref".equals(entry.getKey()) || DROPPED_KEYWORDS.contains(entry.getKey())) {
+                    continue;
+                }
+                merged.put(entry.getKey(), expandValue(entry.getValue(), stack));
+            }
+            return merged;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : schema.entrySet()) {
+            if (DROPPED_KEYWORDS.contains(entry.getKey())) {
+                continue;
+            }
+            copy.put(entry.getKey(), expandValue(entry.getValue(), stack));
+        }
+        return copy;
+    }
+
+    private static Object expandValue(Object value, Set<String> stack) {
+        if (value instanceof Map<?, ?> map) {
+            return expandNode(A2UiMaps.copyOf(map), stack);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> copy = new java.util.ArrayList<>(list.size());
+            for (Object item : list) {
+                copy.add(expandValue(item, stack));
+            }
+            return copy;
+        }
+        return value;
+    }
+
+    /**
+     * {@code anyFunction} and {@code anyComponent} point at the catalog document's function and
+     * component maps, not at a self-contained {@code $defs} entry. A bounded object keeps the ref
+     * from collapsing. The function arm does not also match {@code @index}, so it can sit in
+     * {@code oneOf} beside {@code IndexSystemFunction}.
+     */
+    private static Map<String, Object> catalogUnion(String name) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
-        schema.put("additionalProperties", false);
-        schema.put("patternProperties", A2UiMaps.deepCopy(patternMap));
+        schema.put("additionalProperties", true);
+        if ("anyFunction".equals(name)) {
+            Map<String, Object> call = new LinkedHashMap<>();
+            call.put("type", "string");
+            call.put("not", Map.of("const", "@index"));
+            schema.put("properties", Map.of("@call", call));
+            schema.put("required", List.of("@call"));
+            schema.put("description",
+                    "A catalog function call. Argument shape is checked against the named function.");
+        } else {
+            schema.put("description", "A catalog component.");
+        }
         return schema;
     }
 
-    private static Map<String, Object> vendoredDef(String name) {
-        try (InputStream inputStream = A2UiCatalogRefSchemas.class.getResourceAsStream(
-                "/META-INF/a2ui/v1/common_types.json")) {
+    private static Map<String, Object> cycleSchema(Map<String, Object> def) {
+        Map<String, Object> cycle = new LinkedHashMap<>();
+        Object type = def.get("type");
+        cycle.put("type", type instanceof String ? type : "object");
+        Object description = def.get("description");
+        if (description != null) {
+            cycle.put("description", description);
+        }
+        return cycle;
+    }
+
+    private static Map<String, Map<String, Object>> loadDefs() {
+        Map<String, Map<String, Object>> defs = new LinkedHashMap<>();
+        putDefs(defs, "/META-INF/a2ui/v1/common_types.json");
+        putDefs(defs, "/META-INF/a2ui/v1/catalog.json");
+        return Map.copyOf(defs);
+    }
+
+    private static void putDefs(Map<String, Map<String, Object>> into, String resource) {
+        try (InputStream inputStream = A2UiCatalogRefSchemas.class.getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new IllegalStateException("A2UI common types resource not found");
+                throw new IllegalStateException("A2UI schema resource not found: " + resource);
             }
             Map<String, Object> document = new ObjectMapper().readValue(inputStream, new TypeReference<>() {});
             Object defsNode = document.get("$defs");
-            if (!(defsNode instanceof Map<?, ?> defs) || !(defs.get(name) instanceof Map<?, ?> def)) {
-                throw new IllegalStateException("A2UI common types are missing $defs." + name);
+            if (!(defsNode instanceof Map<?, ?> defs)) {
+                throw new IllegalStateException(resource + " is missing $defs");
             }
-            return A2UiMaps.copyOf(def);
+            for (Map.Entry<?, ?> entry : defs.entrySet()) {
+                if (entry.getValue() instanceof Map<?, ?> schema) {
+                    into.putIfAbsent(String.valueOf(entry.getKey()), A2UiMaps.deepCopy(schema));
+                }
+            }
         } catch (IOException ex) {
-            throw new UncheckedIOException("Failed to load A2UI common types", ex);
+            throw new UncheckedIOException("Failed to load " + resource, ex);
         }
-    }
-
-    public static Map<String, Object> actionSchema() {
-        Map<String, Object> eventObj = new LinkedHashMap<>();
-        eventObj.put("type", "object");
-        eventObj.put("required", List.of("name"));
-        eventObj.put("additionalProperties", false);
-        eventObj.put("properties", Map.of(
-                "name", Map.of("type", "string"),
-                "context", Map.of("type", "object", "additionalProperties", true)));
-
-        Map<String, Object> eventAction = new LinkedHashMap<>();
-        eventAction.put("type", "object");
-        eventAction.put("required", List.of("event"));
-        eventAction.put("additionalProperties", false);
-        eventAction.put("properties", Map.of("event", eventObj));
-
-        Map<String, Object> functionCallAction = new LinkedHashMap<>();
-        functionCallAction.put("type", "object");
-        functionCallAction.put("required", List.of("functionCall"));
-        functionCallAction.put("additionalProperties", false);
-        functionCallAction.put("properties", Map.of(
-                "functionCall", Map.of("type", "object", "additionalProperties", true)));
-
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("oneOf", List.of(eventAction, functionCallAction));
-        return schema;
     }
 
     /**
