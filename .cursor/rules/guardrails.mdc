@@ -1,14 +1,30 @@
 ---
-description: Every found bug gets a structural guardrail before the change is done
+description: Encode durable lessons from bugs and owner corrections before the task is done
 alwaysApply: true
 ---
 
 # Guardrails
 
-When an agent fixes a bug, or a reviewer finds one, run pstack's `correct` skill on that mistake. Encode the lesson in this order:
+Run pstack on the lesson, then encode every **durable** correction on the same ladder. Skip one-off or task-specific guidance.
+
+## When to run
+
+| Trigger | Skill |
+|---------|--------|
+| Bug fix, or a reviewer finding a bug | `correct` |
+| Owner corrected the agent during the task (process, style, wording, approach—not only defects) | `reflect` before the task ends |
+| On demand | `/learn` (same flow as `reflect`) |
+
+## Ladder (same order for `correct` and `reflect`)
 
 1. **Design or types** that make the bad state unrepresentable. Move callers, then delete the old API.
 2. **A build-enforced check** when a gap remains: an ArchUnit test, an Error Prone, Checkstyle, or Maven Enforcer rule, or a test that fails on the bad pattern.
 3. **A learned-rules line in `AGENTS.md`** only for a judgment call those checks cannot express.
+
+`reflect` may also propose edits to an existing skill; durable repo lessons still climb this ladder. Skill-only prose is not a substitute for design or build enforcement when those can carry the rule.
+
+## Owner approval
+
+Proposed learned-rules lines and edits to repo rules or skills belong in the PR body under **Proposed guardrails** for owner review. Say **None** when there are no proposals. Never commit them to `main` outside a reviewed PR.
 
 Name the guardrail in the PR body. A learned-rules line names the guardrail that covers it.

@@ -13,7 +13,7 @@ A PR is ready for the owner when every line holds.
 
 1. **`mvn verify -B -ntp` is green on the PR head in CI**, not only on the author's machine. Paste `BUILD SUCCESS` and per-module test and skip counts in the review guide **Evidence** section. Explain any change in those counts.
 2. **The PR body has a review guide** with the headings below, in order.
-3. **Each bug fix names its guardrail**, per `.cursor/rules/guardrails.mdc`: design or types first, then a build-enforced check, then an `AGENTS.md` learned-rules line only when checks cannot express the rule.
+3. **Each durable correction names its guardrail**, per `.cursor/rules/guardrails.mdc` (`correct` for bugs, `reflect` or `/learn` for owner corrections): design or types first, then a build-enforced check, then an `AGENTS.md` learned-rules line only when checks cannot express the rule. Proposed learned-rules and rule or skill edits go under **Proposed guardrails** in the PR body for owner review.
 4. **Each new test was seen failing before the fix.** Paste the failing output from a run against unfixed code or from a probe that reintroduces the bug. A test that was never seen failing is not evidence.
 5. **Docs match the code.** When the docs-accuracy layer exists, it must pass. Upstream claims in docs carry a date and a link; say when you could not verify.
 6. **The review the risk tier calls for is done**, and each proven finding is fixed or deferred by the owner by name.

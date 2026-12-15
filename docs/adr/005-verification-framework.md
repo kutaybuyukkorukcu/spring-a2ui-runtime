@@ -100,7 +100,7 @@ A PR is ready for the owner when every line holds. The PR template and the merge
 
 1. **`mvn verify` is green on the PR head in CI**, not only on the author's machine. The PR body pastes `BUILD SUCCESS` and the test and skip counts per module, and explains any change in those counts.
 2. **The PR body has a review guide** in the format below.
-3. **Each bug fix names its guardrail**, per `.cursor/rules/guardrails.mdc`: the type or design change, the build-enforced check, or the `AGENTS.md` learned-rules line, in that order of preference.
+3. **Each durable correction names its guardrail**, per `.cursor/rules/guardrails.mdc`: the type or design change, the build-enforced check, or the `AGENTS.md` learned-rules line, in that order of preference. Proposed learned-rules and rule or skill edits belong under **Proposed guardrails** in the PR body.
 4. **Each new test was seen failing before the fix.** The PR body pastes the failing output from the test run against the unfixed code, or from a probe that reintroduces the bug, as PR #40 did. A test that was never seen failing is not evidence.
 5. **Docs match the code.** The docs-accuracy check passes. Any new claim about an upstream project (a release, an issue state, a renderer status) has a date and a link. A claim the author could not verify says so.
 6. **The review that the risk tier calls for is done**, and each proven finding is fixed or deferred by the owner by name.
@@ -166,7 +166,7 @@ Review discipline (same for every plan step and every stack):
 |------|------|-----|
 | Repo-local verification skill and its feature map | At each Maven Central release cut, and when a PR adds or removes an HTTP route or SSE event name | Present at `.cursor/skills/verify-spring-a2ui/` (step 11). Keep it current with pstack `maintain-verification-skill`. Outcome is clean, changed, or blocked. A changed run ships one PR of corrections. |
 | Formal model of the dedupe slots | Skipped (owner, 2026-12-05) | No coverage record. Revisit `maintain-formal-verification-skill` only if a review of parallel two-hop generation flags ordering risk in `A2UiIngressDeduper`. |
-| Guardrail table in `AGENTS.md` | Whenever a bug is fixed or a reviewer finds one | pstack `correct`, per `.cursor/rules/guardrails.mdc`. Drop a rule once its mistake can no longer compile or pass the build. |
+| Guardrail table in `AGENTS.md` | Durable lesson from a bug (`correct`), a reviewer finding, or an owner correction (`reflect` / `/learn`) | Same ladder in `.cursor/rules/guardrails.mdc`. Drop a rule once its mistake can no longer compile or pass the build. |
 | This ADR's layer table | When a layer ships or is dropped | Edit the "Today" column in the same PR that changes it. |
 | Performance claims (parallel two-hop is next) | Any PR that reports a speedup or a regression | pstack `benchmark-checklist` before the number goes in the PR body. |
 
