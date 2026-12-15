@@ -202,6 +202,90 @@ public class A2UiDynamicAssemblyService {
         return List.copyOf(messages);
     }
 
+    /**
+     * Normalizes and validates one planner component object the same way {@link #assemble} does per component,
+     * without building the full surface message list.
+     */
+    public ComponentDefinition validateSingleComponent(
+            Map<String, Object> component,
+            String catalogId,
+            String negotiatedSurfaceId,
+            List<Map<String, Object>> ignoredPriorComponents) {
+        return validateSingleComponent(component, catalogId, negotiatedSurfaceId);
+    }
+
+    public ComponentDefinition validateSingleComponent(
+            Map<String, Object> component,
+            String catalogId,
+            String negotiatedSurfaceId) {
+        if (catalogId == null || catalogId.isBlank()) {
+            throw new SurfaceExecutionException(
+                    "catalogId is required",
+                    SurfaceErrorCodes.TRANSFORM_FAILED,
+                    null);
+        }
+        if (negotiatedSurfaceId == null || negotiatedSurfaceId.isBlank()) {
+            throw new SurfaceExecutionException(
+                    "negotiatedSurfaceId is required",
+                    SurfaceErrorCodes.TRANSFORM_FAILED,
+                    null);
+        }
+        if (component == null) {
+            throw new SurfaceExecutionException(
+                    "component must not be null",
+                    SurfaceErrorCodes.TRANSFORM_FAILED,
+                    null);
+        }
+
+        List<Map<String, Object>> sanitized;
+        try {
+            sanitized = sanitizeComponents(List.of(component));
+        } catch (SurfaceExecutionException ex) {
+            throw ex;
+        }
+
+        ComponentDefinition normalized;
+        try {
+            normalized = componentNormalizer.normalizePartial(sanitized.getFirst());
+        } catch (A2UiIdentifierException ex) {
+            throw new SurfaceExecutionException(
+                    ex.getMessage(),
+                    SurfaceErrorCodes.A2UI_VALIDATION_FAILED,
+                    List.of(new A2UiDiagnostic(
+                            "components",
+                            A2UiErrorCode.INVALID_COMPONENT_ID.code(),
+                            A2UiErrorCode.INVALID_COMPONENT_ID.category().name(),
+                            ex.getMessage(),
+                            null)));
+        } catch (IllegalArgumentException ex) {
+            throw new SurfaceExecutionException(
+                    ex.getMessage(),
+                    SurfaceErrorCodes.A2UI_VALIDATION_FAILED,
+                    List.of(new A2UiDiagnostic(
+                            "components",
+                            A2UiErrorCode.INVALID_COMPONENT_DEFINITION.code(),
+                            A2UiErrorCode.INVALID_COMPONENT_DEFINITION.category().name(),
+                            ex.getMessage(),
+                            Map.of("id", sanitized.getFirst().get("id")))));
+        }
+
+        A2UiMessage.UpdateComponents update = new A2UiMessage.UpdateComponents(
+                negotiatedSurfaceId, List.of(normalized));
+        A2UiAssembleGate.check(
+                List.of(update), resolveAllowList(actionAllowList), catalogRegistry, catalogId);
+
+        List<A2UiDiagnostic> diagnostics = messageValidator.validateSingle(
+                update, A2UiValidationContext.forCatalog(catalogId));
+        if (!diagnostics.isEmpty()) {
+            throw new SurfaceExecutionException(
+                    "Dynamic surface failed validation",
+                    SurfaceErrorCodes.A2UI_VALIDATION_FAILED,
+                    diagnostics);
+        }
+        rejectHiddenComponents(List.of(update));
+        return normalized;
+    }
+
     private void rejectHiddenComponents(List<A2UiMessage> messages) {
         A2UiComponentVisibility.firstHiddenType(messages, surfacePolicy).ifPresent(componentType -> {
             runtimeMetrics.recordPolicyRejected("component");

@@ -13,7 +13,13 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiComposeHop;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.MessagePart;
+import org.springframework.ai.chat.messages.part.StreamingParts;
+import org.springframework.ai.chat.messages.part.ToolCallPart;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -187,6 +193,9 @@ public class A2UiDynamicTools {
             if (stopped(hop)) {
                 return;
             }
+            if (session.isSurfaceEnvelopeCommitted()) {
+                throw ex;
+            }
             if (!SurfaceErrorCodes.A2UI_VALIDATION_FAILED.equals(ex.getErrorCode())) {
                 throw ex;
             }
@@ -202,6 +211,7 @@ public class A2UiDynamicTools {
 
         runtimeMetrics.recordDynamicValidationFailed();
         session.clearRenderedMessages();
+        session.resetProgressiveState();
 
         List<A2UiDiagnostic> diagnostics = extractDiagnostics(validationFailure);
         try {
@@ -231,20 +241,59 @@ public class A2UiDynamicTools {
             ChatClient plannerClient) {
         Map<String, Object> plannerToolContext = Map.of(SESSION_CONTEXT_KEY, session);
         ToolCallback renderToolCallback = buildRenderA2UiToolCallback(session.catalogId());
+        ChatClient.ChatClientRequestSpec requestSpec = plannerClient.prompt()
+                .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
+                .user(promptProvider.createPlannerUserPrompt(
+                        promptContext, session.surfaceId(), validationDiagnostics))
+                .toolCallbacks(renderToolCallback)
+                .toolContext(plannerToolContext);
 
         long started = System.nanoTime();
         try {
-            plannerClient.prompt()
-                    .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
-                    .user(promptProvider.createPlannerUserPrompt(
-                            promptContext, session.surfaceId(), validationDiagnostics))
-                    .toolCallbacks(renderToolCallback)
-                    .toolContext(plannerToolContext)
-                    .call()
-                    .content();
+            try {
+                ChatClient.StreamResponseSpec streamSpec = requestSpec.stream();
+                RenderA2UiProgressiveReader reader = new RenderA2UiProgressiveReader(
+                        session, assemblyService, new ObjectMapper());
+                streamSpec.chatResponse()
+                        .doOnNext(response -> consumePlannerChunk(session, response, reader))
+                        .blockLast();
+            } catch (UnsupportedOperationException ex) {
+                requestSpec.call().content();
+                return;
+            }
+            if (!session.hasRenderedMessages() && !session.sawPartialRenderArgument()) {
+                requestSpec.call().content();
+            }
         } finally {
             runtimeMetrics.recordComposeHop(
                     A2UiComposeHop.PLANNER, Duration.ofNanos(System.nanoTime() - started));
+        }
+    }
+
+    private static void consumePlannerChunk(
+            DynamicRenderSession session, ChatResponse response, RenderA2UiProgressiveReader reader) {
+        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+            return;
+        }
+        AssistantMessage output = response.getResult().getOutput();
+        for (MessagePart part : output.getParts()) {
+            if (!(part instanceof ToolCallPart toolCallPart)) {
+                continue;
+            }
+            AssistantMessage.ToolCall toolCall = toolCallPart.toolCall();
+            if (toolCall == null || !RENDER_TOOL_NAME.equals(toolCall.name())) {
+                continue;
+            }
+            String arguments = toolCall.arguments();
+            if (arguments == null) {
+                continue;
+            }
+            if (StreamingParts.isPartial(toolCallPart)) {
+                reader.notePartialDelta();
+                reader.appendFragment(arguments);
+            } else if (session.sawPartialRenderArgument()) {
+                reader.replaceWithComplete(arguments);
+            }
         }
     }
 

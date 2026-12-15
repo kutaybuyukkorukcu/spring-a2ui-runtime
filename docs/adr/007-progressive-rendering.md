@@ -1,12 +1,13 @@
 # ADR 007: Progressive surface rendering
 
-| Status | Proposed |
+| Status | Accepted |
 |--------|----------|
 | Date | 2026-12-11 |
+| Owner decision | 2026-12-16 Kutay: commit-on-emit. After the first surface envelope, later validation failures end the stream with the existing error code; envelopes already sent stay; no `deleteSurface`; no second planner call. |
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (stream-only SSE, fail-fast) · [ADR 003](003-catalog-scoped-fail-fast.md) (this catalog, one validator) · [ADR 006](006-prompt-first-generation.md) (prompt-first, one validation retry) |
 
-Implementation waits on the owner accepting the mid-stream contract in **Confirmation before implementation**. The code on `main` (`4.0.0-SNAPSHOT`) still emits surface envelopes only after `generate` returns.
+The code on `main` (`4.0.0-SNAPSHOT`) is moving to **Confirmation before implementation** in this ADR: progressive envelopes ship on the planner stream path while validation stays catalog-scoped and fail-fast.
 
 ## Context
 
