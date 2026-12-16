@@ -13,14 +13,14 @@ Never select Fast, and never pass a model slug that contains `fast`.
 
 | Level | Model | Where it runs |
 |-------|--------|----------------|
-| Design, architecture, and brainstorming | `grok-4.7-high` | Here |
-| Implementation of an accepted design, and bug fixes | `composer-2.5` | Subagent |
-| Chores (tests, git, GitHub Actions, commits, pull requests, validation, translation, formatting) | `composer-2.5` | Subagent |
-| Tier 3 cross-check | `composer-2.5` implements. `claude-opus-5-5` does one cross-check review per stack | Subagent, on the PR that carries the tier 3 change |
+| Design, architecture, and brainstorming | `grok-4.7-high` | This cloud agent |
+| Implementation of an accepted design, and bug fixes | `composer-2.5` | This cloud agent |
+| Chores (tests, git, GitHub Actions, commits, pull requests, validation, translation, formatting) | `composer-2.5` | This cloud agent |
+| Tier 3 cross-check | `composer-2.5` implements. `claude-opus-5-5` does one cross-check review per stack | Read-only subagent on the PR that carries the tier 3 change |
 
 Claude Fable is used only when Kutay explicitly asks for a high-overview planning task.
 
-Launch a general-purpose subagent for implementation, bug fixes, and chores, and pass `composer-2.5`. Hand it the goal, the decision, and the files. Let it decide the steps.
+One cloud agent owns each task. Implementation, bug fixes, and chores stay in this agent when the level table applies. Typed subagents are for read-only exploration or review passes only—not to split implementation across agents.
 
 Design, architecture, and brainstorming stay on `grok-4.7-high`, including the plan for a tier 3 change. That lane covers trade-offs, shape, and the words in `docs/adr/` and `CONTEXT.md`. A settled design is what implementation receives.
 

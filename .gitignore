@@ -30,6 +30,7 @@ dist/
 !.cursor/rules/
 !.cursor/agents/
 !.cursor/skills/
+!.cursor/commands/
 !.cursor/settings.json
 
 # Agent harness working memory — not product
