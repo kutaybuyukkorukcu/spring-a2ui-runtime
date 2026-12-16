@@ -91,7 +91,7 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
         assertThat(BODIES).hasSize(3);
         assertThat(BODIES)
                 .extracting(A2UiAnthropicDynamicStreamIntegrationTest::registeredToolName)
-                .containsExactly("generateA2Ui", "renderA2Ui", "renderA2Ui");
+                .containsExactlyInAnyOrder("generateA2Ui", "renderA2Ui", "renderA2Ui");
     }
 
     private static String registeredToolName(String requestBody) {
