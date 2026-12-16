@@ -231,6 +231,17 @@ class A2UiProgressiveRenderStreamTest {
     }
 
     @Test
+    void completeStreamWithoutToolCallbackAssemblesOnce() {
+        when(streamResponseSpec.chatResponse()).thenReturn(Flux.just(chunk(FULL_ARGS, false, 0)));
+
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, A2UiRuntimeEventCollector.DISABLED);
+        dynamicTools.beginPlanner(session, Runnable::run).join();
+
+        assertThat(session.renderedMessages()).hasSize(3);
+    }
+
+    @Test
     void partialChunkHasNoAggregateToolCalls() {
         ChatResponse partial = chunk("{\"components\":[", true, 0);
         AssistantMessage assistant = partial.getResult().getOutput();

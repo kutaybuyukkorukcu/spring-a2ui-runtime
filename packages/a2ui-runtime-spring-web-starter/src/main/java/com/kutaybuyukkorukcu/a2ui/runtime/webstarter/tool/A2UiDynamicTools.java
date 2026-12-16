@@ -13,6 +13,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiComposeHop;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -249,11 +250,12 @@ public class A2UiDynamicTools {
                 .toolContext(plannerToolContext);
 
         long started = System.nanoTime();
+        ObjectMapper objectMapper = new ObjectMapper();
         try {
             try {
                 ChatClient.StreamResponseSpec streamSpec = requestSpec.stream();
-                RenderA2UiProgressiveReader reader = new RenderA2UiProgressiveReader(
-                        session, assemblyService, new ObjectMapper());
+                RenderA2UiProgressiveReader reader =
+                        new RenderA2UiProgressiveReader(session, assemblyService, objectMapper);
                 streamSpec.chatResponse()
                         .doOnNext(response -> consumePlannerChunk(session, response, reader))
                         .blockLast();
@@ -261,8 +263,11 @@ public class A2UiDynamicTools {
                 requestSpec.call().content();
                 return;
             }
-            if (!session.hasRenderedMessages() && !session.sawPartialRenderArgument()) {
-                requestSpec.call().content();
+            if (!session.hasRenderedMessages()) {
+                String completeArguments = session.takeCompleteRenderToolArguments();
+                if (completeArguments != null) {
+                    applyCompleteRenderToolArguments(session, completeArguments, objectMapper);
+                }
             }
         } finally {
             runtimeMetrics.recordComposeHop(
@@ -276,6 +281,7 @@ public class A2UiDynamicTools {
             return;
         }
         AssistantMessage output = response.getResult().getOutput();
+        boolean renderToolSeen = false;
         for (MessagePart part : output.getParts()) {
             if (!(part instanceof ToolCallPart toolCallPart)) {
                 continue;
@@ -288,13 +294,60 @@ public class A2UiDynamicTools {
             if (arguments == null) {
                 continue;
             }
+            renderToolSeen = true;
             if (StreamingParts.isPartial(toolCallPart)) {
                 reader.notePartialDelta();
                 reader.appendFragment(arguments);
-            } else if (session.sawPartialRenderArgument()) {
-                reader.replaceWithComplete(arguments);
+            } else {
+                acceptCompleteRenderArguments(session, reader, arguments);
             }
         }
+        if (!renderToolSeen) {
+            for (AssistantMessage.ToolCall toolCall : output.getToolCalls()) {
+                if (toolCall == null || !RENDER_TOOL_NAME.equals(toolCall.name())) {
+                    continue;
+                }
+                String arguments = toolCall.arguments();
+                if (arguments == null || arguments.isBlank()) {
+                    continue;
+                }
+                acceptCompleteRenderArguments(session, reader, arguments);
+            }
+        }
+    }
+
+    private static void acceptCompleteRenderArguments(
+            DynamicRenderSession session, RenderA2UiProgressiveReader reader, String arguments) {
+        if (session.sawPartialRenderArgument()) {
+            reader.replaceWithComplete(arguments);
+        } else {
+            session.setCompleteRenderToolArguments(arguments);
+        }
+    }
+
+    private void applyCompleteRenderToolArguments(
+            DynamicRenderSession session, String arguments, ObjectMapper objectMapper) {
+        try {
+            Map<String, Object> payload =
+                    objectMapper.readValue(arguments, new TypeReference<Map<String, Object>>() {});
+            String surfaceId = stringField(payload, "surfaceId");
+            String root = stringField(payload, "root");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> components = (List<Map<String, Object>>) payload.get("components");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) payload.get("data");
+            RenderA2UiArgs args = new RenderA2UiArgs(surfaceId, root, components, data);
+            session.setRenderedMessages(assemblyService.assemble(args, session.catalogId(), session.surfaceId()));
+        } catch (SurfaceExecutionException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to assemble planner renderA2Ui arguments from stream", ex);
+        }
+    }
+
+    private static String stringField(Map<String, Object> payload, String key) {
+        Object value = payload.get(key);
+        return value instanceof String text ? text : null;
     }
 
     /**

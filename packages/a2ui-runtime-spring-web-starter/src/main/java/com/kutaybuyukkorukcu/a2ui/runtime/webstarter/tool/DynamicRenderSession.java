@@ -30,6 +30,7 @@ public final class DynamicRenderSession {
     private final List<Map<String, Object>> emittedComponentMaps = new ArrayList<>();
     private volatile boolean surfaceEnvelopeCommitted;
     private volatile boolean sawPartialRenderArgument;
+    private volatile String completeRenderToolArguments;
 
     public DynamicRenderSession(
             String surfaceId,
@@ -134,6 +135,16 @@ public final class DynamicRenderSession {
         sawPartialRenderArgument = true;
     }
 
+    void setCompleteRenderToolArguments(String arguments) {
+        completeRenderToolArguments = arguments;
+    }
+
+    String takeCompleteRenderToolArguments() {
+        String arguments = completeRenderToolArguments;
+        completeRenderToolArguments = null;
+        return arguments;
+    }
+
     RenderA2UiArgumentCursor argumentCursor(ObjectMapper objectMapper) {
         if (argumentCursor == null) {
             argumentCursor = new RenderA2UiArgumentCursor(objectMapper);
@@ -151,6 +162,7 @@ public final class DynamicRenderSession {
         }
         surfaceEnvelopeCommitted = false;
         sawPartialRenderArgument = false;
+        completeRenderToolArguments = null;
     }
 
     void attachPlanner(PlannerHop plannerHop) {

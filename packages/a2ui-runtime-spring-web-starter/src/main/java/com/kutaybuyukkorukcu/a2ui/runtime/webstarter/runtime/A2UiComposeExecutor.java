@@ -92,11 +92,14 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
         }
         pool.shutdownNow();
         try {
-            if (!pool.awaitTermination(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
-                return;
-            }
+            pool.awaitTermination(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
             for (Thread thread : threads) {
-                thread.join(CLOSE_TIMEOUT.toMillis());
+                long remaining = CLOSE_TIMEOUT.toMillis();
+                long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(remaining);
+                while (thread.isAlive() && remaining > 0) {
+                    thread.join(remaining);
+                    remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                }
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
