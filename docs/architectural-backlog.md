@@ -10,7 +10,7 @@ Callers should get **leverage**; maintainers should get **locality**. Vocabulary
 
 Does **not** reopen [ADR 001](adr/001-streaming-surface-generation.md), [ADR 002](adr/002-in-product-surfaces.md), or [ADR 003](adr/003-catalog-scoped-fail-fast.md): dual generation modes stay; template stays frozen; dynamic stays gravity; native SSE and fail-fast stay; fail-fast stays **this catalog**; one compose **module** and assembly-owns-validation stay. Several items below **implement** ADR 003’s “Not in this ADR” list rather than reversing it.
 
-Product Later slices (parallel two-hop, host compose tools, dynamic tool forcing beyond OpenAI, provider prompt cache) stay in [`BACKLOG.md`](../BACKLOG.md). This file is **depth in `packages/`**, not those slices.
+Product order stays in [`BACKLOG.md`](../BACKLOG.md). Parallel two-hop and prompt-first generation are on `main`. A facts hop is the post-`4.0.0` module `a2ui-agent-starter`, not a change in `packages/` under this file. This file is **depth in `packages/`**.
 
 ---
 

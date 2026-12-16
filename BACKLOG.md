@@ -1,8 +1,8 @@
 # Backlog
 
-Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4 / Spring AI 2.1** (PR 1 of [boot4-upgrade plan](docs/plans/boot4-upgrade.md)) → **`4.0.0` release** → **Later** (Google GenAI named forcing → facts hop → progressive rendering; residual).
+Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** (active, [ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
 
-ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md)
+ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md)
 
 **Branches:** `main` (v1.0 line) · `2.2.x` / `1.1.x` for older protocol lines.
 
@@ -31,7 +31,7 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 ### Generation (shipped)
 
-- **Dynamic (default):** two-hop tools (`generateA2Ui` → `renderA2Ui`), prompt-first, catalog validation, one retry — no page templates and no `tool_choice`. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 006](docs/adr/006-prompt-first-generation.md)).
+- **Dynamic (default):** two-hop tools (`generateA2Ui` → `renderA2Ui`), prompt-first, catalog validation, one retry. No page templates and no `tool_choice`. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 006](docs/adr/006-prompt-first-generation.md)). The running code still emits the full surface after `generate` returns. Progressive rendering is proposed in [ADR 007](docs/adr/007-progressive-rendering.md).
 - **Template (frozen):** host-registered specs; prefer host **`assemble`** when the tree is already known.
 - **Host catalog SPI:** vendored basic v1.0 catalog + `A2UiCatalogContribution`.
 
@@ -54,6 +54,8 @@ Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google Ge
 | Stored model response replay (v1.0) | **`3.1.0`** | PR #32 corpus ported, no re-record — #68 |
 | Shipped-example schema guardrails | **`3.1.0`** | PR #74 (after merge) |
 | Mixed-flow guide (checkout/payment rule) | **`3.1.0`** | [mixed-flow guide](docs/guides/mixed-flow-in-your-app.md) — PR #76 |
+| Boot 4.2 and Spring AI 2.1 | **`4.0.0-SNAPSHOT`** | On `main`. Parent 4.2.0, `spring-ai.version` 2.1.0. |
+| Prompt-first generation | **`4.0.0-SNAPSHOT`** | [ADR 006](docs/adr/006-prompt-first-generation.md). No `tool_choice`. OpenAI, Anthropic, Google GenAI. |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
 
@@ -61,19 +63,15 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ## Later — residual
 
-**Sequencing (locked):** host compose tools (facts hop) → Spring AI 2.x / Boot 4 → progressive rendering. Facts hop vs upgrade order: **TBD by owner**.
+**`4.0.0` core is a pure UI runtime (Choice B, 2026-12-11).** Compose stays `generateA2Ui` then one-shot `renderA2Ui`. The runtime does not add a facts hop. World facts stay host tools or request `context`. The analogy is CopilotKit's planner-facing `generate_a2ui`, a UI tool that runs a secondary model for the surface ([A2UI in CopilotKit](https://docs.copilotkit.ai/generative-ui/a2ui), checked 2026-12-11). Named Google GenAI `tool_choice` is closed. [ADR 006](docs/adr/006-prompt-first-generation.md) removed per-provider forcing.
 
-### Host compose tools (facts hop)
+### `a2ui-agent-starter` (post-`4.0.0`)
 
-**After** parallel two-hop (shipped in **`3.1.0`**). World facts stay **host tools or request `context`**, not runtime internet. Host tools may run on a **facts hop before the planner**; the planner stays one-shot `renderA2Ui` (prompt-first, [ADR 006](docs/adr/006-prompt-first-generation.md)).
+Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`.
 
-### Spring AI 2.x / Boot 4 upgrade
+### Progressive rendering (active)
 
-The Boot **4.2.0** / Spring AI **2.1.0** bump is on `main` (`4.0.0-SNAPSHOT`). Prompt-first generation is [ADR 006](docs/adr/006-prompt-first-generation.md). Tool-argument deltas for progressive rendering stay Later. Execution notes: [Boot 4 / Spring AI 2.1](docs/plans/boot4-upgrade.md).
-
-### Progressive rendering
-
-Blocked on Boot 4 tool-argument streaming. Per-component catalog validation before emit; revisit fail-fast and the single validation retry mid-stream ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 003](docs/adr/003-catalog-scoped-fail-fast.md)).
+Proposed contract: [ADR 007](docs/adr/007-progressive-rendering.md). Execution: [progressive rendering plan](docs/plans/progressive-rendering.md). Boot 4.2 and Spring AI 2.1 are already on `main`, which is what unblocks tool-argument deltas. The code still emits the full surface after `generate` returns until that plan lands.
 
 ### HTTP data-model sync
 

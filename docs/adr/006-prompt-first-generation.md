@@ -35,8 +35,8 @@ Catalog `$ref`s for `Weight` and `Child`, and refs nested under `items`, `proper
 
 ## Not in this ADR
 
-- Facts hop.
-- Progressive rendering.
+- Facts hop. Post-`4.0.0` companion module `a2ui-agent-starter` in [BACKLOG](../../BACKLOG.md). Core stays a UI runtime.
+- Progressive rendering. Decided in [ADR 007](007-progressive-rendering.md).
 - Native structured output.
 
 ## References

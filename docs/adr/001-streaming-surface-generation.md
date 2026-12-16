@@ -270,9 +270,9 @@ Dynamic mode keeps two one-shot tools (`generateA2Ui` → `renderA2Ui`) and `ret
 - When the pool is saturated, `CallerRunsPolicy` runs that request's planner on the calling thread.
 - Failed primary hop, primary hop without `generateA2Ui`, and client disconnect cancel the planner (`Future.cancel(true)`).
 - Each hop records `a2ui.dynamic.hop` with tag `hop` (`primary` or `planner`).
-- When stream lifecycle events are enabled, `toolProgress` and related collector events are written to the SSE flux as hops run; surface envelopes still emit only after `generate` returns.
+- When stream lifecycle events are enabled, `toolProgress` and related collector events are written to the SSE flux as hops run. Surface envelopes still emit only after `generate` returns, until [ADR 007](007-progressive-rendering.md) is implemented.
 
-Compose threads do not take locks on `A2UiIngressDeduper` or `A2UiPendingRendererCalls`. Progressive rendering (partial surfaces on the wire) remains Later and blocked on Boot 4 tool-argument streaming.
+Compose threads do not take locks on `A2UiIngressDeduper` or `A2UiPendingRendererCalls`. Progressive rendering is [ADR 007](007-progressive-rendering.md). Until that implementation merges, surface envelopes still emit only after `generate` returns.
 
 ---
 
