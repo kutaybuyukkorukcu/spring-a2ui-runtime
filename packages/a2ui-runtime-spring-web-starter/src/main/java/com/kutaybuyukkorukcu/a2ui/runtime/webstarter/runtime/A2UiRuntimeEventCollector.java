@@ -87,6 +87,26 @@ public final class A2UiRuntimeEventCollector {
         publish(new A2UiRuntimeEvent.AssistantText(runId, delta, true));
     }
 
+    /**
+     * Progressive surface envelopes during planner streaming. Writes even when lifecycle events are off,
+     * as long as a live consumer is bound.
+     */
+    public void surfaceEnvelope(com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage message) {
+        if (this == DISABLED || message == null) {
+            return;
+        }
+        publishSurface(new A2UiRuntimeEvent.Surface(message));
+    }
+
+    private void publishSurface(A2UiRuntimeEvent event) {
+        Consumer<A2UiRuntimeEvent> consumer = this.live;
+        if (consumer != null) {
+            consumer.accept(event);
+            return;
+        }
+        events.add(event);
+    }
+
     private void publish(A2UiRuntimeEvent event) {
         Consumer<A2UiRuntimeEvent> consumer = this.live;
         if (consumer != null) {

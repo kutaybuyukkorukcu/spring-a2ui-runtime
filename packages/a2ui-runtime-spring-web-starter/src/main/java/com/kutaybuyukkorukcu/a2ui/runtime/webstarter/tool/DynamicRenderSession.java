@@ -1,9 +1,15 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEventCollector;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgumentCursor;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Per-run state for dynamic-mode tool calls. Bound on {@code ToolContext}, not ThreadLocal.
@@ -19,6 +25,12 @@ public final class DynamicRenderSession {
     private final A2UiRuntimeEventCollector eventCollector;
     private volatile List<A2UiMessage> renderedMessages;
     private volatile PlannerHop plannerHop;
+    private RenderA2UiArgumentCursor argumentCursor;
+    private final Set<String> emittedComponentIds = new LinkedHashSet<>();
+    private final List<Map<String, Object>> emittedComponentMaps = new ArrayList<>();
+    private volatile boolean surfaceEnvelopeCommitted;
+    private volatile boolean sawPartialRenderArgument;
+    private volatile String completeRenderToolArguments;
 
     public DynamicRenderSession(
             String surfaceId,
@@ -67,6 +79,90 @@ public final class DynamicRenderSession {
 
     public boolean hasRenderedMessages() {
         return renderedMessages != null && !renderedMessages.isEmpty();
+    }
+
+    /**
+     * Messages the runtime should still write after {@code generate} returns. On the delta path that is
+     * {@code updateDataModel} only; on the whole-surface path it is the full rendered list.
+     */
+    public List<A2UiMessage> messagesForPostGenerateEmit() {
+        if (!sawPartialRenderArgument || renderedMessages == null) {
+            return renderedMessages == null ? List.of() : renderedMessages;
+        }
+        return renderedMessages.stream()
+                .filter(A2UiMessage.UpdateDataModel.class::isInstance)
+                .toList();
+    }
+
+    public boolean sawPartialRenderArgument() {
+        return sawPartialRenderArgument;
+    }
+
+    public boolean isSurfaceEnvelopeCommitted() {
+        return surfaceEnvelopeCommitted;
+    }
+
+    boolean hasEmittedComponentId(String id) {
+        synchronized (emittedComponentIds) {
+            return emittedComponentIds.contains(id);
+        }
+    }
+
+    void markEmittedComponentId(String id) {
+        synchronized (emittedComponentIds) {
+            emittedComponentIds.add(id);
+        }
+    }
+
+    List<Map<String, Object>> emittedComponentMaps() {
+        synchronized (emittedComponentMaps) {
+            return List.copyOf(emittedComponentMaps);
+        }
+    }
+
+    void recordEmittedComponentMap(Map<String, Object> component) {
+        synchronized (emittedComponentMaps) {
+            emittedComponentMaps.add(Map.copyOf(component));
+        }
+    }
+
+    void emitSurfaceEnvelope(A2UiMessage message) {
+        surfaceEnvelopeCommitted = true;
+        eventCollector.surfaceEnvelope(message);
+    }
+
+    void markDeltaPath() {
+        sawPartialRenderArgument = true;
+    }
+
+    void setCompleteRenderToolArguments(String arguments) {
+        completeRenderToolArguments = arguments;
+    }
+
+    String takeCompleteRenderToolArguments() {
+        String arguments = completeRenderToolArguments;
+        completeRenderToolArguments = null;
+        return arguments;
+    }
+
+    RenderA2UiArgumentCursor argumentCursor(ObjectMapper objectMapper) {
+        if (argumentCursor == null) {
+            argumentCursor = new RenderA2UiArgumentCursor(objectMapper);
+        }
+        return argumentCursor;
+    }
+
+    void resetProgressiveState() {
+        argumentCursor = null;
+        synchronized (emittedComponentIds) {
+            emittedComponentIds.clear();
+        }
+        synchronized (emittedComponentMaps) {
+            emittedComponentMaps.clear();
+        }
+        surfaceEnvelopeCommitted = false;
+        sawPartialRenderArgument = false;
+        completeRenderToolArguments = null;
     }
 
     void attachPlanner(PlannerHop plannerHop) {

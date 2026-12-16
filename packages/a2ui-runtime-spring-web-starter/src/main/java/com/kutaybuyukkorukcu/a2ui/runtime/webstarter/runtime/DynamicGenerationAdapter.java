@@ -94,7 +94,7 @@ public final class DynamicGenerationAdapter implements GenerationModeAdapter {
             }
             collector.assistantText(assistantContent);
             if (hop.joined() && session.hasRenderedMessages()) {
-                return session.renderedMessages();
+                return session.messagesForPostGenerateEmit();
             }
             return List.of();
         } finally {

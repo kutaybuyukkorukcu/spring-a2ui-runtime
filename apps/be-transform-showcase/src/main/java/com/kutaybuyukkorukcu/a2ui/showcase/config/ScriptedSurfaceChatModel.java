@@ -2,11 +2,14 @@ package com.kutaybuyukkorukcu.a2ui.showcase.config;
 
 import java.util.List;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.StreamingParts;
+import org.springframework.ai.chat.messages.part.ToolCallPart;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import reactor.core.publisher.Flux;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
@@ -44,6 +47,24 @@ final class ScriptedSurfaceChatModel implements ChatModel {
     @Override
     public ChatOptions getOptions() {
         return OpenAiChatOptions.builder().model("scripted").build();
+    }
+
+    @Override
+    public Flux<ChatResponse> stream(Prompt prompt) {
+        String toolName = singleToolName(prompt);
+        if (GENERATE_TOOL.equals(toolName)) {
+            return Flux.error(new UnsupportedOperationException(
+                    "Scripted showcase model does not stream the primary hop"));
+        }
+        String arguments = argumentsFor(toolName);
+        AssistantMessage.ToolCall toolCall = new AssistantMessage.ToolCall(
+                "scripted-" + toolName, "function", toolName, arguments);
+        ToolCallPart part = (ToolCallPart) StreamingParts.complete(ToolCallPart.of(toolCall), 0);
+        AssistantMessage assistant = AssistantMessage.builder()
+                .content("")
+                .parts(List.of(part))
+                .build();
+        return Flux.just(new ChatResponse(List.of(new Generation(assistant))));
     }
 
     @Override

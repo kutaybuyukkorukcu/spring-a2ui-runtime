@@ -31,6 +31,17 @@ class A2UiDynamicAssemblyServiceTest {
             new A2UiDynamicAssemblyService(new A2UiDynamicComponentNormalizer(), validator);
 
     @Test
+    void validateSingleComponentRejectsUnknownTypeWithCatalogDiagnostic() {
+        Map<String, Object> component = Map.of("id", "root", "component", "NotARealComponent", "text", "bad");
+
+        assertThatThrownBy(() -> assemblyService.validateSingleComponent(
+                        component, A2UiCatalogIds.BASIC_V1, "main"))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(SurfaceErrorCodes.A2UI_VALIDATION_FAILED);
+    }
+
+    @Test
     void shouldAssembleGoldenV091Sequence() {
         RenderA2UiArgs args = new RenderA2UiArgs(
                 "planner-surface",

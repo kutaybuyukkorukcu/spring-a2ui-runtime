@@ -72,6 +72,7 @@ class A2UiDynamicToolsTest {
         when(requestSpec.toolContext(any())).thenReturn(requestSpec);
         when(requestSpec.options(any())).thenReturn(requestSpec);
         when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.stream()).thenThrow(new UnsupportedOperationException("streaming is not supported"));
     }
 
     @Test

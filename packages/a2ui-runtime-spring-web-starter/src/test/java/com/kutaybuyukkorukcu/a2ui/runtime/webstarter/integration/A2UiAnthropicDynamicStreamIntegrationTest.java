@@ -117,8 +117,16 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
                         String request =
                                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                         BODIES.add(request);
-                        byte[] response = responseFor(request).getBytes(StandardCharsets.UTF_8);
-                        exchange.getResponseHeaders().set("Content-Type", "application/json");
+                        boolean stream =
+                                JSON.readTree(request).path("stream").asBoolean(false);
+                        String payload = stream ? streamResponseFor(request) : responseFor(request);
+                        byte[] response = payload.getBytes(StandardCharsets.UTF_8);
+                        exchange.getResponseHeaders()
+                                .set(
+                                        "Content-Type",
+                                        stream
+                                                ? "text/event-stream; charset=utf-8"
+                                                : "application/json");
                         exchange.sendResponseHeaders(200, response.length);
                         try (OutputStream output = exchange.getResponseBody()) {
                             output.write(response);
@@ -135,14 +143,55 @@ class A2UiAnthropicDynamicStreamIntegrationTest {
     private static String responseFor(String requestBody) {
         String toolName = registeredToolName(requestBody);
         if ("renderA2Ui".equals(toolName)) {
-            return anthropicToolUse(
-                    "toolu_render",
-                    "renderA2Ui",
-                    """
-                    {"surfaceId":"planner-surface","root":"root","components":[{"id":"root","component":"Column","children":["title"],"justify":"start"},{"id":"title","component":"Text","text":"KPI","variant":"body"}],"data":{"metric":"42"}}
-                    """);
+            return anthropicToolUse("toolu_render", "renderA2Ui", renderInputJson());
         }
         return anthropicToolUse("toolu_generate", "generateA2Ui", "{}");
+    }
+
+    private static String streamResponseFor(String requestBody) {
+        try {
+            String toolName = registeredToolName(requestBody);
+            if ("renderA2Ui".equals(toolName)) {
+                return anthropicStreamToolUse(
+                        "msg_toolu_render", "toolu_render", "renderA2Ui", renderInputJson());
+            }
+            return anthropicStreamToolUse("msg_toolu_generate", "toolu_generate", "generateA2Ui", "{}");
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static String renderInputJson() {
+        return """
+                {"surfaceId":"planner-surface","root":"root","components":[{"id":"root","component":"Column","children":["title"],"justify":"start"},{"id":"title","component":"Text","text":"KPI","variant":"body"}],"data":{"metric":"42"}}
+                """
+                .trim();
+    }
+
+    private static String anthropicStreamToolUse(
+            String messageId, String toolId, String name, String inputObjectJson) throws IOException {
+        String partialJson = JSON.writeValueAsString(inputObjectJson);
+        return """
+                event: message_start
+                data: {"type":"message_start","message":{"id":"%s","type":"message","role":"assistant","model":"claude-sonnet-4-20250514","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":1}}}
+
+                event: content_block_start
+                data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"%s","name":"%s","input":{}}}
+
+                event: content_block_delta
+                data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":%s}}
+
+                event: content_block_stop
+                data: {"type":"content_block_stop","index":0}
+
+                event: message_delta
+                data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":1}}
+
+                event: message_stop
+                data: {"type":"message_stop"}
+
+                """
+                .formatted(messageId, toolId, name, partialJson);
     }
 
     private static String anthropicToolUse(String id, String name, String inputJson) {

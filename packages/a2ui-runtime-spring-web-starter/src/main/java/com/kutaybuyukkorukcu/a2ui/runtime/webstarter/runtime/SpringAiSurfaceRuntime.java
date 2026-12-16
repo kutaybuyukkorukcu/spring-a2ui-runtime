@@ -16,6 +16,7 @@ import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -84,8 +85,10 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
             A2UiRuntimeEventCollector collector,
             Inflight inflight) {
         inflight.begin();
+        List<A2UiRuntimeEvent> streamed = Collections.synchronizedList(new ArrayList<>());
+        collector.sendLive(streamed::add);
         try {
-            return toRuntimeEvents(collector, compose(request, catalogId, collector));
+            return toRuntimeEvents(collector, streamed, compose(request, catalogId, collector));
         } catch (RuntimeException ex) {
             // The subscriber is already gone. Signalling the error makes Reactor log it as dropped.
             if (inflight.cancelRequested()) {
@@ -107,7 +110,7 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
             A2UiRuntimeEventCollector collector,
             Inflight inflight) {
         Sinks.Many<A2UiRuntimeEvent> sink = Sinks.many().unicast().onBackpressureBuffer();
-        collector.sendLive(event -> emit(sink, event));
+        collector.sendLive(event -> emit(sink, event)); // surface + lifecycle when enabled
         AtomicReference<Disposable> task = new AtomicReference<>();
         return sink.asFlux()
                 .doOnSubscribe(subscription -> {
@@ -116,7 +119,7 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
                         try {
                             List<A2UiMessage> messages = compose(request, catalogId, collector);
                             for (A2UiMessage message : messages) {
-                                emit(sink, new A2UiRuntimeEvent.Surface(message));
+                                emit(sink, new A2UiRuntimeEvent.Surface(message)); // post-generate only (e.g. data model)
                             }
                             complete(sink);
                         } catch (RuntimeException ex) {
@@ -239,8 +242,14 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
 
     private static List<A2UiRuntimeEvent> toRuntimeEvents(
             A2UiRuntimeEventCollector collector,
+            List<A2UiRuntimeEvent> streamedDuringCompose,
             List<A2UiMessage> renderedMessages) {
-        List<A2UiRuntimeEvent> events = new ArrayList<>(collector.drain());
+        List<A2UiRuntimeEvent> events = new ArrayList<>();
+        if (streamedDuringCompose != null && !streamedDuringCompose.isEmpty()) {
+            events.addAll(streamedDuringCompose);
+        } else {
+            events.addAll(collector.drain());
+        }
         for (A2UiMessage message : renderedMessages) {
             events.add(new A2UiRuntimeEvent.Surface(message));
         }

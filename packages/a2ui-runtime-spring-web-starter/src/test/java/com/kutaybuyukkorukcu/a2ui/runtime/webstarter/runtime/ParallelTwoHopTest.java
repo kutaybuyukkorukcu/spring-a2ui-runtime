@@ -303,6 +303,7 @@ class ParallelTwoHopTest {
         when(spec.toolCallbacks(any(ToolCallback[].class))).thenReturn(spec);
         when(spec.toolContext(any())).thenReturn(spec);
         when(spec.options(any())).thenReturn(spec);
+        when(spec.stream()).thenThrow(new UnsupportedOperationException("streaming is not supported"));
     }
 
     private static void captureContext(

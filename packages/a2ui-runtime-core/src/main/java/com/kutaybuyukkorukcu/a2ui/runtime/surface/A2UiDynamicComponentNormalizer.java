@@ -51,6 +51,18 @@ public class A2UiDynamicComponentNormalizer {
         return List.copyOf(canonicalized);
     }
 
+    /**
+     * Normalizes one planner object without cross-component child reference checks. Progressive emit
+     * uses this per component; {@link #normalize(List)} on the full document still enforces the DAG.
+     */
+    public ComponentDefinition normalizePartial(Map<String, Object> entry) {
+        if (entry == null || entry.isEmpty()) {
+            throw new IllegalArgumentException("component must not be empty");
+        }
+        ComponentDefinition component = normalizeEntry(entry);
+        return canonicalizeComponents(List.of(component)).getFirst();
+    }
+
     private List<ComponentDefinition> canonicalizeComponents(List<ComponentDefinition> components) {
         List<ComponentDefinition> result = new ArrayList<>(components.size());
         for (ComponentDefinition component : components) {

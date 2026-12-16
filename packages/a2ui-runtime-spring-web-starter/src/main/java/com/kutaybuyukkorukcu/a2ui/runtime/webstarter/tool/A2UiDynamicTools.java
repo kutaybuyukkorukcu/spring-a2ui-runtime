@@ -13,7 +13,14 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiComposeHop;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.A2UiDynamicAssemblyService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgs;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.MessagePart;
+import org.springframework.ai.chat.messages.part.StreamingParts;
+import org.springframework.ai.chat.messages.part.ToolCallPart;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -187,6 +194,9 @@ public class A2UiDynamicTools {
             if (stopped(hop)) {
                 return;
             }
+            if (session.isSurfaceEnvelopeCommitted()) {
+                throw ex;
+            }
             if (!SurfaceErrorCodes.A2UI_VALIDATION_FAILED.equals(ex.getErrorCode())) {
                 throw ex;
             }
@@ -202,6 +212,7 @@ public class A2UiDynamicTools {
 
         runtimeMetrics.recordDynamicValidationFailed();
         session.clearRenderedMessages();
+        session.resetProgressiveState();
 
         List<A2UiDiagnostic> diagnostics = extractDiagnostics(validationFailure);
         try {
@@ -231,21 +242,112 @@ public class A2UiDynamicTools {
             ChatClient plannerClient) {
         Map<String, Object> plannerToolContext = Map.of(SESSION_CONTEXT_KEY, session);
         ToolCallback renderToolCallback = buildRenderA2UiToolCallback(session.catalogId());
+        ChatClient.ChatClientRequestSpec requestSpec = plannerClient.prompt()
+                .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
+                .user(promptProvider.createPlannerUserPrompt(
+                        promptContext, session.surfaceId(), validationDiagnostics))
+                .toolCallbacks(renderToolCallback)
+                .toolContext(plannerToolContext);
 
         long started = System.nanoTime();
+        ObjectMapper objectMapper = new ObjectMapper();
         try {
-            plannerClient.prompt()
-                    .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
-                    .user(promptProvider.createPlannerUserPrompt(
-                            promptContext, session.surfaceId(), validationDiagnostics))
-                    .toolCallbacks(renderToolCallback)
-                    .toolContext(plannerToolContext)
-                    .call()
-                    .content();
+            try {
+                ChatClient.StreamResponseSpec streamSpec = requestSpec.stream();
+                RenderA2UiProgressiveReader reader =
+                        new RenderA2UiProgressiveReader(session, assemblyService, objectMapper);
+                streamSpec.chatResponse()
+                        .doOnNext(response -> consumePlannerChunk(session, response, reader))
+                        .blockLast();
+            } catch (UnsupportedOperationException ex) {
+                requestSpec.call().content();
+                return;
+            }
+            if (!session.hasRenderedMessages()) {
+                String completeArguments = session.takeCompleteRenderToolArguments();
+                if (completeArguments != null) {
+                    applyCompleteRenderToolArguments(session, completeArguments, objectMapper);
+                }
+            }
         } finally {
             runtimeMetrics.recordComposeHop(
                     A2UiComposeHop.PLANNER, Duration.ofNanos(System.nanoTime() - started));
         }
+    }
+
+    private static void consumePlannerChunk(
+            DynamicRenderSession session, ChatResponse response, RenderA2UiProgressiveReader reader) {
+        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+            return;
+        }
+        AssistantMessage output = response.getResult().getOutput();
+        boolean renderToolSeen = false;
+        for (MessagePart part : output.getParts()) {
+            if (!(part instanceof ToolCallPart toolCallPart)) {
+                continue;
+            }
+            AssistantMessage.ToolCall toolCall = toolCallPart.toolCall();
+            if (toolCall == null || !RENDER_TOOL_NAME.equals(toolCall.name())) {
+                continue;
+            }
+            String arguments = toolCall.arguments();
+            if (arguments == null) {
+                continue;
+            }
+            renderToolSeen = true;
+            if (StreamingParts.isPartial(toolCallPart)) {
+                reader.notePartialDelta();
+                reader.appendFragment(arguments);
+            } else {
+                acceptCompleteRenderArguments(session, reader, arguments);
+            }
+        }
+        if (!renderToolSeen) {
+            for (AssistantMessage.ToolCall toolCall : output.getToolCalls()) {
+                if (toolCall == null || !RENDER_TOOL_NAME.equals(toolCall.name())) {
+                    continue;
+                }
+                String arguments = toolCall.arguments();
+                if (arguments == null || arguments.isBlank()) {
+                    continue;
+                }
+                acceptCompleteRenderArguments(session, reader, arguments);
+            }
+        }
+    }
+
+    private static void acceptCompleteRenderArguments(
+            DynamicRenderSession session, RenderA2UiProgressiveReader reader, String arguments) {
+        if (session.sawPartialRenderArgument()) {
+            reader.replaceWithComplete(arguments);
+        } else {
+            session.setCompleteRenderToolArguments(arguments);
+        }
+    }
+
+    private void applyCompleteRenderToolArguments(
+            DynamicRenderSession session, String arguments, ObjectMapper objectMapper) {
+        try {
+            Map<String, Object> payload =
+                    objectMapper.readValue(arguments, new TypeReference<Map<String, Object>>() {});
+            String surfaceId = stringField(payload, "surfaceId");
+            String root = stringField(payload, "root");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> components = (List<Map<String, Object>>) payload.get("components");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) payload.get("data");
+            RenderA2UiArgs args = new RenderA2UiArgs(surfaceId, root, components, data);
+            session.setRenderedMessages(assemblyService.assemble(args, session.catalogId(), session.surfaceId()));
+        } catch (SurfaceExecutionException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to assemble planner renderA2Ui arguments from stream", ex);
+        }
+    }
+
+    private static String stringField(Map<String, Object> payload, String key) {
+        Object value = payload.get(key);
+        return value instanceof String text ? text : null;
     }
 
     /**

@@ -62,6 +62,7 @@ class A2UiDynamicStreamIntegrationTest {
         when(requestSpec.toolContext(any())).thenReturn(requestSpec);
         when(requestSpec.options(any())).thenReturn(requestSpec);
         when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.stream()).thenThrow(new UnsupportedOperationException("streaming is not supported"));
 
         AtomicReference<ToolCallback> tool = new AtomicReference<>();
         AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
