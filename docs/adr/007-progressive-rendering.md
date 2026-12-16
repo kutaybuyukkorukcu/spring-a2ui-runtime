@@ -38,7 +38,7 @@ A complete part's `arguments()` is the full JSON object. The reader replaces its
 
 Google GenAI is not a compile dependency ([ADR 006](006-prompt-first-generation.md)). The same 2.1.0 sources artifact on Maven Central (`spring-ai-google-genai-2.1.0-sources`) shows `GoogleGenAiChatModel.stampParts` calling `StreamingPartIndexer.stamp`. That method stamps a `ToolCallPart` as complete. It does not call `stampToolCallDelta`. A host-supplied Google GenAI model therefore delivers one whole `ToolCallPart` and no partial argument delta.
 
-`ChatModel.stream(Prompt)` defaults to `UnsupportedOperationException` with the message `streaming is not supported`. `ScriptedSurfaceChatModel` implements `call()` only, so the keyless profile hits that default today.
+`ChatModel.stream(Prompt)` defaults to `UnsupportedOperationException` with the message `streaming is not supported`. The keyless `ScriptedSurfaceChatModel` implements `stream()` for the planner hop (one complete `renderA2Ui` part) and keeps `call()` for the primary hop.
 
 The vendored v1.0 schema already allows the wire shape this ADR uses. `createSurface` may omit the component tree and send it later in `updateComponents`. `UpdateComponentsMessage` may be sent more than once for the same `surfaceId`, after `createSurface`. One component in the sequence must have id `root`. `updateDataModel` follows a created surface. The event names stay `createSurface`, `updateComponents`, `updateDataModel`, `error`, and `done`.
 
@@ -100,7 +100,7 @@ This keeps the implementation at tier 2. A field on the executor or on a singlet
 
 The mid-stream contract above is the recommendation. The alternative is to emit `deleteSurface` for that `surfaceId` and then run the single validation retry. The alternative wipes components the renderer has already applied, and it sends a second `createSurface` only after `deleteSurface`, which `A2UiMessageValidator` allows.
 
-Merging this ADR accepts commit-on-emit. Implementation of [the plan](../plans/progressive-rendering.md) starts after that acceptance.
+Merging this ADR accepts commit-on-emit. Behavior and guides: [dynamic generative UI](../guides/dynamic-generative-ui.md), [native SSE utilization](../guides/native-sse-utilization.md), [REST API](../rest-api.md).
 
 ## Consequences
 
@@ -123,7 +123,7 @@ Merging this ADR accepts commit-on-emit. Implementation of [the plan](../plans/p
 
 ## Implementation
 
-[Progressive rendering plan](../plans/progressive-rendering.md). Lane for the code is `composer-2.5`. An Opus cross-check runs only if a later PR puts mutable surface state on the compose pool.
+Shipped on `main` (`4.0.0-SNAPSHOT`). An Opus cross-check runs only if a later PR puts mutable surface state on the compose pool.
 
 ## References
 

@@ -44,6 +44,12 @@ event: done
 data: [DONE]
 ```
 
+Dynamic compose may send **more than one** `updateComponents` for the same
+`surfaceId` when the planner streams partial `renderA2Ui` tool arguments
+(OpenAI- and Anthropic-shaped providers). Providers that deliver one complete
+tool-call part (including Google GenAI and the keyless scripted model) still
+emit a single `updateComponents`. See [ADR 007](adr/007-progressive-rendering.md).
+
 A host function the frontend should run is `event: callRendererFunction`. The matching result from the agent is `event: agentFunctionResponse`. Both are v1.0 envelopes.
 
 When `a2ui.web.stream.lifecycle-events=true`, the stream may also include

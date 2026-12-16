@@ -34,9 +34,12 @@ When `false` (library default), clients see only A2UI surface events plus
 signal: no utilization event is sent before it.
 
 When `true`, `toolProgress` and `assistantText` are written as the hops run.
-Surface envelopes follow the joined planner, so they are not interleaved with
-tool progress. A failure after a progress event was sent leaves that event on
-the stream, then `runError` and `error`. `runFinished` is not sent.
+On the **whole-surface** planner path, surface envelopes still follow the joined
+planner. On the **delta** path ([ADR 007](../adr/007-progressive-rendering.md)),
+accepted `updateComponents` for `renderA2Ui` may arrive **before** `toolProgress`
+reports that tool finished. Lifecycle events stay opt-in. A failure after a
+progress event was sent leaves that event on the stream, then `runError` and
+`error`. `runFinished` is not sent.
 
 The showcase host enables this in `apps/be-transform-showcase` so the demo FE can
 show run status and tool progress.
