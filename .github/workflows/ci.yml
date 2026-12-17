@@ -18,6 +18,24 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: bash .github/scripts/check-pr-review-guide.sh
 
+      - name: Test review guide risk-tier check
+        run: bash .github/scripts/test-check-pr-risk-tier.sh
+
+      - name: Fetch base for changed-file tier floor
+        run: git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}"
+
+      - name: Check PR risk tier floor (ADR 005)
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          mapfile -t files < <(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          if ((${#files[@]} > 0)); then
+            printf '%s\n' "${files[@]}" > /tmp/pr-changed-files.txt
+          else
+            : > /tmp/pr-changed-files.txt
+          fi
+          PR_CHANGED_FILES_FILE=/tmp/pr-changed-files.txt bash .github/scripts/check-pr-risk-tier.sh
+
   build:
     runs-on: ubuntu-latest
     strategy:

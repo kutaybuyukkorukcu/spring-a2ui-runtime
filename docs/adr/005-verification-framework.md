@@ -151,7 +151,7 @@ PR #39 (A2UI v1.0 actions and functions: concurrency, idempotency, release cut) 
 | 2 | Public API, wire shape, error codes, HTTP status, vendored schemas, catalog validation, auto-configuration defaults, or docs that state those contracts | One review pass by a medium model, scoped to the files in "Read these files" and the ADR the PR implements. Findings count only when a run proves them. |
 | 3 | Shared mutable state, concurrency, idempotency, retries, timeouts, caches (`A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, and compose threading once parallel two-hop lands), security-relevant input handling, or a release cut | One `claude-opus-5-5` cross-check with pstack `interrogate` or `blast-radius`, scoped to the diff and its blast radius. Only findings proven by a run survive. When a fix round follows, the next review reads only the new delta. |
 
-The tier is the highest tier any changed file falls into. The authoring agent proposes it in the review guide, and the owner can raise it.
+The tier is the highest tier any changed file falls into. The authoring agent proposes it in the review guide, and the owner can raise it. A plan or review guide may raise the tier above this table; it must never lower it below the CI-enforced minimum (`.github/scripts/check-pr-risk-tier.sh` and `risk-tier-path-rules.sh`, keyed to the Tier 3 areas named in the table row above and compose-threading types such as `A2UiComposeExecutor`).
 
 Review discipline (same for every plan step and every stack):
 
@@ -233,7 +233,7 @@ The repo-local skills, the ArchUnit rules, the conformance tests, and the CI fil
 | 5. Ingress property tests (jqwik) | Done | #62 |
 | 6. ADR 004 traceability | Done | #63 |
 | 7. ArchUnit guardrails | Done | #64 |
-| 8. Review-guide CI check | Done | #65 |
+| 8. Review-guide CI check | Done | #65; risk-tier floor added after PR #84 |
 | 9. Formal dedupe model | Skipped | — |
 | 10. Keyless showcase profile | Done | #66 |
 | 11. Repo-local verification skill | Done | #67 |
