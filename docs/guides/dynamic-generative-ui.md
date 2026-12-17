@@ -48,12 +48,21 @@ sequenceDiagram
     Primary->>Tools: generateA2Ui joins the planner
     Planner->>Tools: renderA2Ui(components, data)
     Tools->>Assembly: normalize + validate
-    Assembly-->>Tools: `createSurface` + `updateComponents` + `updateDataModel` (catalog + root id "root")
+    Assembly-->>Tools: validate full document; may emit `updateDataModel` on delta path
     Tools-->>Primary: success
-    Compose-->>Client: SSE envelopes
+    Compose-->>Client: SSE envelopes (and any post-join `updateDataModel`)
 ```
 
-The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default 8). `generateA2Ui` joins that hop. A full pool runs that request's planner on the calling thread. A direct `generateA2Ui` with no hop still runs the planner inline. Surface envelopes are returned only after the join. When lifecycle events are on, tool progress is written to the stream as each tool starts and finishes, and the surface envelopes follow that progress. A planner that was cancelled, or that finishes after the primary hop failed, is not the response. A client disconnect cancels the planner.
+The planner `ChatClient` is cloned and submitted when `generate` starts, on `A2UiComposeExecutor` (`a2ui.web.runtime.compose-parallelism`, default 8). `generateA2Ui` joins that hop. A full pool runs that request's planner on the calling thread. A direct `generateA2Ui` with no hop still runs the planner inline. The planner hop reads `renderA2Ui` arguments from `stream().chatResponse()` when the model supports streaming; otherwise it falls back to `call()` ([ADR 007](../adr/007-progressive-rendering.md)).
+
+**When surface envelopes leave the server**
+
+| Path | When envelopes write | Typical providers |
+|------|----------------------|-------------------|
+| **Delta** | `createSurface` before the first accepted component, then one `updateComponents` per catalog-valid component as the argument JSON closes, then optional `updateDataModel` after `assemble` succeeds | OpenAI and Anthropic partial tool-argument chunks |
+| **Whole-surface** | One `createSurface`, one `updateComponents` with every component, optional `updateDataModel`, after the planner stream completes and `assemble` accepts the document | Google GenAI, a single complete tool-call part, `call()` fallback, keyless `stream()` |
+
+Progressive state (argument cursor, emitted component ids, commit flag) lives on the per-request `DynamicRenderSession`, not on the compose pool. When lifecycle events are on, tool progress is written as hops run; on the delta path, accepted surface envelopes may arrive before `toolProgress` marks `renderA2Ui` finished. A planner that was cancelled, or that finishes after the primary hop failed, is not the response. A client disconnect cancels the planner.
 
 - **Primary agent** calls `generateA2Ui()` when a visual UI helps.
 - **Planner** must call `renderA2Ui` exactly once with flat planner-friendly component objects. The call starts with the request. It does not wait for hop 1 output.
@@ -83,12 +92,13 @@ full catalog JSON into the prompt.
 
 ## Validation retry
 
-If assembled messages fail `A2UiMessageValidator`, or adjacency checks in the
-dynamic normalizer (unknown child ids, cycles, duplicate ids):
+If catalog validation fails **before** the first surface envelope (`createSurface`) is sent:
 
 1. The runtime keeps the diagnostics from the validation failure.
 2. The planner runs once more. That user prompt includes one object per diagnostic, with `code` `VALIDATION_FAILED`, `surfaceId`, `path`, and `message`.
 3. A second validation failure throws `SurfaceExecutionException` with `A2UI_VALIDATION_FAILED`. The stream emits SSE `event: error`. There is no fallback surface.
+
+After the first surface envelope is committed, there is **no** second planner call. A later validation failure ends the stream with the existing error code; envelopes already sent stay on the wire ([ADR 007](../adr/007-progressive-rendering.md)).
 
 Unrelated errors (e.g. planner never calling `renderA2Ui`, parse/transform failures) are **not** retried.
 

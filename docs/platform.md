@@ -90,7 +90,7 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 9. **Verification framework** ✅ — merge gate and deterministic layers. Library **`3.1.0`**. [ADR 005](adr/005-verification-framework.md)  
 10. **Parallel two-hop dynamic compose** ✅ — bounded planner overlap, live SSE lifecycle, hop timers. Library **`3.1.0`**. [ADR 001](adr/001-streaming-surface-generation.md)  
 11. **Boot 4.2, Spring AI 2.1, prompt-first** ✅. Library **`4.0.0-SNAPSHOT`**. [ADR 006](adr/006-prompt-first-generation.md). Explicit providers are OpenAI, Anthropic, and Google GenAI.
-12. **Progressive rendering**, in flight. [ADR 007](adr/007-progressive-rendering.md). The code on `main` still emits the full surface after `generate` returns.
+12. **Progressive rendering** ✅. Library **`4.0.0-SNAPSHOT`**. [ADR 007](adr/007-progressive-rendering.md). Per-component SSE on partial planner tool arguments; commit-on-emit retry.
 13. **`4.0.0` release**, then post-`4.0.0` `a2ui-agent-starter` for a turnkey host-tool facts hop. Core stays a UI runtime. The runtime does not invent catalogs for hosts.
 
 ## Where to go next

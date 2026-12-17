@@ -1,6 +1,6 @@
 # Backlog
 
-Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** (active, [ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
+Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** ✅ ([ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
 
 ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md)
 
@@ -31,7 +31,7 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 ### Generation (shipped)
 
-- **Dynamic (default):** two-hop tools (`generateA2Ui` → `renderA2Ui`), prompt-first, catalog validation, one retry. No page templates and no `tool_choice`. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 006](docs/adr/006-prompt-first-generation.md)). The running code still emits the full surface after `generate` returns. Progressive rendering is proposed in [ADR 007](docs/adr/007-progressive-rendering.md).
+- **Dynamic (default):** two-hop tools (`generateA2Ui` → `renderA2Ui`), prompt-first, catalog validation, commit-on-emit retry. No page templates and no `tool_choice`. Parallel planner overlap and live lifecycle events ship in **`3.1.0`** ([ADR 001](docs/adr/001-streaming-surface-generation.md), [ADR 006](docs/adr/006-prompt-first-generation.md)). Progressive per-component SSE on partial tool arguments ships on **`4.0.0-SNAPSHOT`** ([ADR 007](docs/adr/007-progressive-rendering.md), [dynamic generative UI guide](docs/guides/dynamic-generative-ui.md)).
 - **Template (frozen):** host-registered specs; prefer host **`assemble`** when the tree is already known.
 - **Host catalog SPI:** vendored basic v1.0 catalog + `A2UiCatalogContribution`.
 
@@ -56,6 +56,7 @@ Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google Ge
 | Mixed-flow guide (checkout/payment rule) | **`3.1.0`** | [mixed-flow guide](docs/guides/mixed-flow-in-your-app.md) — PR #76 |
 | Boot 4.2 and Spring AI 2.1 | **`4.0.0-SNAPSHOT`** | On `main`. Parent 4.2.0, `spring-ai.version` 2.1.0. |
 | Prompt-first generation | **`4.0.0-SNAPSHOT`** | [ADR 006](docs/adr/006-prompt-first-generation.md). No `tool_choice`. OpenAI, Anthropic, Google GenAI. |
+| Progressive rendering | **`4.0.0-SNAPSHOT`** | [ADR 007](docs/adr/007-progressive-rendering.md). Planner `stream()` path, per-component emit, commit-on-emit retry. |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
 
@@ -68,10 +69,6 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 ### `a2ui-agent-starter` (post-`4.0.0`)
 
 Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`.
-
-### Progressive rendering (active)
-
-Proposed contract: [ADR 007](docs/adr/007-progressive-rendering.md). Execution: [progressive rendering plan](docs/plans/progressive-rendering.md). Boot 4.2 and Spring AI 2.1 are already on `main`, which is what unblocks tool-argument deltas. The code still emits the full surface after `generate` returns until that plan lands.
 
 ### HTTP data-model sync
 
