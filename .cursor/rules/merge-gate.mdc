@@ -55,6 +55,10 @@ Tier 0 to 3, the reason, and the review that was done.
 
 The tier is the **highest** tier any changed file falls into. Propose it under **Risk tier**; the owner may raise it.
 
+A phased plan or review guide may **raise** the tier above this table; it must **never lower** it below the ADR 005 minimum. CI (`check-pr-risk-tier.sh`) compares the declared **Risk tier** to changed paths (lesson: PR #84 narrowed Tier 3 compose/retry/concurrency work to a lower tier).
+
+**Tier 3 path triggers** (non-exhaustive; full rules in `.github/scripts/risk-tier-path-rules.sh`): `A2UiIngressDeduper`, `A2UiPendingRendererCalls`, `A2UiActionService`, `A2UiComposeExecutor`, `A2UiRendererCallGuard`, `DynamicGenerationAdapter`, `ParallelTwoHop`, ingress idempotency/property tests, and paths under `idempotency/` or `concurrency/`.
+
 | Tier | Changes in it | Review |
 |------|---------------|--------|
 | 0 | Docs, plans, comments, CI wording, formatting only | No model review. Review guide (and docs-accuracy check when present) are enough. |
