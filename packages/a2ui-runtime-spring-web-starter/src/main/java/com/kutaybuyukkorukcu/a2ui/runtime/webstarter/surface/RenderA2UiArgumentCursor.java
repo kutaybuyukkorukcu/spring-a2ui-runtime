@@ -72,6 +72,10 @@ public final class RenderA2UiArgumentCursor {
         return merged;
     }
 
+    public String text() {
+        return buffer.toString();
+    }
+
     private List<Map<String, Object>> drainNewlyClosedObjects() {
         if (componentsArrayStart < 0) {
             componentsArrayStart = locateTopLevelComponentsArrayStart(buffer.toString());

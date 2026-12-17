@@ -30,7 +30,7 @@ public final class TemplateGenerationAdapter implements GenerationModeAdapter {
     }
 
     @Override
-    public List<A2UiMessage> generate(
+    public GeneratedSurface generate(
             ChatClient chatClient,
             A2UiPromptContext promptContext,
             A2UiRuntimeEventCollector collector) {
@@ -44,7 +44,7 @@ public final class TemplateGenerationAdapter implements GenerationModeAdapter {
                 .call()
                 .content();
         collector.assistantText(assistantContent);
-        return session.hasRenderedMessages() ? session.renderedMessages() : List.of();
+        return GeneratedSurface.pending(session.hasRenderedMessages() ? session.renderedMessages() : List.of());
     }
 
     @Override

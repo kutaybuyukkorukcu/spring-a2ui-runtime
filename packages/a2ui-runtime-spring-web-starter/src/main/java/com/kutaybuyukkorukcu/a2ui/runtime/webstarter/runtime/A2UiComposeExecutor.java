@@ -85,25 +85,41 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
         return threads.stream().filter(Thread::isAlive).map(Thread::getName).toList();
     }
 
+    /**
+     * Stops the pool and joins workers against one shared deadline. A worker that ignores
+     * the interrupt does not get another full timeout of its own.
+     */
     @Override
     public void close() {
         if (pool == null) {
             return;
         }
+        long deadlineNanos = System.nanoTime() + CLOSE_TIMEOUT.toNanos();
         pool.shutdownNow();
         try {
-            pool.awaitTermination(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+            long remaining = remainingMillis(deadlineNanos);
+            if (remaining > 0) {
+                pool.awaitTermination(remaining, TimeUnit.MILLISECONDS);
+            }
             for (Thread thread : threads) {
-                long remaining = CLOSE_TIMEOUT.toMillis();
-                long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(remaining);
-                while (thread.isAlive() && remaining > 0) {
-                    thread.join(remaining);
-                    remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                remaining = remainingMillis(deadlineNanos);
+                if (remaining <= 0) {
+                    break;
                 }
+                thread.join(remaining);
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static long remainingMillis(long deadlineNanos) {
+        long remainingNanos = deadlineNanos - System.nanoTime();
+        if (remainingNanos <= 0) {
+            return 0L;
+        }
+        long millis = TimeUnit.NANOSECONDS.toMillis(remainingNanos);
+        return millis > 0 ? millis : 1L;
     }
 
     private final class ComposeThreadFactory implements ThreadFactory {

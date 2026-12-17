@@ -68,7 +68,13 @@ A failure produces no envelope for that component. The global type union stays o
 
 `updateDataModel` is sent only after `assemble` accepts the full document. Data that appears in the argument JSON before the array closes stays off the wire until then. The envelope order on a successful delta stream is `createSurface`, one `updateComponents` per accepted component, then optional `updateDataModel`.
 
-`assemble` still returns the full message list on the delta path. The runtime's write after `assemble` on that path is `updateDataModel` only. Components already sent stay as the per-component `updateComponents` events.
+`assemble` still returns the full message list on the delta path. The runtime's write after `assemble` is the part of that list that was not already sent. Components already sent stay as the per-component `updateComponents` events. What remains is `updateDataModel` when `data` is non-empty, and nothing when `data` is omitted or empty. An empty post-generate list after a surface envelope was sent is a successful stream. `compose` does not report `TRANSFORM_FAILED` for that list.
+
+That choice follows the envelopes already written on this attempt. It does not follow whether a partial argument delta was observed. A delta that never closed a component still takes the whole-surface write once `assemble` accepts the document.
+
+`call()` is the fallback only when streaming is refused before any chunk and before any surface envelope, and the refusal is `UnsupportedOperationException` whose message contains `streaming is not supported`. That fallback clears the attempt's progressive cursor first, so the `call()` result is written as a whole surface. A later `UnsupportedOperationException`, including one after the first envelope, does not start a second planner call.
+
+When the delta path ends without `renderA2Ui` having stored rendered messages, `assemble` runs once on the complete argument document captured from the stream, the same as the whole-surface path.
 
 The whole-surface path keeps today's single `updateComponents`.
 

@@ -242,6 +242,158 @@ class A2UiProgressiveRenderStreamTest {
     }
 
     @Test
+    void deltaStreamWithoutToolCallbackAssemblesOnce() {
+        String part1 = FULL_ARGS.substring(0, FULL_ARGS.indexOf("},{\"id\":\"title\"") + 1);
+        String part2 = FULL_ARGS.substring(part1.length());
+        when(streamResponseSpec.chatResponse()).thenReturn(Flux.just(
+                chunk(part1, true, 0),
+                chunk(part2, true, 0)));
+
+        List<A2UiMessage> streamed = new ArrayList<>();
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, collector(streamed));
+        dynamicTools.beginPlanner(session, Runnable::run).join();
+
+        assertThat(streamed).anyMatch(A2UiMessage.CreateSurface.class::isInstance);
+        assertThat(streamed).anyMatch(A2UiMessage.UpdateComponents.class::isInstance);
+        assertThat(session.renderedMessages()).hasSize(3);
+        assertThat(session.messagesForPostGenerateEmit())
+                .singleElement()
+                .isInstanceOf(A2UiMessage.UpdateDataModel.class);
+    }
+
+    @Test
+    void midStreamUnsupportedOperationAfterFirstEmitDoesNotCallAgain() {
+        AtomicInteger plannerCalls = new AtomicInteger();
+        ChatClient.CallResponseSpec callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+        when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.call()).thenAnswer(invocation -> {
+            plannerCalls.incrementAndGet();
+            return callResponseSpec;
+        });
+        String rootClosed =
+                "{\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"title\"]}]}";
+        when(streamResponseSpec.chatResponse()).thenReturn(Flux.concat(
+                Flux.just(chunk(rootClosed, true, 0)),
+                Flux.error(new UnsupportedOperationException("provider failed mid stream"))));
+
+        List<A2UiMessage> streamed = new ArrayList<>();
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, collector(streamed));
+
+        assertThatThrownBy(() -> dynamicTools.beginPlanner(session, Runnable::run).join())
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("provider failed mid stream");
+        assertThat(plannerCalls).hasValue(0);
+        assertThat(streamed).anyMatch(A2UiMessage.CreateSurface.class::isInstance);
+        assertThat(streamed).anyMatch(A2UiMessage.UpdateComponents.class::isInstance);
+    }
+
+    @Test
+    void midStreamUnsupportedOperationBeforeEmitDoesNotCallAgain() {
+        AtomicInteger plannerCalls = new AtomicInteger();
+        AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
+        when(requestSpec.toolContext(any())).thenAnswer(invocation -> {
+            toolContextRef.set(invocation.getArgument(0));
+            return requestSpec;
+        });
+        ChatClient.CallResponseSpec callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+        when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.call()).thenAnswer(invocation -> {
+            plannerCalls.incrementAndGet();
+            ToolContext ctx = new ToolContext(toolContextRef.get());
+            dynamicTools.renderA2Ui(
+                    "main",
+                    "root",
+                    List.of(
+                            Map.of("id", "root", "component", "Column", "children", List.of("title"), "justify", "start"),
+                            Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")),
+                    Map.of("heading", "Hello"),
+                    ctx);
+            return callResponseSpec;
+        });
+        when(streamResponseSpec.chatResponse()).thenReturn(Flux.concat(
+                Flux.just(chunk("{\"components\":[", true, 0)),
+                Flux.error(new UnsupportedOperationException("provider failed mid stream"))));
+
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, A2UiRuntimeEventCollector.DISABLED);
+
+        assertThatThrownBy(() -> dynamicTools.beginPlanner(session, Runnable::run).join())
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("provider failed mid stream");
+        assertThat(plannerCalls).hasValue(0);
+        assertThat(session.isSurfaceEnvelopeCommitted()).isFalse();
+    }
+
+    @Test
+    void streamingUnsupportedBeforeEmitResetsDeltaPathAndReturnsTheFullSurface() {
+        AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
+        when(requestSpec.toolContext(any())).thenAnswer(invocation -> {
+            toolContextRef.set(invocation.getArgument(0));
+            return requestSpec;
+        });
+        when(requestSpec.stream()).thenThrow(new UnsupportedOperationException("streaming is not supported"));
+        ChatClient.CallResponseSpec callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+        when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.call()).thenAnswer(invocation -> {
+            ToolContext ctx = new ToolContext(toolContextRef.get());
+            dynamicTools.renderA2Ui(
+                    "main",
+                    "root",
+                    List.of(
+                            Map.of("id", "root", "component", "Column", "children", List.of("title"), "justify", "start"),
+                            Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")),
+                    Map.of("heading", "Hello"),
+                    ctx);
+            return callResponseSpec;
+        });
+
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, A2UiRuntimeEventCollector.DISABLED);
+        session.markDeltaPath();
+        dynamicTools.beginPlanner(session, Runnable::run).join();
+
+        assertThat(session.sawPartialRenderArgument()).isFalse();
+        assertThat(session.messagesForPostGenerateEmit()).anyMatch(A2UiMessage.CreateSurface.class::isInstance);
+        assertThat(session.messagesForPostGenerateEmit()).anyMatch(A2UiMessage.UpdateComponents.class::isInstance);
+        assertThat(session.messagesForPostGenerateEmit()).anyMatch(A2UiMessage.UpdateDataModel.class::isInstance);
+    }
+
+    @Test
+    void fluxThatRefusesStreamingBeforeAnyChunkFallsBackToCall() {
+        AtomicReference<Map<String, Object>> toolContextRef = new AtomicReference<>();
+        when(requestSpec.toolContext(any())).thenAnswer(invocation -> {
+            toolContextRef.set(invocation.getArgument(0));
+            return requestSpec;
+        });
+        when(streamResponseSpec.chatResponse()).thenReturn(
+                Flux.error(new UnsupportedOperationException("streaming is not supported")));
+        ChatClient.CallResponseSpec callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+        when(callResponseSpec.content()).thenReturn("ok");
+        when(requestSpec.call()).thenAnswer(invocation -> {
+            ToolContext ctx = new ToolContext(toolContextRef.get());
+            dynamicTools.renderA2Ui(
+                    "main",
+                    "root",
+                    List.of(
+                            Map.of("id", "root", "component", "Column", "children", List.of("title"), "justify", "start"),
+                            Map.of("id", "title", "component", "Text", "text", "Hello", "variant", "body")),
+                    null,
+                    ctx);
+            return callResponseSpec;
+        });
+
+        DynamicRenderSession session = new DynamicRenderSession(
+                "main", A2UiCatalogIds.BASIC_V1, "show dashboard", null, A2UiRuntimeEventCollector.DISABLED);
+        dynamicTools.beginPlanner(session, Runnable::run).join();
+
+        assertThat(session.messagesForPostGenerateEmit()).anyMatch(A2UiMessage.CreateSurface.class::isInstance);
+        assertThat(session.messagesForPostGenerateEmit()).anyMatch(A2UiMessage.UpdateComponents.class::isInstance);
+        assertThat(session.messagesForPostGenerateEmit()).noneMatch(A2UiMessage.UpdateDataModel.class::isInstance);
+    }
+
+    @Test
     void partialChunkHasNoAggregateToolCalls() {
         ChatResponse partial = chunk("{\"components\":[", true, 0);
         AssistantMessage assistant = partial.getResult().getOutput();
