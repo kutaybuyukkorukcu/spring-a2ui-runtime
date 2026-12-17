@@ -43,6 +43,10 @@ final class RenderA2UiProgressiveReader {
         }
     }
 
+    String bufferedArguments() {
+        return cursor.text();
+    }
+
     private void emitAcceptedComponent(Map<String, Object> component) {
         Object id = component.get("id");
         if (id instanceof String idValue && session.hasEmittedComponentId(idValue)) {

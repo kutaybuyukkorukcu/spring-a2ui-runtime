@@ -63,7 +63,7 @@ public final class DynamicGenerationAdapter implements GenerationModeAdapter {
     }
 
     @Override
-    public List<A2UiMessage> generate(
+    public GeneratedSurface generate(
             ChatClient chatClient,
             A2UiPromptContext promptContext,
             A2UiRuntimeEventCollector collector) {
@@ -94,9 +94,13 @@ public final class DynamicGenerationAdapter implements GenerationModeAdapter {
             }
             collector.assistantText(assistantContent);
             if (hop.joined() && session.hasRenderedMessages()) {
-                return session.messagesForPostGenerateEmit();
+                List<A2UiMessage> pending = session.messagesForPostGenerateEmit();
+                if (session.isSurfaceEnvelopeCommitted()) {
+                    return GeneratedSurface.alreadyEmitted(pending);
+                }
+                return GeneratedSurface.pending(pending);
             }
-            return List.of();
+            return GeneratedSurface.pending(List.of());
         } finally {
             if (hop != null && !hop.joined()) {
                 hop.cancel();

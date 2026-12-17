@@ -151,15 +151,14 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
                 buildContextHints(request),
                 catalogId,
                 extractSupportedCatalogIds(request));
-        List<A2UiMessage> renderedMessages =
-                generationAdapter.generate(createClient(), promptContext, collector);
-        if (renderedMessages == null || renderedMessages.isEmpty()) {
+        GeneratedSurface generated = generationAdapter.generate(createClient(), promptContext, collector);
+        if (generated == null || !generated.producedSurface()) {
             throw new SurfaceExecutionException(
                     generationAdapter.missingSurfaceMessage(),
                     SurfaceErrorCodes.TRANSFORM_FAILED,
                     null);
         }
-        return renderedMessages;
+        return generated.pendingWrites();
     }
 
     /**

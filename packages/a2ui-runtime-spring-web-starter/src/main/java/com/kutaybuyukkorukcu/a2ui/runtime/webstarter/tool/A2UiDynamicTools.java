@@ -252,19 +252,38 @@ public class A2UiDynamicTools {
         long started = System.nanoTime();
         ObjectMapper objectMapper = new ObjectMapper();
         try {
+            ChatClient.StreamResponseSpec streamSpec;
             try {
-                ChatClient.StreamResponseSpec streamSpec = requestSpec.stream();
-                RenderA2UiProgressiveReader reader =
-                        new RenderA2UiProgressiveReader(session, assemblyService, objectMapper);
+                streamSpec = requestSpec.stream();
+            } catch (RuntimeException ex) {
+                if (PlannerStreamFallback.allowed(ex, false, session.isSurfaceEnvelopeCommitted())) {
+                    fallbackToCall(session, requestSpec);
+                    return;
+                }
+                throw ex;
+            }
+            RenderA2UiProgressiveReader reader =
+                    new RenderA2UiProgressiveReader(session, assemblyService, objectMapper);
+            boolean[] chunkSeen = {false};
+            try {
                 streamSpec.chatResponse()
-                        .doOnNext(response -> consumePlannerChunk(session, response, reader))
+                        .doOnNext(response -> {
+                            chunkSeen[0] = true;
+                            consumePlannerChunk(session, response, reader);
+                        })
                         .blockLast();
-            } catch (UnsupportedOperationException ex) {
-                requestSpec.call().content();
-                return;
+            } catch (RuntimeException ex) {
+                if (PlannerStreamFallback.allowed(ex, chunkSeen[0], session.isSurfaceEnvelopeCommitted())) {
+                    fallbackToCall(session, requestSpec);
+                    return;
+                }
+                throw ex;
             }
             if (!session.hasRenderedMessages()) {
-                String completeArguments = session.takeCompleteRenderToolArguments();
+                String completeArguments = firstAssembleableArguments(
+                        session.takeCompleteRenderToolArguments(),
+                        reader.bufferedArguments(),
+                        objectMapper);
                 if (completeArguments != null) {
                     applyCompleteRenderToolArguments(session, completeArguments, objectMapper);
                 }
@@ -316,12 +335,41 @@ public class A2UiDynamicTools {
         }
     }
 
+    private static void fallbackToCall(
+            DynamicRenderSession session, ChatClient.ChatClientRequestSpec requestSpec) {
+        session.resetProgressiveState();
+        requestSpec.call().content();
+    }
+
     private static void acceptCompleteRenderArguments(
             DynamicRenderSession session, RenderA2UiProgressiveReader reader, String arguments) {
+        session.setCompleteRenderToolArguments(arguments);
         if (session.sawPartialRenderArgument()) {
             reader.replaceWithComplete(arguments);
-        } else {
-            session.setCompleteRenderToolArguments(arguments);
+        }
+    }
+
+    private static String firstAssembleableArguments(
+            String completeArguments, String bufferedArguments, ObjectMapper objectMapper) {
+        if (assembleable(completeArguments, objectMapper)) {
+            return completeArguments;
+        }
+        if (assembleable(bufferedArguments, objectMapper)) {
+            return bufferedArguments;
+        }
+        return null;
+    }
+
+    private static boolean assembleable(String arguments, ObjectMapper objectMapper) {
+        if (arguments == null || arguments.isBlank()) {
+            return false;
+        }
+        try {
+            Map<String, Object> payload =
+                    objectMapper.readValue(arguments, new TypeReference<Map<String, Object>>() {});
+            return payload.get("components") instanceof List<?>;
+        } catch (Exception ex) {
+            return false;
         }
     }
 

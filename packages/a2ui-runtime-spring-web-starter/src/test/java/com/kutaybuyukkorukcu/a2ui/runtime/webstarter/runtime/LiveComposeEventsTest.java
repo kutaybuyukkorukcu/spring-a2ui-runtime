@@ -150,7 +150,7 @@ class LiveComposeEventsTest {
         private final AtomicBoolean interrupted = new AtomicBoolean();
 
         @Override
-        public List<A2UiMessage> generate(
+        public GeneratedSurface generate(
                 ChatClient chatClient,
                 A2UiPromptContext promptContext,
                 A2UiRuntimeEventCollector collector) {
@@ -169,7 +169,8 @@ class LiveComposeEventsTest {
                             "cancelled", SurfaceErrorCodes.TRANSFORM_FAILED, ex);
                 }
                 collector.toolEnd("generateA2Ui");
-                return List.of(new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1));
+                return GeneratedSurface.pending(
+                        List.of(new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1)));
             } finally {
                 finished.countDown();
             }
@@ -183,7 +184,7 @@ class LiveComposeEventsTest {
 
     private static final class FailingAdapter implements GenerationModeAdapter {
         @Override
-        public List<A2UiMessage> generate(
+        public GeneratedSurface generate(
                 ChatClient chatClient,
                 A2UiPromptContext promptContext,
                 A2UiRuntimeEventCollector collector) {

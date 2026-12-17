@@ -82,16 +82,11 @@ public final class DynamicRenderSession {
     }
 
     /**
-     * Messages the runtime should still write after {@code generate} returns. On the delta path that is
-     * {@code updateDataModel} only; on the whole-surface path it is the full rendered list.
+     * Messages the runtime should still write after {@code generate} returns. Envelopes already sent
+     * stay on the wire; what remains is {@code updateDataModel} when the document has data.
      */
     public List<A2UiMessage> messagesForPostGenerateEmit() {
-        if (!sawPartialRenderArgument || renderedMessages == null) {
-            return renderedMessages == null ? List.of() : renderedMessages;
-        }
-        return renderedMessages.stream()
-                .filter(A2UiMessage.UpdateDataModel.class::isInstance)
-                .toList();
+        return PostGenerateMessages.select(renderedMessages, surfaceEnvelopeCommitted);
     }
 
     public boolean sawPartialRenderArgument() {

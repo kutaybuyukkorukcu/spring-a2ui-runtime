@@ -1,7 +1,9 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -75,6 +77,33 @@ public class A2UiComposeExecutorTest {
         executor.close();
 
         assertThat(executor.liveThreads()).isEmpty();
+    }
+
+    @Test
+    @Timeout(value = 12, unit = TimeUnit.SECONDS)
+    void closeSharesOneDeadlineAcrossWorkersThatIgnoreInterrupts() throws Exception {
+        AtomicBoolean stop = new AtomicBoolean();
+        A2UiComposeExecutor executor = new A2UiComposeExecutor(A2UiComposeExecutor.DEFAULT_PARALLELISM);
+        CountDownLatch started = new CountDownLatch(A2UiComposeExecutor.DEFAULT_PARALLELISM);
+        try {
+            for (int i = 0; i < A2UiComposeExecutor.DEFAULT_PARALLELISM; i++) {
+                executor.execute(() -> {
+                    started.countDown();
+                    while (!stop.get()) {
+                        Thread.interrupted();
+                    }
+                });
+            }
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+            long startedAt = System.nanoTime();
+            executor.close();
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
+
+            assertThat(elapsed).isLessThan(Duration.ofSeconds(8));
+        } finally {
+            stop.set(true);
+        }
     }
 
     @Test

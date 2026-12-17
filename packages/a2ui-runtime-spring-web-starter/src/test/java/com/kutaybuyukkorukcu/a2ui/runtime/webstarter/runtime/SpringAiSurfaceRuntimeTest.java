@@ -38,7 +38,8 @@ class SpringAiSurfaceRuntimeTest {
         A2UiSurfaceRequest request = new A2UiSurfaceRequest("show dashboard", null, null);
         A2UiMessage.CreateSurface createSurface =
                 new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1);
-        when(dynamicAdapter.generate(any(), any(), any())).thenReturn(List.of(createSurface));
+        when(dynamicAdapter.generate(any(), any(), any()))
+                .thenReturn(GeneratedSurface.pending(List.of(createSurface)));
         when(dynamicAdapter.missingSurfaceMessage()).thenReturn("missing");
 
         SpringAiSurfaceRuntime runtime = createRuntime(new A2UiWebProperties(), dynamicAdapter);
@@ -58,8 +59,8 @@ class SpringAiSurfaceRuntimeTest {
         properties.getRuntime().setGenerationMode("template");
 
         A2UiSurfaceRequest request = new A2UiSurfaceRequest("show card", null, null);
-        when(templateAdapter.generate(any(), any(), any())).thenReturn(List.of(
-                new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1)));
+        when(templateAdapter.generate(any(), any(), any())).thenReturn(GeneratedSurface.pending(List.of(
+                new A2UiMessage.CreateSurface("main", A2UiCatalogIds.BASIC_V1))));
 
         SpringAiSurfaceRuntime runtime = createRuntime(properties, templateAdapter);
 
