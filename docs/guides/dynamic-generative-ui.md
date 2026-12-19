@@ -84,7 +84,9 @@ Dynamic mode builds the planner system prompt in two layers:
 | **Dynamic suffix** | User content and context hints for this request |
 
 The `renderA2Ui` tool schema remains the structural constraint on planner
-output. Few-shot shapes are host-owned via `examplesText()` on
+output. Unicode property escapes such as `\p{XID_Start}` are rewritten in that
+tool schema because OpenAI rejects them; catalog validation still applies the
+UAX #31 identifier pattern after the model returns. Few-shot shapes are host-owned via `examplesText()` on
 `A2UiCatalogContribution` (the vendored basic catalog ships none). Hosts may
 also add domain prose via `A2UiGenerationContextContributor` beans — not by
 extending core catalog types with selection metadata. The runtime does not dump
