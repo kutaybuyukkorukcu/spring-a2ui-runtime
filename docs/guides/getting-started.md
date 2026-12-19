@@ -174,6 +174,7 @@ From this repository:
 
 ```bash
 export OPENAI_API_KEY=...
+# Showcase defaults: gpt-6-luna, reasoning-effort none (override with OPENAI_MODEL / OPENAI_REASONING_EFFORT)
 mvn -pl apps/be-transform-showcase spring-boot:run
 ```
 

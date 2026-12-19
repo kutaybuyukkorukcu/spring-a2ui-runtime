@@ -20,6 +20,7 @@ Pair with [`apps/fe-a2ui-demo`](../fe-a2ui-demo).
 
 ```bash
 export OPENAI_API_KEY=...
+# Optional: OPENAI_MODEL (default gpt-6-luna), OPENAI_REASONING_EFFORT (default none)
 
 # Default: dynamic — unknown cases can compose
 mvn -pl apps/be-transform-showcase spring-boot:run

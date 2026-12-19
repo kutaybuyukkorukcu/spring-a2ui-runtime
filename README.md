@@ -123,6 +123,7 @@ Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for loca
 
 ```shell
 export OPENAI_API_KEY=...
+# Showcase OpenAI defaults: gpt-6-luna, reasoning-effort none (OPENAI_MODEL / OPENAI_REASONING_EFFORT)
 
 # Backend — dynamic slot demo (showcase default)
 mvn -pl apps/be-transform-showcase spring-boot:run

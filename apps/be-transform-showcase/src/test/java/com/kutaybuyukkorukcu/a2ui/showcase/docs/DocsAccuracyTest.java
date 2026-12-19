@@ -47,6 +47,8 @@ class DocsAccuracyTest {
             "JSON_SCHEMA",
             "OPS_APPROVAL",
             "OPENAI_API_KEY",
+            "OPENAI_MODEL",
+            "OPENAI_REASONING_EFFORT",
             "GROQ_API_KEY",
             "OPENAI_BASE_URL",
             "VITE_A2UI_GENERATION_MODE");
