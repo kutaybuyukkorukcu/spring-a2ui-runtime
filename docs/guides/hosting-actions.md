@@ -51,6 +51,8 @@ public A2UiActionHandler confirmHandler(MyProductService productService) {
 
 Multiple handlers are supported; the first `supports()` match wins. This line uses `eventNames()`. The v0.9 handler shape is in [Migrating to v1.0](migrating-to-v1.0.md).
 
+When the client sends `metadata.a2uiRendererDataModel`, override `handle(A2UiAction, String, A2UiRendererDataModel)` to read the full form state. The default method ignores that argument and calls `handle(action, requestId)`. `action.context` stays the bound action payload. The renderer data model is renderer-reported state: validate it in your write path; do not treat it as authority over host data. Requests without metadata pass `null`.
+
 ### Declared event names
 
 Override `eventNames()` so the runtime can build an allow-list from every handler. The default is an empty set. **Empty allow-list is fail-open** for events: routing stays `supports()`-only, and assemble does not deny event names. **If any handler declares names**, the union is deny-unknown:
@@ -78,7 +80,7 @@ Hidden component types (`A2UiSurfacePolicy.hiddenComponentTypes()`) are denied a
 
 ## Request shape
 
-Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error` is present:
+Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error` is present. Optional sibling `metadata` carries `a2uiRendererDataModel` when the surface set `sendDataModel`:
 
 ```json
 {

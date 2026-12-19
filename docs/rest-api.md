@@ -81,7 +81,9 @@ X-A2UI-Request-Id: <optional-client-request-id>
 X-A2UI-Idempotency-Key: <optional-event-dedupe-key>
 ```
 
-The body is version `1.0` plus exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error`. This is the only renderer→agent ingress.
+The body is version `1.0` plus exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error`. Optional sibling `metadata` is the HTTP transport-metadata carrier. This is the only renderer→agent ingress.
+
+A request without `metadata` behaves as before. When present, `metadata` must be an object. `metadata.a2uiRendererDataModel`, when present, must match the v1.0 renderer data-model shape (`version` `1.0` and `surfaces` mapping surface ids to objects). Surface object fields may be JSON `null`. Other metadata keys are ignored. A malformed carrier is HTTP 400 `INVALID_CLIENT_EVENT`. The runtime validates shape only. The host write path still owns domain truth; the renderer data model is not authority over host data.
 
 **Request (action):**
 ```json
@@ -93,6 +95,28 @@ The body is version `1.0` plus exactly one of `action`, `callAgentFunction`, `re
     "sourceComponentId": "btn-1",
     "timestamp": "2026-05-19T12:00:00Z",
     "context": {"key": "value"}
+  }
+}
+```
+
+**Request (action with renderer data model):**
+```json
+{
+  "version": "1.0",
+  "action": {
+    "name": "submit",
+    "surfaceId": "main",
+    "sourceComponentId": "btn-1",
+    "timestamp": "2026-05-19T12:00:00Z",
+    "context": {"key": "value"}
+  },
+  "metadata": {
+    "a2uiRendererDataModel": {
+      "version": "1.0",
+      "surfaces": {
+        "main": {"key": "value"}
+      }
+    }
   }
 }
 ```
@@ -133,7 +157,7 @@ The body is version `1.0` plus exactly one of `action`, `callAgentFunction`, `re
 | Status | Code | When |
 | ------ | ---- | ---- |
 | 400 | `UNKNOWN_ACTION` | Event name is outside a non-empty allow-list |
-| 400 | `INVALID_CLIENT_EVENT` | Envelope shape is wrong, including a legacy `userAction` or `call` key |
+| 400 | `INVALID_CLIENT_EVENT` | Envelope shape is wrong, including a legacy `userAction` or `call` key, or `metadata` / `a2uiRendererDataModel` is malformed |
 | 400 | `UNSUPPORTED_VERSION` | Version is not `1.0` (a v0.9.1 body fails here) |
 | 400 | `INVALID_FUNCTION_CALL` | `rendererFunctionResponse` names an unknown `functionCallId` |
 | 409 | `CONFIRMATION_REQUIRED` | Policy requires confirmation and `context.confirmed` is not true |
@@ -156,7 +180,7 @@ Accept: application/json
 
 This endpoint serves the **bootstrap** catalog. Hosts author production catalogs that match their design system and register those schemas with the runtime via `A2UiCatalogContribution` for validate/generate ([registering catalogs](guides/registering-catalogs.md), [catalog ownership](platform.md#catalog-ownership-a2ui-aligned)).
 
-Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0 messages spec](https://a2ui.org/concepts/messages/) requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. This HTTP API accepts a single envelope in the POST body and does not define that metadata carrier yet; leave the flag unset until the backlog slice lands ([ADR 004](adr/004-action-and-function-identity.md), [BACKLOG](../BACKLOG.md)).
+Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0 messages spec](https://a2ui.org/concepts/messages/) requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. On this HTTP API that metadata is the optional sibling `metadata` object on `POST /a2ui/actions` ([ADR 004](adr/004-action-and-function-identity.md)). Hosts that set the flag must send a conforming renderer; the runtime does not remember `sendDataModel` after the stream ends.
 
 ---
 

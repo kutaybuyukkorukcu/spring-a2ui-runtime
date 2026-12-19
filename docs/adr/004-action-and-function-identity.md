@@ -2,7 +2,7 @@
 
 | Status | Accepted |
 |--------|----------|
-| Date | 2026-10-31 |
+| Date | 2026-10-31 (HTTP data-model sync amended 2026-12-19) |
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (native SSE, fail-fast) · [ADR 002](002-in-product-surfaces.md) (in-product steps and slots; host-owned writes) · [ADR 003](003-catalog-scoped-fail-fast.md) (catalog inferred for response validation; no `catalogId` on the inbound event) |
 
@@ -132,6 +132,10 @@ public record A2UiAction(
 public interface A2UiActionHandler {
     boolean supports(A2UiAction action);
     List<A2UiMessage> handle(A2UiAction action, String requestId);
+    default List<A2UiMessage> handle(
+            A2UiAction action, String requestId, A2UiRendererDataModel rendererDataModel) {
+        return handle(action, requestId);
+    }
     default Set<A2UiEventName> eventNames() { return Set.of(); }
 }
 
@@ -163,7 +167,7 @@ Lookup of an agent function is exact on `A2UiFunctionId` after the resolution ru
 
 `callRendererFunction` runs on the host FE. `catalogId` is required on that envelope; emitters in this runtime always set it. `allowedCallers` must be `agentOnly` or `rendererOrAgent`. Emitting `rendererOnly` at the top level fails before the frame is sent. The same caller-boundary check applies to nested `@call` objects and `${...}` invocations inside `args` ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)): a nested `rendererOnly` or unactivated `requiresUserActivation` call fails before send, with the same error as a top-level forbidden emit.
 
-When `createSurface.sendDataModel` is `true`, the v1.0 messages spec requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. `POST /a2ui/actions` today accepts exactly one envelope in the HTTP body and does not define an HTTP carrier for that metadata. Assembly records the flag; full data-model sync on HTTP is tracked separately in the backlog until a carrier matches the spec.
+When `createSurface.sendDataModel` is `true`, the v1.0 messages spec requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. The HTTP binding for this runtime is an optional sibling `metadata` object on `POST /a2ui/actions`, matching the A2A placement of transport metadata beside the message rather than inside the envelope. The envelope itself stays `version` plus exactly one renderer→agent key. A request without `metadata` is unchanged. When `metadata.a2uiRendererDataModel` is present, the runtime validates the `renderer_data_model.json` shape and passes `A2UiRendererDataModel` to `A2UiActionHandler.handle(action, requestId, rendererDataModel)`. The default handler method ignores that argument. Shape is checked at the boundary. The renderer data model is not authority over host data. This process still does not remember `sendDataModel` after the stream ends (ADR 002).
 
 SSE is server→client, and the renderer comes back on a new POST. A blocking client that waited for `rendererFunctionResponse` inside the request that is supposed to carry `callRendererFunction` cannot complete. This runtime does not offer that client.
 
@@ -185,7 +189,7 @@ An unknown `functionCallId` on that POST is `INVALID_FUNCTION_CALL` and does not
 
 ### Ingress and response shape
 
-`POST /a2ui/actions` remains the single renderer→agent ingress. The path name is historical. The body is one v1.0 renderer-to-agent envelope: `"version": "1.0"` and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, `error`. There is no second path for functions.
+`POST /a2ui/actions` remains the single renderer→agent ingress. The path name is historical. The body is one v1.0 renderer-to-agent envelope: `"version": "1.0"` and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, `error`. Optional sibling `metadata` is transport metadata, not a fifth envelope key. There is no second path for functions.
 
 Agent→renderer stays native SSE (ADR 001). Event names gain `callRendererFunction` and `agentFunctionResponse` beside `createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`.
 
@@ -197,7 +201,7 @@ HTTP results:
 | Unknown event name (allow-list non-empty) | 400 | `A2UiErrorResponse`, code `UNKNOWN_ACTION` |
 | No handler `supports()` | 422 | `ACTION_NOT_HANDLED` |
 | Confirmation missing | 409 | `CONFIRMATION_REQUIRED` |
-| Malformed envelope | 400 | `INVALID_CLIENT_EVENT` |
+| Malformed envelope or malformed `metadata` / `a2uiRendererDataModel` | 400 | `INVALID_CLIENT_EVENT` |
 | `callAgentFunction`, including unknown, forbidden caller, bad args, or success | 200 | JSON array of one `agentFunctionResponse`. `functionCallId` copied verbatim. `error.code` is `UNKNOWN_FUNCTION`, `INVALID_FUNCTION_CALL`, `UNSUPPORTED_CATALOG_ID`, or the host `Failed` code. |
 | `rendererFunctionResponse` | 200 | JSON array of whatever the response handler returned (often the follow-up surface). |
 | Renderer `error` | 200 | Ack, as today. `surfaceId` and `functionCallId` are mutually exclusive per schema. Not an event dispatch. |
@@ -395,6 +399,11 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 | Negative fixtures fail the v1 schemas. | `A2UiV1ConformanceTest.negativeFixturesFailTheV1Schemas` |
 | Rejected event and function meters use kind, outcome, and name, and do not tag surface id, function id, or catalog id. | `A2UiRoutingMetersTest.unknownActionAndUnknownFunctionUseDifferentSeries` |
 | A replayed event is metered as a duplicate. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+| An action POST without metadata still runs, and the handler sees no renderer data model. | `A2UiRendererDataModelIngressTest.actionWithoutMetadataLeavesRendererDataModelAbsent` |
+| An action POST with valid `metadata.a2uiRendererDataModel` exposes that model to the handler. | `A2UiRendererDataModelIngressTest.actionWithMetadataExposesRendererDataModelToTheHandler` |
+| A JSON null field in `a2uiRendererDataModel` is accepted and reaches the handler. | `A2UiRendererDataModelIngressTest.actionWithNullFieldInRendererDataModelStillReachesTheHandler` |
+| Malformed `a2uiRendererDataModel` is HTTP 400 `INVALID_CLIENT_EVENT` and does not call the handler. | `A2UiRendererDataModelIngressTest.malformedRendererDataModelIsInvalidClientEvent` |
+| `metadata` that is not an object is HTTP 400 `INVALID_CLIENT_EVENT`. | `A2UiRendererDataModelIngressTest.metadataThatIsNotAnObjectIsInvalidClientEvent` |
 
 ## Alternatives rejected
 
@@ -439,7 +448,7 @@ Decided for the v1.0 Current pin:
 2. A conforming renderer sends `callAgentFunction` for a `rendererOnly` catalog function when it has no local implementation. This runtime executes a registered `A2UiAgentFunction` when one exists; otherwise it answers `INVALID_FUNCTION_CALL`. A host may register a bean whose catalog entry is `rendererOnly` (default) or `rendererOrAgent`.
 3. Before emitting `callRendererFunction`, reject nested `@call` / `${...}` invocations in `args` that violate the agent caller boundary ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)), the same way a top-level `rendererOnly` emit is rejected.
 4. Component mixin keys are `@` forms only on the wire we validate and emit.
-5. With `sendDataModel: true`, data-model sync follows the v1.0 transport-metadata rule; HTTP carrier work is backlog, not a private REST shape.
+5. With `sendDataModel: true`, data-model sync follows the v1.0 transport-metadata rule. The HTTP carrier is optional sibling `metadata.a2uiRendererDataModel` on `POST /a2ui/actions`.
 6. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes, and `A2UiActionResponse` is gone on 3.0.0.
 7. Idempotency state is process-local. No shared cache.
 8. The envelope version const is `1.0`, matching the schema, not `v1.0`.
