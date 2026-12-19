@@ -60,6 +60,17 @@ Live dynamic compose through this runtime was not run for this change.
 
 ### OpenAI (default)
 
+The showcase defaults to **`gpt-6-luna`** with **`reasoning-effort: none`**
+(overridable via OPENAI_MODEL and OPENAI_REASONING_EFFORT). Dynamic compose
+uses Spring AI’s OpenAI client on **Chat Completions** with tool calling;
+`gpt-6-luna` requires reasoning effort `none` on that API. GPT-6 models with
+non-`none` reasoning need OpenAI’s **Responses** API — not wired in this runtime
+yet (Spring AI exposes `spring.ai.openai.responses.*` separately).
+
+Until OpenAI retires **`gpt-4.1`** (scheduled **2027-01-14**), hosts can still
+point the showcase at it with `OPENAI_MODEL=gpt-4.1` (no reasoning-effort
+override needed for classic Chat Completions models).
+
 ```yaml
 spring:
   ai:
@@ -67,7 +78,8 @@ spring:
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
-          model: gpt-4.1
+          model: gpt-6-luna
+          reasoning-effort: none
           temperature: 0.0
 ```
 
