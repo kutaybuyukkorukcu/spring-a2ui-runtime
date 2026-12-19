@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRefSchemas;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiMaps;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +66,57 @@ public final class A2UiToolSchemaGenerator {
         root.put("required", List.of("surfaceId", "root", "components"));
         root.put("additionalProperties", false);
 
-        return root;
+        Object sanitized = sanitizeOpenAiRegex(root);
+        if (!(sanitized instanceof Map<?, ?> sanitizedMap)) {
+            throw new IllegalStateException("renderA2Ui tool schema sanitizer did not return an object");
+        }
+        return A2UiMaps.asMutable(sanitizedMap);
+    }
+
+    /**
+     * OpenAI tool schemas reject {@code \\p{...}} Unicode property escapes. Catalog
+     * validation still applies the UAX #31 identifier pattern after the model returns.
+     */
+    private static Object sanitizeOpenAiRegex(Object node) {
+        if (node instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                String key = String.valueOf(entry.getKey());
+                Object value = entry.getValue();
+                if ("patternProperties".equals(key) && value instanceof Map<?, ?> patterns) {
+                    Map<String, Object> rewritten = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> pattern : patterns.entrySet()) {
+                        rewritten.put(
+                                openAiSafeRegex(String.valueOf(pattern.getKey())),
+                                sanitizeOpenAiRegex(pattern.getValue()));
+                    }
+                    copy.put(key, rewritten);
+                } else if ("pattern".equals(key) && value instanceof String regex) {
+                    copy.put(key, openAiSafeRegex(regex));
+                } else {
+                    copy.put(key, sanitizeOpenAiRegex(value));
+                }
+            }
+            return copy;
+        }
+        if (node instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            for (Object item : list) {
+                copy.add(sanitizeOpenAiRegex(item));
+            }
+            return copy;
+        }
+        return node;
+    }
+
+    private static String openAiSafeRegex(String regex) {
+        if (regex == null || !regex.contains("\\p{")) {
+            return regex;
+        }
+        String rewritten = regex
+                .replace("\\p{XID_Start}", "A-Za-z")
+                .replace("\\p{XID_Continue}", "A-Za-z0-9_");
+        return rewritten.contains("\\p{") ? "^[A-Za-z_][A-Za-z0-9_]*$" : rewritten;
     }
 
     private Map<String, Object> buildComponentsSchema(String catalogId) {

@@ -92,4 +92,12 @@ class A2UiToolSchemaGeneratorTest {
         assertThat(properties.path("weight").isEmpty()).isFalse();
         assertThat(properties.path("child").isEmpty()).isFalse();
     }
+
+    @Test
+    void toolSchemaOmitsUnicodePropertyEscapesOpenAiRejects() {
+        String schema = generator.renderA2UiInputSchema(A2UiCatalogIds.BASIC_V1);
+        assertThat(schema).doesNotContain("\\p{");
+        assertThat(schema).doesNotContain("XID_Start");
+        assertThat(schema).doesNotContain("XID_Continue");
+    }
 }
