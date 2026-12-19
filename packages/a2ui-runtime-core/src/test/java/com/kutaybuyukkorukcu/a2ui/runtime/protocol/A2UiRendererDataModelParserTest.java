@@ -53,6 +53,15 @@ class A2UiRendererDataModelParserTest {
     }
 
     @Test
+    void parsesIntegralValuesLargerThanLong() throws Exception {
+        A2UiRendererDataModel model = A2UiRendererDataModelParser.parse(mapper.readTree("""
+                {"version":"1.0","surfaces":{"main":{"n":12345678901234567890}}}
+                """));
+
+        assertThat(model.surface("main").get("n")).isEqualTo(new java.math.BigInteger("12345678901234567890"));
+    }
+
+    @Test
     void parsesNullFieldValuesInASurfaceModel() throws Exception {
         A2UiRendererDataModel model = A2UiRendererDataModelParser.parse(mapper.readTree("""
                 {"version":"1.0","surfaces":{"main":{"email":null,"qty":2}}}

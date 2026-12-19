@@ -71,7 +71,7 @@ public final class A2UiRendererDataModelParser {
             return node.booleanValue();
         }
         if (node.isIntegralNumber()) {
-            return node.longValue();
+            return node.canConvertToLong() ? node.longValue() : node.bigIntegerValue();
         }
         if (node.isNumber()) {
             return node.doubleValue();

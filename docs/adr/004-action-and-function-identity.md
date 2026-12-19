@@ -402,6 +402,7 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 | An action POST without metadata still runs, and the handler sees no renderer data model. | `A2UiRendererDataModelIngressTest.actionWithoutMetadataLeavesRendererDataModelAbsent` |
 | An action POST with valid `metadata.a2uiRendererDataModel` exposes that model to the handler. | `A2UiRendererDataModelIngressTest.actionWithMetadataExposesRendererDataModelToTheHandler` |
 | A JSON null field in `a2uiRendererDataModel` is accepted and reaches the handler. | `A2UiRendererDataModelIngressTest.actionWithNullFieldInRendererDataModelStillReachesTheHandler` |
+| An integral field larger than a Java `long` keeps its JSON magnitude. | `A2UiRendererDataModelParserTest.parsesIntegralValuesLargerThanLong` |
 | Malformed `a2uiRendererDataModel` is HTTP 400 `INVALID_CLIENT_EVENT` and does not call the handler. | `A2UiRendererDataModelIngressTest.malformedRendererDataModelIsInvalidClientEvent` |
 | `metadata` that is not an object is HTTP 400 `INVALID_CLIENT_EVENT`. | `A2UiRendererDataModelIngressTest.metadataThatIsNotAnObjectIsInvalidClientEvent` |
 
