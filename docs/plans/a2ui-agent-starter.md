@@ -25,7 +25,7 @@
 
 - Choice B: core stays a pure UI runtime.
 - Do not modify `DynamicGenerationAdapter` (ADR 005 tier 3 path).
-- Independent of open PR #91.
+- HTTP data-model sync is already on `main` (PR #91). This branch does not change that path.
 
 ## Done when
 
