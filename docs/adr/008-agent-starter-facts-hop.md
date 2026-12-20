@@ -33,6 +33,7 @@ Teams that already run an agent layer can put tool results on the stream request
 - Hosts without an agent layer add one dependency and keep their `@Tool` beans.
 - Hosts that already gather facts keep using request `context` and omit this module.
 - Core planner semantics, wire envelopes, and catalog validation stay as on `4.0.0-SNAPSHOT`.
+- When Spring Security is on the classpath, the stream copies the request `SecurityContext` onto the facts-hop and compose threads. Host tools read identity from that context. Spring Security stays optional.
 
 ## Not in this ADR
 
@@ -49,6 +50,7 @@ Teams that already run an agent layer can put tool results on the stream request
 | A host-tool failure fail-fasts with `TRANSFORM_FAILED` and does not compose. | `A2UiAgentToolFailureIntegrationTest.toolFailureFailFastWithoutCompose` |
 | Exceeding `a2ui.agent.max-tool-rounds` fail-fasts and does not compose. | `A2UiAgentMaxToolRoundsIntegrationTest.exceedingMaxToolRoundsFailFastWithoutCompose` |
 | Lifecycle mode emits host-tool `toolProgress` after `runStarted` and before compose tools. | `A2UiAgentLifecycleIntegrationTest.factsHopEmitsToolProgressBeforeComposeTools` |
+| A signed-in stream request is visible to a host `@Tool` and to host code on the compose planner pool; a later unauthenticated request sees no principal. | `A2UiAgentSecurityContextIntegrationTest.signedInUserIsVisibleToFactsHopToolAndPlannerPoolThenCleared` |
 | Core runtime poms do not name `a2ui-agent-starter`. | `CoreModulesDoNotDependOnAgentStarterTest.coreRuntimePomsDoNotDependOnAgentStarter` |
 | Core runtime classes do not depend on the agent package. | `RuntimeLibraryArchitectureRulesTest.coreArtifactsShouldNotDependOnAgentStarter` |
 

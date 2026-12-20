@@ -7,6 +7,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebProperties;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRequestContextPropagator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSseEventMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
@@ -42,6 +43,7 @@ public class A2UiStreamController {
     private final ObjectMapper wireObjectMapper;
     private final A2UiRequestCatalogNegotiator catalogNegotiator;
     private final A2UiRendererCallGuard rendererCallGuard;
+    private final A2UiRequestContextPropagator requestContext;
 
     public A2UiStreamController(
             A2UiSurfaceService surfaceService,
@@ -51,6 +53,20 @@ public class A2UiStreamController {
             A2UiWireObjectMapper wireObjectMapper,
             A2UiRequestCatalogNegotiator catalogNegotiator,
             A2UiRendererCallGuard rendererCallGuard) {
+        this(surfaceService, requestCorrelationService, webProperties, runtimeMetrics,
+                wireObjectMapper, catalogNegotiator, rendererCallGuard,
+                A2UiRequestContextPropagator.noop());
+    }
+
+    public A2UiStreamController(
+            A2UiSurfaceService surfaceService,
+            RequestCorrelationService requestCorrelationService,
+            A2UiWebProperties webProperties,
+            A2UiRuntimeMetrics runtimeMetrics,
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiRequestCatalogNegotiator catalogNegotiator,
+            A2UiRendererCallGuard rendererCallGuard,
+            A2UiRequestContextPropagator requestContext) {
         this.surfaceService = surfaceService;
         this.requestCorrelationService = requestCorrelationService;
         this.webProperties = webProperties;
@@ -58,6 +74,9 @@ public class A2UiStreamController {
         this.wireObjectMapper = wireObjectMapper;
         this.catalogNegotiator = catalogNegotiator;
         this.rendererCallGuard = rendererCallGuard;
+        this.requestContext = requestContext == null
+                ? A2UiRequestContextPropagator.noop()
+                : requestContext;
     }
 
     @PostMapping(value = STREAM_PATH, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -68,14 +87,14 @@ public class A2UiStreamController {
         String requestId = requestCorrelationService.resolveRequestId(requestIdHeader);
         AtomicBoolean failed = new AtomicBoolean(false);
 
-        return Flux.defer(() -> {
+        return requestContext.propagate(Flux.defer(() -> {
                     String catalogId = catalogNegotiator.negotiate(request);
                     A2UiRendererCallGuard.Batch rendererCalls =
                             rendererCallGuard == null ? null : rendererCallGuard.batch();
                     return surfaceService
                             .stream(request, requestId, catalogId)
                             .map(event -> prepareRendererCall(rendererCalls, event));
-                })
+                }))
                 .map(outgoing -> {
                     try {
                         return A2UiSseEventMapper.toSse(outgoing, wireObjectMapper);
