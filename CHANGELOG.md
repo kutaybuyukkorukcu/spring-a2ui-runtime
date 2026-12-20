@@ -28,6 +28,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 ### Added
 
 - **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)).
+- **HTTP data-model sync.** `POST /a2ui/actions` accepts optional sibling `metadata`. When `metadata.a2uiRendererDataModel` is present and valid, `A2UiActionHandler.handle(action, requestId, rendererDataModel)` receives it. Requests without metadata are unchanged. Malformed metadata is HTTP 400 `INVALID_CLIENT_EVENT`. The renderer data model is not host authority.
 - **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.
 - **`A2UiHostJacksonIsolationIntegrationTest`** — host Jackson 3 stays default for MVC; `A2UiWireObjectMapper` owns SSE bytes; `done` frame is exactly `event:done` / `data:[DONE]`.
 - **`verification/host-validator-resolution`** — Boot 4 host classpath resolves validator **3.x** through Spring AI before `a2ui-runtime-core`.

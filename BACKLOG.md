@@ -57,6 +57,7 @@ Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google Ge
 | Boot 4.2 and Spring AI 2.1 | **`4.0.0-SNAPSHOT`** | On `main`. Parent 4.2.0, `spring-ai.version` 2.1.0. |
 | Prompt-first generation | **`4.0.0-SNAPSHOT`** | [ADR 006](docs/adr/006-prompt-first-generation.md). No `tool_choice`. OpenAI, Anthropic, Google GenAI. |
 | Progressive rendering | **`4.0.0-SNAPSHOT`** | [ADR 007](docs/adr/007-progressive-rendering.md). Planner `stream()` path, per-component emit, commit-on-emit retry. |
+| HTTP data-model sync | **`4.0.0-SNAPSHOT`** | Optional `metadata.a2uiRendererDataModel` on `POST /a2ui/actions`. [ADR 004](docs/adr/004-action-and-function-identity.md), [REST API](docs/rest-api.md). |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
 
@@ -69,10 +70,6 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 ### `a2ui-agent-starter` (post-`4.0.0`)
 
 Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`. In flight on `cursor/a2ui-agent-starter-782e`: [plan](docs/plans/a2ui-agent-starter.md), [ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md).
-
-### HTTP data-model sync
-
-With `createSurface.sendDataModel: true`, v1.0 expects `a2uiRendererDataModel` in transport metadata on renderer→agent messages. `POST /a2ui/actions` has no metadata carrier yet ([ADR 004](docs/adr/004-action-and-function-identity.md), [rest-api](docs/rest-api.md)).
 
 ### Other explore / non-goals
 
