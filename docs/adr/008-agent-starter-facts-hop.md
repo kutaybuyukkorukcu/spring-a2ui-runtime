@@ -1,0 +1,59 @@
+# ADR 008: Companion facts hop (`a2ui-agent-starter`)
+
+| Status | Accepted |
+|--------|----------|
+| Date | 2026-12-20 |
+| Deciders | spring-a2ui maintainers |
+| Complements | [ADR 002](002-in-product-surfaces.md) (host supplies world facts) · [ADR 006](006-prompt-first-generation.md) (core stays prompt-first compose) · [ADR 007](007-progressive-rendering.md) (lifecycle events and fail-fast on the same SSE pipe) |
+
+## Context
+
+Choice B (2026-12-11) keeps `4.0.0` core a pure UI runtime. Dynamic compose stays `generateA2Ui` then one-shot `renderA2Ui`. The runtime does not add a facts hop. World facts stay host tools or request `context` ([BACKLOG](../../BACKLOG.md), [ADR 002](002-in-product-surfaces.md)).
+
+Teams that already run an agent layer can put tool results on the stream request. Teams without that layer still need a turnkey way to call their Spring AI tools before compose.
+
+## Decision
+
+**Companion module.** `a2ui-agent-starter` is an optional Maven module. Core artifacts (`a2ui-runtime-core`, `a2ui-runtime-spring-starter`, `a2ui-runtime-spring-web-starter`) do not depend on it and do not grow a facts hop.
+
+**Wrap compose, do not change the planner.** Auto-configuration registers a primary `A2UiSurfaceRuntime` that runs one host-tool hop, appends the gathered facts to request `context.instructions`, then delegates to the existing compose runtime. Planner prompts already read those instructions as context hints. `generateA2Ui` and `renderA2Ui` stay one-shot.
+
+**Host tools only.** The hop registers Spring AI `@Tool` beans, `ToolCallback` beans, and `ToolCallbackProvider` beans. Compose tools (`generateA2Ui`, `renderA2Ui`, `selectTemplate`, `renderTemplate`) stay off this hop.
+
+**Bounded rounds.** `a2ui.agent.max-tool-rounds` (default `4`) caps host-tool executions on that hop. Exceeding the cap fail-fasts.
+
+**Opt-in.** Adding the module enables the hop (`a2ui.agent.enabled` defaults to true). `a2ui.agent.enabled=false` leaves the compose runtime unwrapped. An app that does not add the module is unchanged.
+
+**Fail-fast.** A tool exception, a hop exception, or a round-cap breach becomes `SurfaceExecutionException` with `TRANSFORM_FAILED`. The stream emits the existing SSE `event: error` shape. Compose does not run after that failure.
+
+**Lifecycle.** When `a2ui.web.stream.lifecycle-events` is true, host-tool `toolProgress` start/end events are written after `runStarted` and before compose tool progress. Failure still ends with `runError` and `error` ([ADR 007](007-progressive-rendering.md), [native SSE utilization](../guides/native-sse-utilization.md)).
+
+## Consequences
+
+- Hosts without an agent layer add one dependency and keep their `@Tool` beans.
+- Hosts that already gather facts keep using request `context` and omit this module.
+- Core planner semantics, wire envelopes, and catalog validation stay as on `4.0.0-SNAPSHOT`.
+
+## Not in this ADR
+
+- HTTP data-model sync, slot layer, decisions API, Responses API.
+- A facts hop inside core compose.
+- Showcase enablement of the hop (keyless verification stays on the web starter alone).
+
+## Rule trace
+
+| Rule | Test |
+|------|------|
+| Host tools run before the planner, and their results reach compose context. | `A2UiAgentFactsHopIntegrationTest.toolsRunBeforePlannerAndResultsReachComposeContext` |
+| `a2ui.agent.enabled=false` leaves compose unwrapped and does not call host tools. | `A2UiAgentDisabledIntegrationTest.disabledModuleLeavesComposeUnchanged` |
+| A host-tool failure fail-fasts with `TRANSFORM_FAILED` and does not compose. | `A2UiAgentToolFailureIntegrationTest.toolFailureFailFastWithoutCompose` |
+| Exceeding `a2ui.agent.max-tool-rounds` fail-fasts and does not compose. | `A2UiAgentMaxToolRoundsIntegrationTest.exceedingMaxToolRoundsFailFastWithoutCompose` |
+| Lifecycle mode emits host-tool `toolProgress` after `runStarted` and before compose tools. | `A2UiAgentLifecycleIntegrationTest.factsHopEmitsToolProgressBeforeComposeTools` |
+| Core runtime poms do not name `a2ui-agent-starter`. | `CoreModulesDoNotDependOnAgentStarterTest.coreRuntimePomsDoNotDependOnAgentStarter` |
+| Core runtime classes do not depend on the agent package. | `RuntimeLibraryArchitectureRulesTest.coreArtifactsShouldNotDependOnAgentStarter` |
+
+## References
+
+- [Agent starter guide](../guides/agent-starter.md)
+- [Dynamic generative UI](../guides/dynamic-generative-ui.md)
+- [ADR 002](002-in-product-surfaces.md), [ADR 006](006-prompt-first-generation.md), [ADR 007](007-progressive-rendering.md)

@@ -182,3 +182,5 @@ Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0
 | `a2ui.web.runtime.compose-parallelism` | `8` | Planner-hop pool size in dynamic mode. `1` is the floor. A full pool runs that request's planner on the calling thread. Template mode does not create the pool. |
 | `a2ui.runtime.deterministic.response-format` | `JSON_OBJECT` | `NONE` or `JSON_OBJECT`. Dynamic generation resolves this to `NONE`. `JSON_SCHEMA` is not a value. |
 | `a2ui.web.runtime.model-name` | _(from Spring AI)_ | Override for model name in usage reports |
+
+Optional companion module `a2ui-agent-starter` adds `a2ui.agent.enabled` and `a2ui.agent.max-tool-rounds`. See [agent starter](guides/agent-starter.md).

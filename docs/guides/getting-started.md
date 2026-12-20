@@ -201,4 +201,5 @@ Then open the frontend demo or hit the curl example above against
 * [Native SSE utilization](native-sse-utilization.md)  
 * [REST API](../rest-api.md)  
 * [Dynamic generative UI](dynamic-generative-ui.md)  
+* [Agent starter](agent-starter.md) — optional host-tool facts hop when the app has no agent layer  
 * [Contributing](../../CONTRIBUTING.md)  

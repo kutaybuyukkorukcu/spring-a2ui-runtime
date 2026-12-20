@@ -104,6 +104,7 @@ Dynamic mode internals: [Dynamic generative UI](docs/guides/dynamic-generative-u
 | `a2ui-runtime-core` | A2UI models, catalogs, validation |
 | `a2ui-runtime-spring-starter` | Spring AI orchestration for template and dynamic generation |
 | `a2ui-runtime-spring-web-starter` | Auto-configured HTTP endpoints (`/a2ui/**`) |
+| `a2ui-agent-starter` | Optional companion: host-tool facts hop before compose ([guide](docs/guides/agent-starter.md)) |
 
 Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for local demos and are **not** published to Maven Central.
 
