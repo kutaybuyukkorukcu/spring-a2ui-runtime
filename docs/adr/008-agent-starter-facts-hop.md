@@ -51,6 +51,7 @@ Teams that already run an agent layer can put tool results on the stream request
 | Exceeding `a2ui.agent.max-tool-rounds` fail-fasts and does not compose. | `A2UiAgentMaxToolRoundsIntegrationTest.exceedingMaxToolRoundsFailFastWithoutCompose` |
 | Lifecycle mode emits host-tool `toolProgress` after `runStarted` and before compose tools. | `A2UiAgentLifecycleIntegrationTest.factsHopEmitsToolProgressBeforeComposeTools` |
 | A signed-in stream request is visible to a host `@Tool` and to host code on the compose planner pool; a later unauthenticated request sees no principal. | `A2UiAgentSecurityContextIntegrationTest.signedInUserIsVisibleToFactsHopToolAndPlannerPoolThenCleared` |
+| With lifecycle events on, compose and the planner pool still see that signed-in user after the facts hop returns. | `A2UiAgentSecurityContextLifecycleTest.lifecycleComposeAndPlannerSeeTheSignedInUserThenClear` |
 | Core runtime poms do not name `a2ui-agent-starter`. | `CoreModulesDoNotDependOnAgentStarterTest.coreRuntimePomsDoNotDependOnAgentStarter` |
 | Core runtime classes do not depend on the agent package. | `RuntimeLibraryArchitectureRulesTest.coreArtifactsShouldNotDependOnAgentStarter` |
 

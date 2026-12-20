@@ -31,5 +31,5 @@
 ## Done when
 
 - `mvn verify -B -ntp` is green.
-- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts; signed-in SecurityContext reaches host tools and the planner pool without leaking to the next request.
+- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts; signed-in SecurityContext reaches host tools and the planner pool without leaking to the next request, including when lifecycle events are on.
 - ADR 008, guide, BACKLOG, and platform pointers match the code.

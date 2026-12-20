@@ -128,24 +128,28 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
         Sinks.Many<A2UiRuntimeEvent> sink = Sinks.many().unicast().onBackpressureBuffer();
         collector.sendLive(event -> emit(sink, event)); // surface + lifecycle when enabled
         AtomicReference<Disposable> task = new AtomicReference<>();
+        // Capture now: the facts hop restores the worker after stream() returns, and
+        // this live sink is subscribed later on a thread that no longer holds the user.
+        Object captured = requestContext.capture();
         return sink.asFlux()
                 .doOnSubscribe(subscription -> {
-                    Disposable scheduled = Schedulers.boundedElastic().schedule(requestContext.decorate(() -> {
-                        inflight.begin();
-                        try {
-                            List<A2UiMessage> messages = compose(request, catalogId, collector);
-                            for (A2UiMessage message : messages) {
-                                emit(sink, new A2UiRuntimeEvent.Surface(message)); // post-generate only (e.g. data model)
-                            }
-                            complete(sink);
-                        } catch (RuntimeException ex) {
-                            if (!inflight.cancelRequested()) {
-                                emitError(sink, ex);
-                            }
-                        } finally {
-                            inflight.end();
-                        }
-                    }));
+                    Disposable scheduled = Schedulers.boundedElastic().schedule(
+                            requestContext.decorate(captured, () -> {
+                                inflight.begin();
+                                try {
+                                    List<A2UiMessage> messages = compose(request, catalogId, collector);
+                                    for (A2UiMessage message : messages) {
+                                        emit(sink, new A2UiRuntimeEvent.Surface(message)); // post-generate only (e.g. data model)
+                                    }
+                                    complete(sink);
+                                } catch (RuntimeException ex) {
+                                    if (!inflight.cancelRequested()) {
+                                        emitError(sink, ex);
+                                    }
+                                } finally {
+                                    inflight.end();
+                                }
+                            }));
                     task.set(scheduled);
                 })
                 .doOnCancel(() -> {
