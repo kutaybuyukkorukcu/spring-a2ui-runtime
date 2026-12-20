@@ -13,7 +13,9 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionExcep
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionAllowList;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiAssembleGate;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiComponentVisibility;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSlotConstraints;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSurfacePolicy;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.template.A2UiSurfaceSpec;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.template.A2UiTemplateDefinition;
@@ -94,6 +96,15 @@ public class A2UiSurfaceAssemblyService {
 
     public List<A2UiMessage> assemble(
             String templateId, String surfaceId, String catalogId, Map<String, String> slots) {
+        return assemble(templateId, surfaceId, catalogId, slots, null);
+    }
+
+    public List<A2UiMessage> assemble(
+            String templateId,
+            String surfaceId,
+            String catalogId,
+            Map<String, String> slots,
+            A2UiSlotDeclaration slot) {
         A2UiTemplateDefinition definition = templateRegistry.require(templateId);
         A2UiSurfaceSpec spec = definition.createSpec();
         validateSlots(definition, slots);
@@ -136,7 +147,8 @@ public class A2UiSurfaceAssemblyService {
                     diagnostics);
         }
         rejectHiddenComponents(messages);
-        return List.copyOf(messages);
+        A2UiSlotConstraints.rejectDisallowed(messages, slot, runtimeMetrics);
+        return A2UiSlotConstraints.bindData(List.copyOf(messages), surfaceId, slot);
     }
 
     private void rejectUnknownActions(List<A2UiMessage> messages, String catalogId) {

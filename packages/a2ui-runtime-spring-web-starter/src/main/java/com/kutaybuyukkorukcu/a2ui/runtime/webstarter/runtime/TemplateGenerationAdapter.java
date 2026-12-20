@@ -35,7 +35,7 @@ public final class TemplateGenerationAdapter implements GenerationModeAdapter {
             A2UiPromptContext promptContext,
             A2UiRuntimeEventCollector collector) {
         TemplateRenderSession session = new TemplateRenderSession(
-                DEFAULT_SURFACE_ID, promptContext.catalogId(), collector);
+                DEFAULT_SURFACE_ID, promptContext.catalogId(), collector, promptContext.slot());
         String assistantContent = chatClient.prompt()
                 .system(promptProvider.createSystemPrompt())
                 .user(promptProvider.createUserPrompt(promptContext))

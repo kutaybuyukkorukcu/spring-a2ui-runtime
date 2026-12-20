@@ -53,7 +53,7 @@ final class RenderA2UiProgressiveReader {
             return;
         }
         ComponentDefinition definition = assemblyService.validateSingleComponent(
-                component, session.catalogId(), session.surfaceId(), session.emittedComponentMaps());
+                component, session.catalogId(), session.surfaceId(), session.emittedComponentMaps(), session.slot());
         if (definition.id() != null && session.hasEmittedComponentId(definition.id())) {
             return;
         }

@@ -4,6 +4,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSlotConstraints;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.A2UiPromptContext;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebProperties;
 import org.springframework.ai.chat.client.ChatClient;
@@ -150,7 +151,8 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
                 request.content(),
                 buildContextHints(request),
                 catalogId,
-                extractSupportedCatalogIds(request));
+                extractSupportedCatalogIds(request),
+                request.slot());
         GeneratedSurface generated = generationAdapter.generate(createClient(), promptContext, collector);
         if (generated == null || !generated.producedSurface()) {
             throw new SurfaceExecutionException(
@@ -256,10 +258,22 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
     }
 
     private static String buildContextHints(A2UiSurfaceRequest request) {
-        if (request.context() == null) {
-            return null;
-        }
         StringBuilder hints = new StringBuilder();
+        if (request.context() != null) {
+            appendContextHints(hints, request);
+        }
+        String slotBlock = A2UiSlotConstraints.promptBlock(request.slot());
+        if (slotBlock != null && !slotBlock.isBlank()) {
+            if (!hints.isEmpty()) {
+                hints.append(' ');
+            }
+            hints.append(slotBlock);
+        }
+        String value = hints.toString().trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    private static void appendContextHints(StringBuilder hints, A2UiSurfaceRequest request) {
         if (request.context().intent() != null) {
             hints.append("Intent: ").append(request.context().intent()).append(". ");
         }
@@ -271,8 +285,6 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
         if (request.context().instructions() != null) {
             hints.append(request.context().instructions());
         }
-        String value = hints.toString().trim();
-        return value.isEmpty() ? null : value;
     }
 
     private static List<String> extractSupportedCatalogIds(A2UiSurfaceRequest request) {

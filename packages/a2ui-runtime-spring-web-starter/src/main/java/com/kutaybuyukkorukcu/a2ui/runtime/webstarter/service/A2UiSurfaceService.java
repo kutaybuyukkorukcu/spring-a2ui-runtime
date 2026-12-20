@@ -12,20 +12,30 @@ public class A2UiSurfaceService {
 
     private final A2UiSurfaceRuntime surfaceRuntime;
     private final boolean lifecycleEventsEnabled;
+    private final A2UiSlotResolver slotResolver;
 
     public A2UiSurfaceService(A2UiSurfaceRuntime surfaceRuntime) {
-        this(surfaceRuntime, null);
+        this(surfaceRuntime, null, null);
     }
 
     public A2UiSurfaceService(A2UiSurfaceRuntime surfaceRuntime, A2UiWebProperties webProperties) {
+        this(surfaceRuntime, webProperties, null);
+    }
+
+    public A2UiSurfaceService(
+            A2UiSurfaceRuntime surfaceRuntime,
+            A2UiWebProperties webProperties,
+            A2UiSlotResolver slotResolver) {
         this.surfaceRuntime = surfaceRuntime;
         this.lifecycleEventsEnabled = webProperties != null && webProperties.getStream().isLifecycleEvents();
+        this.slotResolver = slotResolver;
     }
 
     public Flux<A2UiRuntimeEvent> stream(A2UiSurfaceRequest request, String requestId, String catalogId) {
         Flux<A2UiRuntimeEvent> core = Flux.defer(() -> {
             ensureContentPresent(request);
-            return surfaceRuntime.stream(request, requestId, catalogId);
+            A2UiSurfaceRequest resolved = slotResolver == null ? request : slotResolver.resolve(request, catalogId);
+            return surfaceRuntime.stream(resolved, requestId, catalogId);
         });
 
         if (!lifecycleEventsEnabled) {

@@ -12,6 +12,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionAllowList;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionHandler;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSurfacePolicy;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiAction;
 import org.junit.jupiter.api.Test;
@@ -280,6 +281,42 @@ class A2UiDynamicAssemblyServiceTest {
         List<A2UiMessage> messages = restricted.assemble(submitButtonArgs(), A2UiCatalogIds.BASIC_V1, "main");
 
         assertThat(messages).hasSize(2);
+    }
+
+    @Test
+    void slotRejectsCatalogValidTypeOutsideTheAllowedSubset() {
+        RenderA2UiArgs args = new RenderA2UiArgs(
+                "planner-surface",
+                "root",
+                List.of(
+                        Map.of("id", "root", "component", "Column", "children", List.of("title"), "justify", "start"),
+                        Map.of("id", "title", "component", "Text", "text", "KPI", "variant", "body")),
+                Map.of("metric", "42"));
+        A2UiSlotDeclaration slot = new A2UiSlotDeclaration(
+                "kpi-card", List.of("Text"), null, Map.of(), null);
+
+        assertThatThrownBy(() -> assemblyService.assemble(args, A2UiCatalogIds.BASIC_V1, "main", slot))
+                .isInstanceOf(SurfaceExecutionException.class)
+                .extracting(ex -> ((SurfaceExecutionException) ex).getErrorCode())
+                .isEqualTo(SurfaceErrorCodes.COMPONENT_NOT_ALLOWED);
+    }
+
+    @Test
+    void slotDataBindsOverPlannerData() {
+        RenderA2UiArgs args = new RenderA2UiArgs(
+                "planner-surface",
+                "root",
+                List.of(
+                        Map.of("id", "root", "component", "Column", "children", List.of("title"), "justify", "start"),
+                        Map.of("id", "title", "component", "Text", "text", "KPI", "variant", "body")),
+                Map.of("metric", "42"));
+        A2UiSlotDeclaration slot = new A2UiSlotDeclaration(
+                "kpi-card", List.of("Column", "Text"), "card", Map.of("caseId", "C-9"), null);
+
+        List<A2UiMessage> messages = assemblyService.assemble(args, A2UiCatalogIds.BASIC_V1, "main", slot);
+
+        A2UiMessage.UpdateDataModel data = (A2UiMessage.UpdateDataModel) messages.getLast();
+        assertThat(data.value()).isEqualTo(Map.of("metric", "42", "caseId", "C-9"));
     }
 
     @Test

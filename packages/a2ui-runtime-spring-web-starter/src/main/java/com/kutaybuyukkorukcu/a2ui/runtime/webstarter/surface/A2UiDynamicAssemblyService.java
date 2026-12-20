@@ -17,7 +17,9 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionExcep
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionAllowList;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiAssembleGate;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiComponentVisibility;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSlotConstraints;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.policy.A2UiSurfacePolicy;
 
 import java.util.ArrayList;
@@ -102,6 +104,14 @@ public class A2UiDynamicAssemblyService {
     }
 
     public List<A2UiMessage> assemble(RenderA2UiArgs args, String catalogId, String negotiatedSurfaceId) {
+        return assemble(args, catalogId, negotiatedSurfaceId, null);
+    }
+
+    public List<A2UiMessage> assemble(
+            RenderA2UiArgs args,
+            String catalogId,
+            String negotiatedSurfaceId,
+            A2UiSlotDeclaration slot) {
         if (args == null) {
             throw new SurfaceExecutionException(
                     "renderA2Ui args are required",
@@ -199,7 +209,8 @@ public class A2UiDynamicAssemblyService {
                     diagnostics);
         }
         rejectHiddenComponents(messages);
-        return List.copyOf(messages);
+        A2UiSlotConstraints.rejectDisallowed(messages, slot, runtimeMetrics);
+        return A2UiSlotConstraints.bindData(List.copyOf(messages), negotiatedSurfaceId, slot);
     }
 
     /**
@@ -211,13 +222,30 @@ public class A2UiDynamicAssemblyService {
             String catalogId,
             String negotiatedSurfaceId,
             List<Map<String, Object>> ignoredPriorComponents) {
-        return validateSingleComponent(component, catalogId, negotiatedSurfaceId);
+        return validateSingleComponent(component, catalogId, negotiatedSurfaceId, (A2UiSlotDeclaration) null);
+    }
+
+    public ComponentDefinition validateSingleComponent(
+            Map<String, Object> component,
+            String catalogId,
+            String negotiatedSurfaceId,
+            List<Map<String, Object>> ignoredPriorComponents,
+            A2UiSlotDeclaration slot) {
+        return validateSingleComponent(component, catalogId, negotiatedSurfaceId, slot);
     }
 
     public ComponentDefinition validateSingleComponent(
             Map<String, Object> component,
             String catalogId,
             String negotiatedSurfaceId) {
+        return validateSingleComponent(component, catalogId, negotiatedSurfaceId, (A2UiSlotDeclaration) null);
+    }
+
+    public ComponentDefinition validateSingleComponent(
+            Map<String, Object> component,
+            String catalogId,
+            String negotiatedSurfaceId,
+            A2UiSlotDeclaration slot) {
         if (catalogId == null || catalogId.isBlank()) {
             throw new SurfaceExecutionException(
                     "catalogId is required",
@@ -283,6 +311,7 @@ public class A2UiDynamicAssemblyService {
                     diagnostics);
         }
         rejectHiddenComponents(List.of(update));
+        A2UiSlotConstraints.rejectDisallowed(normalized, slot, runtimeMetrics);
         return normalized;
     }
 

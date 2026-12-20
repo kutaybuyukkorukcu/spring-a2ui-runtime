@@ -69,7 +69,7 @@ public class A2UiTemplateTools {
                         Map.of("selectedTemplateId", selected, "templateId", templateId == null ? "" : templateId));
             }
             List<A2UiMessage> messages = assemblyService.assemble(
-                    templateId, session.surfaceId(), session.catalogId(), slots);
+                    templateId, session.surfaceId(), session.catalogId(), slots, session.slot());
             session.setRenderedMessages(messages);
             runtimeMetrics.recordTemplateRendered(templateId);
             return "Rendered template " + templateId;

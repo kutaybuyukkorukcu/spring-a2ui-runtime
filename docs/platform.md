@@ -108,6 +108,7 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 - [Native SSE utilization](guides/native-sse-utilization.md) — run / text / tool progress events  
 - [Migrating to v1.0](guides/migrating-to-v1.0.md) — hard cutover from `2.2.x` (A2UI v0.9.1) to the v1.0 library line (`3.0.0`+)  
 - [Migrating to v0.9.1](guides/migrating-to-v0.9.1.md) — hard cutover from `1.1.x`  
+- [Slots](guides/slots.md) — page-slot compose constraints  
 - [REST API](rest-api.md) — public HTTP surface  
 - [ADR 001](adr/001-streaming-surface-generation.md) — stream-only, fail-fast, template + dynamic mechanisms  
 - [ADR 002](adr/002-in-product-surfaces.md) — in-product surfaces; when to compose vs assemble  

@@ -32,6 +32,24 @@ X-A2UI-Request-Id: <optional-client-request-id>
 }
 ```
 
+Optional page-slot constraint ([slots](guides/slots.md), [ADR 009](adr/009-slot-compose-constraints.md)). Omit both fields to keep today's compose path:
+
+```json
+{
+  "content": "Show the KPI for this case",
+  "slotId": "kpi-card",
+  "slot": {
+    "id": "kpi-card",
+    "allowedComponents": ["Column", "Text"],
+    "shape": "card",
+    "data": { "caseId": "C-9" },
+    "templateId": "text-card"
+  }
+}
+```
+
+`slotId` looks up a host `A2UiSlotDeclaration` bean. `allowedComponents` must be a non-empty subset of the negotiated catalog. After catalog validation, a component type outside that subset fails with `COMPONENT_NOT_ALLOWED`. Slot `data` is merged into `updateDataModel`.
+
 **Response (200):** Server-Sent Events stream:
 ```
 event: createSurface
@@ -68,7 +86,8 @@ data: {"error":"Content is required","errorCode":"CONTENT_REQUIRED"}
 | NO_COMPATIBLE_CATALOG | Client capabilities include no known catalog IDs |
 | TRANSFORM_PARSE_FAILED | LLM output could not be parsed as A2UI messages |
 | A2UI_VALIDATION_FAILED | Generated messages failed validation |
-| TRANSFORM_FAILED | Unexpected error during surface generation |
+| COMPONENT_NOT_ALLOWED | A component type is hidden by surface policy, or is outside a slot `allowedComponents` subset |
+| TRANSFORM_FAILED | Unexpected error during surface generation, including an unknown or invalid slot declaration |
 
 ---
 

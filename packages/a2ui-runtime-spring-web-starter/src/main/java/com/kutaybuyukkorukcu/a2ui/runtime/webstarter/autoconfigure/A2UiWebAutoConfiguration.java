@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.autoconfigure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogRegistry;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireHttpMessageConverter;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
@@ -323,10 +324,25 @@ public class A2UiWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public A2UiSlotRegistry a2UiSlotRegistry(ObjectProvider<A2UiSlotDeclaration> slots) {
+        return new A2UiSlotRegistry(slots.orderedStream().toList());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public A2UiSlotResolver a2UiSlotResolver(
+            A2UiSlotRegistry slotRegistry,
+            A2UiCatalogRegistry catalogRegistry) {
+        return new A2UiSlotResolver(slotRegistry, catalogRegistry);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public A2UiSurfaceService a2UiSurfaceService(
             A2UiSurfaceRuntime surfaceRuntime,
-            A2UiWebProperties webProperties) {
-        return new A2UiSurfaceService(surfaceRuntime, webProperties);
+            A2UiWebProperties webProperties,
+            A2UiSlotResolver slotResolver) {
+        return new A2UiSurfaceService(surfaceRuntime, webProperties, slotResolver);
     }
 
     @Bean

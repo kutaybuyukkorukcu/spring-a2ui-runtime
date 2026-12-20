@@ -29,7 +29,7 @@ spring-a2ui is a Spring **runtime** for **catalog-bounded surfaces in a product 
 **In-product surfaces.** A region that speaks our envelopes. Placements (same pipe):
 
 - a **step** in a host-owned process (see [flow recompose](../guides/flow-recompose.md))
-- a **slot** on a page they already ship (a dynamically loaded region; their renderer, their widgets — not HTML)
+- a **slot** on a page they already ship (a dynamically loaded region; their renderer, their widgets — not HTML). A host may declare that slot’s allowed catalog subset and bind data; the runtime applies those as compose constraints ([ADR 009](009-slot-compose-constraints.md))
 - a bubble in *their* chat — they mount an A2UI renderer; we do not ship a chat shell
 
 We do **not** name verticals (ops, HITL, intake, shop) as identity. Those are costumes. We do **not** replace page chrome or happy-path checkout. We do **not** ship a workflow engine, a datastore, a chat shell, or a hosted platform.
@@ -69,4 +69,5 @@ A bubble in *their* chat is an **equal placement** of the same native SSE pipe a
 - [Runtime positioning](../platform.md)
 - [Golden-path cookbook](../guides/golden-path-cookbook.md) — when not to compose
 - [Flow recompose](../guides/flow-recompose.md) — host-owned process state
+- [ADR 009](009-slot-compose-constraints.md) — slot declaration as compose constraints
 - [CONTEXT.md](../../CONTEXT.md) — glossary

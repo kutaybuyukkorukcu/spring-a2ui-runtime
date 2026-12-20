@@ -72,7 +72,8 @@ public final class DynamicGenerationAdapter implements GenerationModeAdapter {
                 promptContext.catalogId(),
                 promptContext.content(),
                 promptContext.contextHints(),
-                collector);
+                collector,
+                promptContext.slot());
         ToolCallback generateToolCallback = dynamicTools.buildGenerateA2UiToolCallback();
         PlannerHop hop = null;
         try {

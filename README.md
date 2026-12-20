@@ -162,6 +162,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for layout, PR expectations, and formatti
 * [Action round-trip](docs/guides/action-round-trip.md) · [Flow recompose](docs/guides/flow-recompose.md) · [FE binding](docs/guides/fe-design-system-binding.md)  
 * [REST API](docs/rest-api.md)  
 * [Dynamic generative UI](docs/guides/dynamic-generative-ui.md)  
+* [Slots](docs/guides/slots.md)  
 * [Hosting actions](docs/guides/hosting-actions.md)  
 * [Changelog](CHANGELOG.md)  
 * [Backlog](BACKLOG.md) — execution order (near-term priority is locked)  

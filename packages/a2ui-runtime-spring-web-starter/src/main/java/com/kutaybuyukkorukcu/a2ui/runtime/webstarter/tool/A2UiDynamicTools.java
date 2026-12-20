@@ -126,7 +126,8 @@ public class A2UiDynamicTools {
         collector.toolStart(RENDER_TOOL_NAME);
         try {
             RenderA2UiArgs args = new RenderA2UiArgs(surfaceId, root, components, data);
-            List<A2UiMessage> messages = assemblyService.assemble(args, session.catalogId(), session.surfaceId());
+            List<A2UiMessage> messages = assemblyService.assemble(
+                    args, session.catalogId(), session.surfaceId(), session.slot());
             session.setRenderedMessages(messages);
             return "Rendered surface " + session.surfaceId();
         } finally {
@@ -173,7 +174,8 @@ public class A2UiDynamicTools {
                 session.userContent(),
                 session.contextHints(),
                 session.catalogId(),
-                List.of());
+                List.of(),
+                session.slot());
     }
 
     private void runPlannerWithOptionalRetry(
@@ -243,7 +245,9 @@ public class A2UiDynamicTools {
         Map<String, Object> plannerToolContext = Map.of(SESSION_CONTEXT_KEY, session);
         ToolCallback renderToolCallback = buildRenderA2UiToolCallback(session.catalogId());
         ChatClient.ChatClientRequestSpec requestSpec = plannerClient.prompt()
-                .system(promptProvider.createPlannerSystemPrompt(session.catalogId()))
+                .system(promptProvider.createPlannerSystemPrompt(
+                        session.catalogId(),
+                        session.slot() == null ? null : session.slot().allowedComponentSet()))
                 .user(promptProvider.createPlannerUserPrompt(
                         promptContext, session.surfaceId(), validationDiagnostics))
                 .toolCallbacks(renderToolCallback)
@@ -385,7 +389,8 @@ public class A2UiDynamicTools {
             @SuppressWarnings("unchecked")
             Map<String, Object> data = (Map<String, Object>) payload.get("data");
             RenderA2UiArgs args = new RenderA2UiArgs(surfaceId, root, components, data);
-            session.setRenderedMessages(assemblyService.assemble(args, session.catalogId(), session.surfaceId()));
+            session.setRenderedMessages(assemblyService.assemble(
+                    args, session.catalogId(), session.surfaceId(), session.slot()));
         } catch (SurfaceExecutionException ex) {
             throw ex;
         } catch (Exception ex) {

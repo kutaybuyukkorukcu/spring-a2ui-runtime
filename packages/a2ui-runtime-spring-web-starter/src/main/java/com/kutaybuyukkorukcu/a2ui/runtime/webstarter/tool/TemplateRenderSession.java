@@ -1,6 +1,7 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEventCollector;
 
 import java.util.List;
@@ -15,13 +16,23 @@ public final class TemplateRenderSession {
     private final String surfaceId;
     private final String catalogId;
     private final A2UiRuntimeEventCollector eventCollector;
+    private final A2UiSlotDeclaration slot;
     private volatile String selectedTemplateId;
     private volatile List<A2UiMessage> renderedMessages;
 
     public TemplateRenderSession(String surfaceId, String catalogId, A2UiRuntimeEventCollector eventCollector) {
+        this(surfaceId, catalogId, eventCollector, null);
+    }
+
+    public TemplateRenderSession(
+            String surfaceId,
+            String catalogId,
+            A2UiRuntimeEventCollector eventCollector,
+            A2UiSlotDeclaration slot) {
         this.surfaceId = surfaceId;
         this.catalogId = catalogId;
         this.eventCollector = eventCollector == null ? A2UiRuntimeEventCollector.DISABLED : eventCollector;
+        this.slot = slot;
     }
 
     String surfaceId() {
@@ -34,6 +45,10 @@ public final class TemplateRenderSession {
 
     A2UiRuntimeEventCollector eventCollector() {
         return eventCollector;
+    }
+
+    A2UiSlotDeclaration slot() {
+        return slot;
     }
 
     String selectedTemplateId() {

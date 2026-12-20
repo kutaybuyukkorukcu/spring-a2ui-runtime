@@ -13,7 +13,7 @@ A catalog-bounded A2UI tree streamed as envelopes. How it was born (compose vs a
 _Avoid_: HTML blob, page, island
 
 **Slot**:
-A region on a page the builder already ships where a renderer mounts a surface. A placement of the same pipe as a process **step** or a bubble in *their* chat.
+A region on a page the builder already ships where a renderer mounts a surface. A placement of the same pipe as a process **step** or a bubble in *their* chat. A host declaration (`id`, allowed catalog subset, shape hint, data, optional template id) constrains compose for that region.
 _Avoid_: island, frontend-islands, HTML slot
 
 **Compose**:

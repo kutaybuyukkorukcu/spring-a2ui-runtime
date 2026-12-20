@@ -2,6 +2,7 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.tool;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEventCollector;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.surface.RenderA2UiArgumentCursor;
 
@@ -22,6 +23,7 @@ public final class DynamicRenderSession {
     private final String catalogId;
     private final String userContent;
     private final String contextHints;
+    private final A2UiSlotDeclaration slot;
     private final A2UiRuntimeEventCollector eventCollector;
     private volatile List<A2UiMessage> renderedMessages;
     private volatile PlannerHop plannerHop;
@@ -38,11 +40,22 @@ public final class DynamicRenderSession {
             String userContent,
             String contextHints,
             A2UiRuntimeEventCollector eventCollector) {
+        this(surfaceId, catalogId, userContent, contextHints, eventCollector, null);
+    }
+
+    public DynamicRenderSession(
+            String surfaceId,
+            String catalogId,
+            String userContent,
+            String contextHints,
+            A2UiRuntimeEventCollector eventCollector,
+            A2UiSlotDeclaration slot) {
         this.surfaceId = surfaceId;
         this.catalogId = catalogId;
         this.userContent = userContent;
         this.contextHints = contextHints;
         this.eventCollector = eventCollector == null ? A2UiRuntimeEventCollector.DISABLED : eventCollector;
+        this.slot = slot;
     }
 
     String surfaceId() {
@@ -59,6 +72,10 @@ public final class DynamicRenderSession {
 
     String contextHints() {
         return contextHints;
+    }
+
+    A2UiSlotDeclaration slot() {
+        return slot;
     }
 
     A2UiRuntimeEventCollector eventCollector() {

@@ -5,6 +5,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiJacksonModule;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionHandler;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.template.A2UiTemplateCustomizer;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.template.ExampleTextCardTemplate;
 import org.mockito.Mockito;
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 @EnableAutoConfiguration
@@ -65,5 +67,15 @@ public class A2UiTestConfiguration {
     @Bean
     public A2UiTemplateCustomizer exampleTextCardTemplateCustomizer() {
         return builder -> builder.register(ExampleTextCardTemplate.definition());
+    }
+
+    @Bean
+    public A2UiSlotDeclaration kpiCardSlot() {
+        return new A2UiSlotDeclaration(
+                "kpi-card",
+                List.of("Column", "Text"),
+                "card",
+                Map.of("caseId", "C-9"),
+                null);
     }
 }
