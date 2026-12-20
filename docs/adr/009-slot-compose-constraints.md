@@ -53,6 +53,7 @@ The host still owns placement and rendering. Envelope names, HTTP routes, and ge
 | Output that uses a catalog type outside the slot subset fails with `COMPONENT_NOT_ALLOWED` and does not retry. | `A2UiSlotStreamIntegrationTest.slotRejectsComponentsOutsideTheAllowedSubsetWithoutRetry` |
 | Slot data binds into `updateDataModel`. | `A2UiSlotStreamIntegrationTest.slotDataBindsIntoTheSurfaceDataModel` |
 | `slotId` loads a registered declaration. | `A2UiSlotStreamIntegrationTest.slotIdLoadsTheRegisteredDeclarationAndBindsItsData` |
+| Every `A2UiSurfaceService` constructor resolves the slot before the runtime. A missing resolver cannot be stored. | `A2UiSurfaceServiceTest.legacyConstructorRejectsUnknownSlotIdBeforeTheRuntime` |
 
 ## References
 

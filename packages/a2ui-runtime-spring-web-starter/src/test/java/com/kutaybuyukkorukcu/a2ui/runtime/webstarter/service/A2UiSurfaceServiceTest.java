@@ -2,9 +2,11 @@ package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.catalog.A2UiCatalogIds;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
+import com.kutaybuyukkorukcu.a2ui.runtime.slot.A2UiSlotDeclaration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebProperties;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,10 +14,15 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class A2UiSurfaceServiceTest {
@@ -74,5 +81,44 @@ class A2UiSurfaceServiceTest {
     void shouldDelegateGetActiveModelName() {
         when(runtime.getActiveModelName()).thenReturn("gpt-4o");
         assertThat(service.getActiveModelName()).isEqualTo("gpt-4o");
+    }
+
+    @Test
+    void legacyConstructorRejectsUnknownSlotIdBeforeTheRuntime() {
+        A2UiSurfaceService legacy = new A2UiSurfaceService(runtime, new A2UiWebProperties());
+        A2UiSurfaceRequest request = new A2UiSurfaceRequest(
+                "show a card", null, null, "missing", null);
+
+        StepVerifier.create(legacy.stream(request, "req-1", A2UiCatalogIds.BASIC_V1))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(SurfaceExecutionException.class);
+                    assertThat(((SurfaceExecutionException) error).getErrorCode())
+                            .isEqualTo(SurfaceErrorCodes.TRANSFORM_FAILED);
+                    assertThat(error.getMessage()).contains("Unknown slot");
+                })
+                .verify();
+
+        verify(runtime, never()).stream(any(), anyString(), anyString());
+    }
+
+    @Test
+    void legacyConstructorRejectsInlineSlotTypeOutsideTheCatalog() {
+        A2UiSurfaceRequest request = new A2UiSurfaceRequest(
+                "show a card",
+                null,
+                null,
+                null,
+                new A2UiSlotDeclaration("kpi-card", List.of("NotAType"), null, Map.of(), null));
+
+        StepVerifier.create(service.stream(request, "req-1", A2UiCatalogIds.BASIC_V1))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(SurfaceExecutionException.class);
+                    assertThat(((SurfaceExecutionException) error).getErrorCode())
+                            .isEqualTo(SurfaceErrorCodes.TRANSFORM_FAILED);
+                    assertThat(error.getMessage()).contains("NotAType");
+                })
+                .verify();
+
+        verify(runtime, never()).stream(any(), anyString(), anyString());
     }
 }
