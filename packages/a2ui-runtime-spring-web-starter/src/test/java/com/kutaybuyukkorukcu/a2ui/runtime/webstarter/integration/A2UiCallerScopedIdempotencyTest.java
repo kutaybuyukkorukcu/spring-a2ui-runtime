@@ -156,6 +156,20 @@ class A2UiCallerScopedIdempotencyTest {
     }
 
     @Test
+    void principalNamedAnonymousDoesNotShareTheUnauthenticatedBucket() throws Exception {
+        MvcResult unauthenticated = postEvent(null, "anon-named-key", EVENT_BODY);
+        MvcResult namedAnonymous = postEvent("anonymous", "anon-named-key", EVENT_BODY);
+
+        assertThat(unauthenticated.getResponse().getStatus()).isEqualTo(200);
+        assertThat(namedAnonymous.getResponse().getStatus()).isEqualTo(200);
+        assertThat(handler.handles.get()).isEqualTo(2);
+        assertThat(runMarker(unauthenticated)).isEqualTo("run-1");
+        assertThat(runMarker(namedAnonymous)).isEqualTo("run-2");
+        assertThat(namedAnonymous.getResponse().getContentAsString())
+                .isNotEqualTo(unauthenticated.getResponse().getContentAsString());
+    }
+
+    @Test
     void otherPrincipalReusingAKeyWithADifferentPayloadRunsInsteadOfLeakingAConflict() throws Exception {
         MvcResult alice = postEvent("alice", "leak-key", EVENT_BODY);
         MvcResult bob = postEvent("bob", "leak-key", OTHER_EVENT_BODY);

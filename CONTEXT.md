@@ -33,5 +33,5 @@ Frozen compose path: the LLM selects a registered spec and fills slot values, th
 _Avoid_: treating template mode as the $0 ack path
 
 **Caller scope**:
-The identity bucket on a process-local ingress replay key. Default is the servlet principal name, or `anonymous` when the request has no principal. Replay is a retry of that caller's action or function call.
+The identity bucket on a process-local ingress replay key. Default is the servlet principal name, or the unauthenticated anonymous scope when the request has no principal. A principal named `anonymous` is a named caller. Replay is a retry of that caller's action or function call.
 _Avoid_: treating an idempotency key as process-wide across users

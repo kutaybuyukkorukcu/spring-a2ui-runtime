@@ -58,6 +58,23 @@ class A2UiIngressDeduperReleaseTest {
     }
 
     @Test
+    void actionServiceHandleMethodsRequireCallerScope() {
+        for (Method method : A2UiActionService.class.getDeclaredMethods()) {
+            if (method.isSynthetic() || !Modifier.isPublic(method.getModifiers())) {
+                continue;
+            }
+            String name = method.getName();
+            if (!name.equals("handle") && !name.equals("handleClientEvent")) {
+                continue;
+            }
+            Class<?>[] parameters = method.getParameterTypes();
+            assertThat(parameters[parameters.length - 1])
+                    .as("%s must take A2UiCallerScope so a call cannot omit the caller", method)
+                    .isEqualTo(A2UiCallerScope.class);
+        }
+    }
+
+    @Test
     @Timeout(2)
     void thrownWorkAbandonsTheFunctionSlotSoTheNextCallRuns() {
         A2UiIngressDeduper deduper = new A2UiIngressDeduper();

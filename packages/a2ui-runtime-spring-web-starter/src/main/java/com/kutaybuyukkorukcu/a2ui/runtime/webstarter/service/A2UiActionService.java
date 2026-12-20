@@ -152,20 +152,17 @@ public class A2UiActionService {
                 : joinTimeout;
     }
 
-    public A2UiIngressResult handleClientEvent(A2UiRendererToAgentMessage event, String requestId) {
-        return handle(event, requestId, null);
-    }
-
-    public A2UiIngressResult handle(A2UiRendererToAgentMessage event, String requestId, String idempotencyKey) {
-        return handle(event, requestId, idempotencyKey, null);
+    public A2UiIngressResult handleClientEvent(
+            A2UiRendererToAgentMessage event, String requestId, A2UiCallerScope callerScope) {
+        return handle(event, requestId, null, null, callerScope);
     }
 
     public A2UiIngressResult handle(
             A2UiRendererToAgentMessage event,
             String requestId,
             String idempotencyKey,
-            A2UiRendererDataModel rendererDataModel) {
-        return handle(event, requestId, idempotencyKey, rendererDataModel, A2UiCallerScope.ANONYMOUS);
+            A2UiCallerScope callerScope) {
+        return handle(event, requestId, idempotencyKey, null, callerScope);
     }
 
     public A2UiIngressResult handle(

@@ -135,7 +135,7 @@ class A2UiCustomCallerScopeResolverTest {
             if (customerId == null || customerId.isBlank()) {
                 return A2UiCallerScope.ANONYMOUS;
             }
-            return new A2UiCallerScope(customerId);
+            return A2UiCallerScope.named(customerId);
         }
     }
 

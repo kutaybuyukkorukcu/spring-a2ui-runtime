@@ -15,7 +15,7 @@ class ServletPrincipalCallerScopeResolverTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setUserPrincipal(() -> "alice");
 
-        assertThat(resolver.resolve(request)).isEqualTo(new A2UiCallerScope("alice"));
+        assertThat(resolver.resolve(request)).isEqualTo(A2UiCallerScope.named("alice"));
     }
 
     @Test
@@ -30,11 +30,20 @@ class ServletPrincipalCallerScopeResolverTest {
     }
 
     @Test
+    void principalNamedAnonymousIsANamedScope() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setUserPrincipal(() -> "anonymous");
+
+        assertThat(resolver.resolve(request)).isEqualTo(A2UiCallerScope.named("anonymous"));
+        assertThat(resolver.resolve(request)).isNotEqualTo(A2UiCallerScope.ANONYMOUS);
+    }
+
+    @Test
     void blankCallerScopeIsRejected() {
-        assertThatThrownBy(() -> new A2UiCallerScope(" "))
+        assertThatThrownBy(() -> A2UiCallerScope.named(" "))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("caller scope required");
-        assertThatThrownBy(() -> new A2UiCallerScope(null))
+        assertThatThrownBy(() -> A2UiCallerScope.named(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("caller scope required");
     }

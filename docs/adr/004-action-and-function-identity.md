@@ -247,9 +247,9 @@ When the client sends `X-A2UI-Idempotency-Key`, the process stores the HTTP resu
 
 `callerScope` is the identity of the caller that posted the action. Without it, user B who reused user A's key and fingerprint would receive A's stored HTTP result, join A's in-flight call, or get HTTP 400 that leaked that the key existed. Replay is a retry of **that caller's** work, not a process-wide cache of the key.
 
-The default `A2UiCallerScopeResolver` reads `HttpServletRequest.getUserPrincipal().getName()`. That is the servlet standard, so Spring Security and container authentication both work, and the web starter does not take a Spring Security dependency. A missing or blank principal uses the explicit scope `anonymous`. Anonymous callers still dedupe among themselves. A host that needs a JWT `customer_id`, a tenant plus user, or another identity registers its own `A2UiCallerScopeResolver` bean.
+The default `A2UiCallerScopeResolver` reads `HttpServletRequest.getUserPrincipal().getName()`. That is the servlet standard, so Spring Security and container authentication both work, and the web starter does not take a Spring Security dependency. A missing or blank principal uses `A2UiCallerScope.ANONYMOUS`. Anonymous callers still dedupe among themselves. A principal whose name is `anonymous` is a named caller and does not share that bucket. A host that needs a JWT `customer_id`, a tenant plus user, or another identity registers its own `A2UiCallerScopeResolver` bean.
 
-`A2UiCallerScope` is required to build an event key or a function key. A blank scope is rejected.
+`A2UiCallerScope` is required to build an event key or a function key, and `A2UiActionService.handle` / `handleClientEvent` require it. `Anonymous` is a distinct case from `Named`. A blank named scope is rejected.
 
 `confirmationSatisfied` is true only when policy requires confirmation for that event name **and** `context.confirmed` is boolean `true` or the string `"true"`. Otherwise it is false.
 
@@ -295,7 +295,7 @@ No `surfaceId`, `functionCallId`, `requestId`, or `catalogId` tag. `catalogId` i
 - Event allow-list: declared name admitted; unknown name `UNKNOWN_ACTION`; empty list fail-open; a `functionCall` is invisible to that list.
 - Function registry: exact pair; duplicate bean fails startup; `agentOnly` bean fails startup; omitted ingress `catalogId` is `INVALID_FUNCTION_CALL`; `rendererOnly` bean is allowed when the catalog entry is `rendererOnly` or `rendererOrAgent`.
 - Assemble: unknown event and unknown function produce different codes; `agentOnly` on a button is `INVALID_FUNCTION_CALL`; a basic-catalog `openUrl` action is allowed and does not hit an event handler.
-- Idempotency keys: absent event header executes twice; same caller, idempotency key, and event fingerprint replays; a different caller with that same key and fingerprint runs again; the same key with a different name, surface, source component, or context is `INVALID_CLIENT_EVENT` for that caller; confirmed retry is a second `handle`; same caller, surface, and `functionCallId` replays; a different caller with that same surface and id runs again; the same id on another surface runs again; same id with different args is `INVALID_FUNCTION_CALL`. A thrown agent function is HTTP 200 `FUNCTION_FAILED`, and the retry replays it. Anonymous callers share one scope and still dedupe among themselves. A host `A2UiCallerScopeResolver` bean replaces the servlet principal.
+- Idempotency keys: absent event header executes twice; same caller, idempotency key, and event fingerprint replays; a different caller with that same key and fingerprint runs again; the same key with a different name, surface, source component, or context is `INVALID_CLIENT_EVENT` for that caller; confirmed retry is a second `handle`; same caller, surface, and `functionCallId` replays; a different caller with that same surface and id runs again; the same id on another surface runs again; same id with different args is `INVALID_FUNCTION_CALL`. A thrown agent function is HTTP 200 `FUNCTION_FAILED`, and the retry replays it. Anonymous callers share one scope and still dedupe among themselves. A principal named `anonymous` does not share that bucket. A host `A2UiCallerScopeResolver` bean replaces the servlet principal.
 
 **Golden / conformance**
 
@@ -380,7 +380,10 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 | Two authenticated principals that send the same event idempotency key and the same payload each run `handle`. The second caller does not receive the first caller's stored result. | `A2UiCallerScopedIdempotencyTest.twoPrincipalsWithTheSameEventKeyEachRunAndDoNotShareAResult` |
 | Two authenticated principals that send the same `functionCallId` on the same surface each invoke the function. The second caller does not receive the first caller's stored result. | `A2UiCallerScopedIdempotencyTest.twoPrincipalsWithTheSameFunctionCallIdEachRunAndDoNotShareAResult` |
 | The same principal retrying the same event key still replays and does not call `handle` again. | `A2UiCallerScopedIdempotencyTest.samePrincipalRetryingTheSameEventKeyReplaysWithoutASecondHandle` |
+| The same principal retrying the same `functionCallId` still replays and does not invoke again. | `A2UiCallerScopedIdempotencyTest.samePrincipalRetryingTheSameFunctionCallIdReplaysWithoutASecondInvoke` |
 | Anonymous callers share one scope and still dedupe among themselves. | `A2UiCallerScopedIdempotencyTest.anonymousCallersStillDedupeAmongThemselves` |
+| Anonymous function callers share one scope and still dedupe among themselves. | `A2UiCallerScopedIdempotencyTest.anonymousFunctionCallersStillDedupeAmongThemselves` |
+| A principal named `anonymous` does not share the unauthenticated bucket. | `A2UiCallerScopedIdempotencyTest.principalNamedAnonymousDoesNotShareTheUnauthenticatedBucket` |
 | A second principal that reuses a key with a different payload runs. The response does not leak that the first caller holds the key. | `A2UiCallerScopedIdempotencyTest.otherPrincipalReusingAKeyWithADifferentPayloadRunsInsteadOfLeakingAConflict` |
 | A host `A2UiCallerScopeResolver` bean replaces the servlet-principal default. | `A2UiCustomCallerScopeResolverTest.customResolverScopesReplayByCustomerHeader` |
 | The string `true` opens the confirmed slot, including when the request id matches the unconfirmed POST. | `A2UiIngressIdempotencyTest.confirmedStringTrueOpensTheOtherSlot` |
@@ -455,7 +458,7 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 - `POST` success bodies become a JSON array of v1.0 envelopes. Clients that read `A2UiActionResponse` change with the 3.0.0 bump. The showcase FE changes in the same phase, or the browser test stays skipped until a v1.0 web renderer exists.
 - Operators tag `kind` and `name`, not `surfaceId`. Unknown names collapse to `unknown`.
 - Two instances do not share function-call replay or pending renderer calls. Hosts who run more than one instance treat function execution as at-least-once, which they already must do across restarts.
-- Ingress replay is per caller. Hosts that authenticate `POST /a2ui/actions` isolate retries by servlet principal. Hosts that leave the route anonymous share one replay bucket. Override `A2UiCallerScopeResolver` when the principal name is not the identity that should own the key.
+- Ingress replay is per caller. Hosts that authenticate `POST /a2ui/actions` isolate retries by servlet principal. Hosts that leave the route anonymous share one replay bucket. A principal named `anonymous` is a named caller, not that unauthenticated bucket. Override `A2UiCallerScopeResolver` when the principal name is not the identity that should own the key.
 - ADR 003's sentence "do not add `catalogId` to `A2UiUserAction`" applies to the renamed `A2UiAction`. Function catalog ids live on `A2UiFunctionId` only.
 - Guides (`hosting-actions`, `action-round-trip`, REST, ops) change in the implementation PRs, not in this one.
 

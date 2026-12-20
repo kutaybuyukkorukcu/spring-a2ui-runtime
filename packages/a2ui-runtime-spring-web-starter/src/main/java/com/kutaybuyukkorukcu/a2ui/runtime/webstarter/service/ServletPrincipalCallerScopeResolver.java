@@ -19,6 +19,6 @@ public final class ServletPrincipalCallerScopeResolver implements A2UiCallerScop
         if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
             return A2UiCallerScope.ANONYMOUS;
         }
-        return new A2UiCallerScope(principal.getName());
+        return A2UiCallerScope.named(principal.getName());
     }
 }

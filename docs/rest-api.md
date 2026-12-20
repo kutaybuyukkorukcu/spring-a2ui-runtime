@@ -176,7 +176,7 @@ A request without `metadata` behaves as before. When present, `metadata` must be
 
 `UNKNOWN_FUNCTION` is never the HTTP status for an event, and `UNKNOWN_ACTION` is never the code inside `agentFunctionResponse`.
 
-Ingress replay is per caller. The default scope is `HttpServletRequest.getUserPrincipal().getName()`. A request with no principal uses the scope `anonymous`. Two authenticated principals that send the same `X-A2UI-Idempotency-Key` and the same event body each run the handler; the second does not receive the first caller's stored result. The same rule applies to `functionCallId` on one `surfaceId`. The same caller retrying still replays. Anonymous callers still dedupe among themselves. A host that needs a different identity registers an `A2UiCallerScopeResolver` bean. The maps stay process-local (cap 1024, 10 minutes).
+Ingress replay is per caller. The default scope is `HttpServletRequest.getUserPrincipal().getName()`. A request with no principal uses the unauthenticated anonymous scope. Two authenticated principals that send the same `X-A2UI-Idempotency-Key` and the same event body each run the handler; the second does not receive the first caller's stored result. The same rule applies to `functionCallId` on one `surfaceId`. The same caller retrying still replays. Anonymous callers still dedupe among themselves. A principal named `anonymous` does not share that unauthenticated bucket. A host that needs a different identity registers an `A2UiCallerScopeResolver` bean. The maps stay process-local (cap 1024, 10 minutes).
 
 ---
 
