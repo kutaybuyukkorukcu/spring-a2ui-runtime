@@ -117,7 +117,11 @@ export function App() {
       return;
     }
     try {
-      const inbound = await postRendererToAgent(message);
+      const rendererDataModel = processor.getRendererDataModel('1.0');
+      const inbound = await postRendererToAgent(
+        message,
+        rendererDataModel ? { a2uiRendererDataModel: rendererDataModel } : undefined,
+      );
       const actionResult = extractActionResult(inbound);
       if (actionResult?.nextStep !== 'compose' && inbound.length > 0) {
         applyMessages(inbound, false);

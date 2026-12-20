@@ -8,6 +8,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiValidationContext;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiAction;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiClientError;
+import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiRendererDataModel;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiFunctionId;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiFunctionResult;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
@@ -156,6 +157,14 @@ public class A2UiActionService {
     }
 
     public A2UiIngressResult handle(A2UiRendererToAgentMessage event, String requestId, String idempotencyKey) {
+        return handle(event, requestId, idempotencyKey, null);
+    }
+
+    public A2UiIngressResult handle(
+            A2UiRendererToAgentMessage event,
+            String requestId,
+            String idempotencyKey,
+            A2UiRendererDataModel rendererDataModel) {
         if (event == null) {
             throw new A2UiActionException(
                     "Client event must not be null",
@@ -164,7 +173,7 @@ public class A2UiActionService {
         }
         long started = System.nanoTime();
         if (event.action() != null) {
-            return handleEvent(event.action(), requestId, idempotencyKey, started);
+            return handleEvent(event.action(), requestId, idempotencyKey, rendererDataModel, started);
         }
         if (event.callAgentFunction() != null) {
             return handleFunction(event.callAgentFunction(), requestId, started);
@@ -175,7 +184,12 @@ public class A2UiActionService {
         return acknowledgeRendererError(event.error(), requestId, started);
     }
 
-    private A2UiIngressResult handleEvent(A2UiAction action, String requestId, String idempotencyKey, long started) {
+    private A2UiIngressResult handleEvent(
+            A2UiAction action,
+            String requestId,
+            String idempotencyKey,
+            A2UiRendererDataModel rendererDataModel,
+            long started) {
         boolean confirmationSatisfied = confirmationSatisfied(action);
         String meterName = meterEventName(action.name());
         String eventFingerprint = eventFingerprint(action);
@@ -183,7 +197,7 @@ public class A2UiActionService {
                 idempotencyKey,
                 confirmationSatisfied,
                 eventFingerprint,
-                () -> executeEvent(action, requestId, started, meterName))) {
+                () -> executeEvent(action, requestId, rendererDataModel, started, meterName))) {
             case A2UiIngressDeduper.Decision.Ran(var value) -> value;
             case A2UiIngressDeduper.Decision.Replayed(var stored) -> {
                 record(started, "event", "duplicate", meterName, null);
@@ -200,7 +214,12 @@ public class A2UiActionService {
         };
     }
 
-    private A2UiIngressResult executeEvent(A2UiAction action, String requestId, long started, String meterName) {
+    private A2UiIngressResult executeEvent(
+            A2UiAction action,
+            String requestId,
+            A2UiRendererDataModel rendererDataModel,
+            long started,
+            String meterName) {
         LOGGER.info("a2ui event surfaceId={} name={} requestId={}", action.surfaceId(), action.name(), requestId);
         if (!actionAllowList.isEmpty() && !actionAllowList.contains(action.name())) {
             record(started, "event", "rejected", "unknown", "unknown_action");
@@ -227,7 +246,7 @@ public class A2UiActionService {
                     A2UiActionErrorCodes.ACTION_NOT_HANDLED,
                     Map.of("surfaceId", action.surfaceId(), "actionName", action.name()));
         }
-        List<A2UiMessage> messages = handler.handle(action, requestId);
+        List<A2UiMessage> messages = handler.handle(action, requestId, rendererDataModel);
         if (messages == null) {
             messages = List.of();
         }

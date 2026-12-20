@@ -63,7 +63,7 @@ Stable routes:
 | Route | Role |
 |-------|------|
 | `POST /a2ui/surface/stream` | SSE. `Accept: text/event-stream`. |
-| `POST /a2ui/actions` | One renderer-to-agent envelope. Optional `X-A2UI-Idempotency-Key`, optional `X-A2UI-Request-Id`. |
+| `POST /a2ui/actions` | One renderer-to-agent envelope, optional sibling `metadata`. Optional `X-A2UI-Idempotency-Key`, optional `X-A2UI-Request-Id`. |
 | `GET /a2ui/catalogs/basic` | Vendored basic catalog. |
 | `GET /api/demo/info` | Host ledger. Use it to see whether a drive wrote a change. |
 | `GET /health` | Process health. Not a feature. |

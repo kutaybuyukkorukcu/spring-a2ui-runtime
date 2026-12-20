@@ -79,6 +79,7 @@ class A2UiVendoredSchemaRefTest {
                 V1 + "common_types.json",
                 V1 + "catalog.json",
                 V1 + "catalog_definition.json",
+                V1 + "renderer_data_model.json",
                 SHOWCASE_CATALOG);
         assertThat(documents.get(SHOWCASE_CATALOG).path("catalogId").asText())
                 .isEqualTo(A2UiCatalogIds.BASIC_V1);
@@ -104,7 +105,9 @@ class A2UiVendoredSchemaRefTest {
                     }
                 }
             }
-            assertThat(found).as("refs in %s", entry.getKey()).isNotEmpty();
+            if (!(V1 + "renderer_data_model.json").equals(entry.getKey())) {
+                assertThat(found).as("refs in %s", entry.getKey()).isNotEmpty();
+            }
             refs += found.size();
         }
         assertThat(problems).as("unresolved $ref").isEmpty();

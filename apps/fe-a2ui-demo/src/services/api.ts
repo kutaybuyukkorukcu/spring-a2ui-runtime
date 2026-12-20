@@ -274,16 +274,22 @@ export async function streamSurface(
   }
 }
 
+export interface ActionsTransportMetadata {
+  a2uiRendererDataModel: Record<string, unknown>;
+}
+
 export async function postRendererToAgent(
   envelope: RendererToAgentEnvelope,
+  metadata?: ActionsTransportMetadata,
 ): Promise<AgentToRendererMessage[]> {
+  const payload = metadata ? { ...envelope, metadata } : envelope;
   const response = await fetch('/a2ui/actions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'X-Request-Id': crypto.randomUUID(),
     },
-    body: JSON.stringify(envelope),
+    body: JSON.stringify(payload),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
