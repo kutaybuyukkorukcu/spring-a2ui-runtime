@@ -49,6 +49,12 @@ Submit Buttons must declare `action.event.context` as path maps (for example
 `"summary": {"@path": "/summary"}`) so the renderer sends field values on
 `POST /a2ui/actions`. A Button with only `event.name` yields `context: {}`.
 
+When `createSurface.sendDataModel` is `true`, the renderer may also send the
+full surface data model as `metadata.a2uiRendererDataModel` beside the envelope.
+Override `A2UiActionHandler.handle(action, requestId, rendererDataModel)` to
+read it. Keep `action.context` as the bound write payload. Treat the renderer
+data model as a snapshot of local UI state, not as host authority.
+
 ## Functions
 
 `action.event.name` is the write path above. `action.functionCall` (`@call`) is a catalog function. Renderer-only functions, including every basic-catalog function, stay on the frontend. A server function is `rendererOrAgent` in the catalog and an `A2UiAgentFunction` bean. The frontend posts `callAgentFunction`; the 200 body is one `agentFunctionResponse`. A later `rendererFunctionResponse` completes a `callRendererFunction` the runtime already emitted. See [Migrating to v1.0](migrating-to-v1.0.md).

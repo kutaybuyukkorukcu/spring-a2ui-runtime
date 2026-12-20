@@ -11,7 +11,7 @@ Posting an event submits a change on the showcase ledger. The same body without 
 ## How to get to it (user POV)
 
 - `POST /a2ui/actions` with `Content-Type: application/json`.
-- The body is `version` `1.0` and an `action` object. `surfaceId` is `main`. `name` is `submit_change`. `context` includes `service`, `changeType`, and `summary`.
+- The body is `version` `1.0` and an `action` object. Optional sibling `metadata` may carry `a2uiRendererDataModel`. `surfaceId` is `main`. `name` is `submit_change`. `context` includes `service`, `changeType`, and `summary`.
 - Send `X-A2UI-Idempotency-Key` only for the keyed sub-features. Send `X-A2UI-Request-Id` on every post so each attempt is identifiable. The request id is not a dedupe key.
 
 ## Driving it with curl

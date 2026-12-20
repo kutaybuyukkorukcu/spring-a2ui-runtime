@@ -5,10 +5,11 @@ import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiEnvelopeException;
 import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiErrorResponse;
-import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiRendererToAgentParser;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionService;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionsPost;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionsPostParser;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiIngressResult;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.RequestCorrelationService;
 import org.springframework.http.HttpStatus;
@@ -48,8 +49,9 @@ public class A2UiActionController {
 
         try {
             JsonNode json = wireObjectMapper.valueToTree(payload);
+            A2UiActionsPost post = A2UiActionsPostParser.parse(json);
             A2UiIngressResult result = actionService.handle(
-                    A2UiRendererToAgentParser.parse(json), requestId, idempotencyKey);
+                    post.envelope(), requestId, idempotencyKey, post.rendererDataModel());
             return ResponseEntity.status(result.status())
                     .header(RequestCorrelationService.REQUEST_ID_HEADER, requestId)
                     .body(result.body());
