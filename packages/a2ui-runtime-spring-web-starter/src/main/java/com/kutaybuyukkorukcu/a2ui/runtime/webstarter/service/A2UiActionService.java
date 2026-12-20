@@ -165,18 +165,28 @@ public class A2UiActionService {
             String requestId,
             String idempotencyKey,
             A2UiRendererDataModel rendererDataModel) {
+        return handle(event, requestId, idempotencyKey, rendererDataModel, A2UiCallerScope.ANONYMOUS);
+    }
+
+    public A2UiIngressResult handle(
+            A2UiRendererToAgentMessage event,
+            String requestId,
+            String idempotencyKey,
+            A2UiRendererDataModel rendererDataModel,
+            A2UiCallerScope callerScope) {
         if (event == null) {
             throw new A2UiActionException(
                     "Client event must not be null",
                     A2UiActionErrorCodes.INVALID_CLIENT_EVENT,
                     Map.of("reason", "null_payload"));
         }
+        A2UiCallerScope scope = Objects.requireNonNull(callerScope, "callerScope");
         long started = System.nanoTime();
         if (event.action() != null) {
-            return handleEvent(event.action(), requestId, idempotencyKey, rendererDataModel, started);
+            return handleEvent(event.action(), requestId, idempotencyKey, rendererDataModel, scope, started);
         }
         if (event.callAgentFunction() != null) {
-            return handleFunction(event.callAgentFunction(), requestId, started);
+            return handleFunction(event.callAgentFunction(), requestId, scope, started);
         }
         if (event.rendererFunctionResponse() != null) {
             return handleRendererResponse(event.rendererFunctionResponse(), requestId, started);
@@ -189,11 +199,13 @@ public class A2UiActionService {
             String requestId,
             String idempotencyKey,
             A2UiRendererDataModel rendererDataModel,
+            A2UiCallerScope callerScope,
             long started) {
         boolean confirmationSatisfied = confirmationSatisfied(action);
         String meterName = meterEventName(action.name());
         String eventFingerprint = eventFingerprint(action);
         return switch (deduper.runEvent(
+                callerScope,
                 idempotencyKey,
                 confirmationSatisfied,
                 eventFingerprint,
@@ -256,7 +268,10 @@ public class A2UiActionService {
     }
 
     private A2UiIngressResult handleFunction(
-            A2UiRendererToAgentMessage.CallAgentFunction call, String requestId, long started) {
+            A2UiRendererToAgentMessage.CallAgentFunction call,
+            String requestId,
+            A2UiCallerScope callerScope,
+            long started) {
         A2UiAgentFunctionRegistry.Resolved resolved = call.catalogId() == null
                 ? new A2UiAgentFunctionRegistry.Resolved.MissingCatalogId(call.call())
                 : agentFunctions.classify(new A2UiFunctionId(call.catalogId(), call.call()));
@@ -270,6 +285,7 @@ public class A2UiActionService {
                 call.call(),
                 requestId);
         return switch (deduper.runFunction(
+                callerScope,
                 call.surfaceId(),
                 call.functionCallId(),
                 fingerprint,

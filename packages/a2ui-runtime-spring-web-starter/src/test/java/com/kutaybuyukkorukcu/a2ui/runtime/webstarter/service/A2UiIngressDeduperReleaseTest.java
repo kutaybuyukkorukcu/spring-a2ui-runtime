@@ -49,6 +49,11 @@ class A2UiIngressDeduperReleaseTest {
                             "public API %s must accept a Supplier work callback; use runEvent or runFunction, which release the slot in finally",
                             name)
                     .isTrue();
+            if (name.equals("runEvent") || name.equals("runFunction")) {
+                assertThat(method.getParameterTypes()[0])
+                        .as("public API %s must take A2UiCallerScope so a key cannot be built without a caller", name)
+                        .isEqualTo(A2UiCallerScope.class);
+            }
         }
     }
 
@@ -61,6 +66,7 @@ class A2UiIngressDeduperReleaseTest {
         assertThatThrownBy(
                         () ->
                                 deduper.runFunction(
+                                        A2UiCallerScope.ANONYMOUS,
                                         "main",
                                         "c1",
                                         FINGERPRINT,
@@ -71,6 +77,7 @@ class A2UiIngressDeduperReleaseTest {
 
         A2UiIngressDeduper.Decision<String> second =
                 deduper.runFunction(
+                        A2UiCallerScope.ANONYMOUS,
                         "main",
                         "c1",
                         FINGERPRINT,
@@ -95,6 +102,7 @@ class A2UiIngressDeduperReleaseTest {
         assertThatThrownBy(
                         () ->
                                 deduper.runEvent(
+                                        A2UiCallerScope.ANONYMOUS,
                                         "key-1",
                                         false,
                                         FINGERPRINT,
@@ -106,6 +114,7 @@ class A2UiIngressDeduperReleaseTest {
 
         A2UiIngressDeduper.Decision<Object> second =
                 deduper.runEvent(
+                        A2UiCallerScope.ANONYMOUS,
                         "key-1",
                         false,
                         FINGERPRINT,
@@ -134,6 +143,7 @@ class A2UiIngressDeduperReleaseTest {
                     CompletableFuture.supplyAsync(
                             () ->
                                     deduper.runFunction(
+                                            A2UiCallerScope.ANONYMOUS,
                                             "main",
                                             "c-wait",
                                             FINGERPRINT,
@@ -153,7 +163,9 @@ class A2UiIngressDeduperReleaseTest {
 
             CompletableFuture<A2UiIngressDeduper.Decision<String>> joinerFuture =
                     CompletableFuture.supplyAsync(
-                            () -> deduper.runFunction("main", "c-wait", FINGERPRINT, () -> "never"), pool);
+                            () -> deduper.runFunction(
+                                    A2UiCallerScope.ANONYMOUS, "main", "c-wait", FINGERPRINT, () -> "never"),
+                            pool);
 
             A2UiIngressDeduper.Decision<String> joined = joinerFuture.get(1, TimeUnit.SECONDS);
             assertThat(joined).isInstanceOf(A2UiIngressDeduper.Decision.Joined.class);
