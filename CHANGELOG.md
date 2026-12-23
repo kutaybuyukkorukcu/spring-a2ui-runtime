@@ -27,6 +27,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Added
 
+- **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)).
 - **v1.0 renderer capabilities on stream.** `POST /a2ui/surface/stream` accepts optional sibling `metadata.a2uiRendererCapabilities` keyed by protocol version (`"1.0"` → `supportedCatalogIds`, optional `inlineCatalogs`). When both that key and top-level `a2uiClientCapabilities` are present, the v1.0 metadata entry wins. Malformed `metadata` or `a2uiRendererCapabilities` is SSE `INVALID_CLIENT_EVENT`.
 - **HTTP data-model sync.** `POST /a2ui/actions` accepts optional sibling `metadata`. When `metadata.a2uiRendererDataModel` is present and valid, `A2UiActionHandler.handle(action, requestId, rendererDataModel)` receives it. Requests without metadata are unchanged. Malformed metadata is HTTP 400 `INVALID_CLIENT_EVENT`. The renderer data model is not host authority.
 - **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.

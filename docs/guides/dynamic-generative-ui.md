@@ -166,4 +166,5 @@ data: {"error":"Dynamic surface failed validation","errorCode":"A2UI_VALIDATION_
 ## Further reading
 
 - [Getting started](getting-started.md) — dependency to first SSE stream
+- [Agent starter](agent-starter.md) — optional host-tool facts hop before this compose path
 - [REST API](../rest-api.md) — stream endpoint and configuration

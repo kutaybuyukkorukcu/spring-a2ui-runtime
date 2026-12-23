@@ -63,6 +63,16 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Test-only: DocsAccuracyTest and ArchUnit load companion-module types.
+             The showcase runtime classpath stays the web starter, so keyless
+             verification does not run the facts hop. -->
+        <dependency>
+            <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
+            <artifactId>a2ui-agent-starter</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
         <dependency>
             <groupId>me.paulschwarz</groupId>
             <artifactId>springboot4-dotenv</artifactId>

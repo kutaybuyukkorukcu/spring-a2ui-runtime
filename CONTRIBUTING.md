@@ -37,6 +37,7 @@ Before filing something new, search existing
 | `packages/a2ui-runtime-core` | Protocol models, validation, catalogs |
 | `packages/a2ui-runtime-spring-starter` | Spring AI orchestration / runtime wiring |
 | `packages/a2ui-runtime-spring-web-starter` | HTTP + SSE endpoints (auto-configuration) |
+| `packages/a2ui-agent-starter` | Optional host-tool facts hop before compose |
 | `apps/be-transform-showcase` | Sample host application (not published) |
 | `apps/fe-a2ui-demo` | Sample `@a2ui/react` client (not published) |
 | `docs/` | ADRs, guides, API reference, in-flight phase plans, [later architectural backlog](docs/architectural-backlog.md) |
