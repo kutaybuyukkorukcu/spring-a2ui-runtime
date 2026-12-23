@@ -391,9 +391,11 @@ class A2UiIngressMapPropertyTest {
 
         private Decision<String> run(SlotId id, String fingerprint, Supplier<String> work) {
             if (id.kind() == Kind.EVENT) {
-                return deduper.runEvent("e-" + id.key().name(), false, fingerprint, work);
+                return deduper.runEvent(
+                        A2UiCallerScope.ANONYMOUS, "e-" + id.key().name(), false, fingerprint, work);
             }
-            return deduper.runFunction("main", "c-" + id.key().name(), fingerprint, work);
+            return deduper.runFunction(
+                    A2UiCallerScope.ANONYMOUS, "main", "c-" + id.key().name(), fingerprint, work);
         }
 
         private Supplier<String> work(SlotId id, Work work) {

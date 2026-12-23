@@ -1,6 +1,6 @@
 # Post an event
 
-Posting an event submits a change on the showcase ledger. The same body without an idempotency key is stored twice. The same body with the same `X-A2UI-Idempotency-Key` is stored once and the second response replays the first. The same key with a different body is rejected.
+Posting an event submits a change on the showcase ledger. The same body without an idempotency key is stored twice. The same body with the same `X-A2UI-Idempotency-Key` is stored once and the second response replays the first. The same key with a different body is rejected. The showcase drive has no authenticated principal, so those posts share the anonymous caller scope.
 
 ## Sub-features
 
