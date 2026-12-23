@@ -12,7 +12,7 @@ SPI details: [Hosting actions](hosting-actions.md).
 ```
 POST /a2ui/surface/stream   (unknown tree)
   — or host assemble        (known tree, no model)
-  → surface in a page slot or process step
+  → surface in a host page region or process step
 User clicks
   → POST /a2ui/actions  { "version":"1.0", "action": { "name": "…", "surfaceId": "…", "context": {…} } }
   → your A2UiActionHandler

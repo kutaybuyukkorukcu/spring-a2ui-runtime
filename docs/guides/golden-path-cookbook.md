@@ -10,7 +10,7 @@ shipped — this cookbook is for adoption, not a second runtime.
 ## Who this is for
 
 Spring teams embedding **catalog-bounded surfaces** inside products they own —
-a process step or a slot on a page they already ship — not a chat product
+a process step or a page region they already ship — not a chat product
 shell and not a hosted UI model. Identity: [ADR 002](../adr/002-in-product-surfaces.md).
 
 You keep design system + FE + domain DB. We own compose → validate → stream →
@@ -89,7 +89,7 @@ Guide: [Registering catalogs](registering-catalogs.md) ·
 ## 6. Known trees (assemble or template)
 
 When a surface shape is known ahead of time, **assemble** it in the host
-(no model call) — acks, confirm-only slots:
+(no model call) — acks, confirm-only surfaces:
 
 ```java
 List<A2UiMessage> messages = assemblyService.assemble(

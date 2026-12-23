@@ -118,7 +118,7 @@ host catalogs you [register](registering-catalogs.md)). Invalid planner output
 is retried once. The retry prompt carries `VALIDATION_FAILED` (`code`, `surfaceId`, `path`, `message`). A second failure is surfaced as `A2UI_VALIDATION_FAILED`.
 
 **Host `assemble`** is the right path when the tree is already known (acks,
-confirm-only slots): register a spec, inject `A2UiSurfaceAssemblyService`,
+confirm-only surfaces): register a spec, inject `A2UiSurfaceAssemblyService`,
 return messages from a controller or action handler — no model call. See
 [Authoring templates](authoring-templates.md#assemble-from-the-host-no-model).
 
