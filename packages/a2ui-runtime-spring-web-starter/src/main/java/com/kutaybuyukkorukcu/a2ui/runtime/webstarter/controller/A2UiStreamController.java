@@ -1,5 +1,6 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.webstarter.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiValidationException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.jackson.A2UiWireObjectMapper;
@@ -13,6 +14,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.protocol.A2UiMessage;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRendererCallGuard;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRequestCatalogNegotiator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRuntimeMetrics;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiSurfaceRequestParser;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiSurfaceService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.RequestCorrelationService;
 import org.slf4j.Logger;
@@ -64,11 +66,13 @@ public class A2UiStreamController {
     public Flux<ServerSentEvent<String>> streamSurface(
             @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false)
                     String requestIdHeader,
-            @RequestBody A2UiSurfaceRequest request) {
+            @RequestBody Map<String, Object> payload) {
         String requestId = requestCorrelationService.resolveRequestId(requestIdHeader);
         AtomicBoolean failed = new AtomicBoolean(false);
 
         return Flux.defer(() -> {
+                    JsonNode json = payload == null ? null : wireObjectMapper.valueToTree(payload);
+                    A2UiSurfaceRequest request = A2UiSurfaceRequestParser.parse(json, wireObjectMapper);
                     String catalogId = catalogNegotiator.negotiate(request);
                     A2UiRendererCallGuard.Batch rendererCalls =
                             rendererCallGuard == null ? null : rendererCallGuard.batch();

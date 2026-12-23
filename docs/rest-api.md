@@ -26,11 +26,19 @@ X-A2UI-Request-Id: <optional-client-request-id>
     "intent": "case-review",
     "instructions": "Use only catalog types the client advertised"
   },
-  "a2uiClientCapabilities": {
-    "supportedCatalogIds": ["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]
+  "metadata": {
+    "a2uiRendererCapabilities": {
+      "1.0": {
+        "supportedCatalogIds": ["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]
+      }
+    }
   }
 }
 ```
+
+Optional sibling `metadata` is the HTTP transport-metadata carrier, matching `POST /a2ui/actions`. When `metadata.a2uiRendererCapabilities` is present, it must be an object with a `"1.0"` entry whose `supportedCatalogIds` is an array of strings (`inlineCatalogs` is accepted and ignored for negotiation). Catalog negotiation reads that `"1.0"` entry ([A2UI messages metadata](https://a2ui.org/concepts/messages/#metadata), checked 2026-12-20). Top-level `a2uiClientCapabilities` with a flat `supportedCatalogIds` list remains accepted as a deprecated fallback. If both keys are present, `metadata.a2uiRendererCapabilities["1.0"]` wins. A request with neither key still defaults to the basic catalog.
+
+Malformed `metadata` or `a2uiRendererCapabilities` (not an object, missing `"1.0"` when the capabilities key is present, or `supportedCatalogIds` not an array of strings) is SSE `event: error` with `INVALID_CLIENT_EVENT`. Advertised catalogs that match none of the runtime catalogs stay `NO_COMPATIBLE_CATALOG`.
 
 **Response (200):** Server-Sent Events stream:
 ```
@@ -65,6 +73,7 @@ data: {"error":"Content is required","errorCode":"CONTENT_REQUIRED"}
 | Error Code | Description |
 |------------|-------------|
 | CONTENT_REQUIRED | Request content is null or blank |
+| INVALID_CLIENT_EVENT | `metadata` or `a2uiRendererCapabilities` is malformed |
 | NO_COMPATIBLE_CATALOG | Client capabilities include no known catalog IDs |
 | TRANSFORM_PARSE_FAILED | LLM output could not be parsed as A2UI messages |
 | A2UI_VALIDATION_FAILED | Generated messages failed validation |

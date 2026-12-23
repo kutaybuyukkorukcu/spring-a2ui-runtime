@@ -4,6 +4,7 @@ import {
   type AgentToRendererMessage,
   type DeleteSurfaceMessage,
   type OutboundMessageListener,
+  type RendererCapabilities,
   type UpdateDataModelMessage,
 } from '@a2ui/web_core/v1_0';
 
@@ -20,9 +21,31 @@ export interface StreamContext {
 interface A2UiSurfaceRequest {
   content: string;
   context?: StreamContext;
-  a2uiClientCapabilities: {
-    supportedCatalogIds: string[];
+  metadata: {
+    a2uiRendererCapabilities: RendererCapabilities | {
+      '1.0': {
+        supportedCatalogIds: string[];
+      };
+    };
   };
+}
+
+export interface RendererCapabilitiesSource {
+  getRendererCapabilities?: (options: { versions: ['1.0'] }) => RendererCapabilities;
+}
+
+function rendererCapabilitiesMetadata(
+  processor?: RendererCapabilitiesSource,
+): A2UiSurfaceRequest['metadata'] {
+  const capabilities =
+    processor && typeof processor.getRendererCapabilities === 'function'
+      ? processor.getRendererCapabilities({ versions: ['1.0'] })
+      : {
+          '1.0': {
+            supportedCatalogIds: [basicCatalog.id],
+          },
+        };
+  return { a2uiRendererCapabilities: capabilities };
 }
 
 export type SurfaceKind = 'assembled' | 'composed';
@@ -189,13 +212,12 @@ export async function streamSurface(
   onError: (error: string) => void,
   onUtilizationEvent?: (event: StreamUtilizationEvent) => void,
   context?: StreamContext,
+  processor?: RendererCapabilitiesSource,
 ): Promise<void> {
   const request: A2UiSurfaceRequest = {
     content,
     context,
-    a2uiClientCapabilities: {
-      supportedCatalogIds: [basicCatalog.id],
-    },
+    metadata: rendererCapabilitiesMetadata(processor),
   };
 
   const response = await fetch('/a2ui/surface/stream', {

@@ -104,7 +104,7 @@ Once registered, your catalog id and component types participate in:
 - **Dynamic mode** — if the negotiated catalog id is yours, the LLM planner's
   system prompt and tool schema include your component types and rules text.
 - **Negotiation** — `A2UiRequestCatalogNegotiator` picks your catalog id when
-  a client lists it in `a2uiClientCapabilities.supportedCatalogIds`.
+  a client lists it in `metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds` (deprecated fallback: `a2uiClientCapabilities.supportedCatalogIds`).
 
 ## Zero-ceremony default unchanged
 

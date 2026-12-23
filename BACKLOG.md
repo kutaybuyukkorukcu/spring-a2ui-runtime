@@ -39,6 +39,8 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 Stream-only `POST /a2ui/surface/stream`, `POST /a2ui/actions`, catalog routes. Fail-fast `event: error`. Native SSE is product identity.
 
+In flight: v1.0 renderer capabilities on the stream request ([plan](docs/plans/stream-v1-renderer-capabilities.md)).
+
 ### Prompt-first generation (`4.0.0`)
 
 Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google GenAI**. Dynamic compose asks for the tools in the prompt, validates against the catalog, and retries the planner once. There is no per-provider `tool_choice`. Mistral, Bedrock, and Ollama are not explicit support. Decision: [ADR 006](docs/adr/006-prompt-first-generation.md). Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
