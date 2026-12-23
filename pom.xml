@@ -37,6 +37,7 @@
         <module>packages/a2ui-runtime-core</module>
         <module>packages/a2ui-runtime-spring-starter</module>
         <module>packages/a2ui-runtime-spring-web-starter</module>
+        <module>packages/a2ui-agent-starter</module>
         <module>packages/a2ui-runtime-experimental-decisions</module>
         <module>apps/be-transform-showcase</module>
         <module>verification/host-validator-resolution</module>

@@ -12,7 +12,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Process-local ingress dedupe. A full map executes the call and does not store it.
- * Restart is a new instance: the maps start empty.
+ * Restart is a new instance: the maps start empty. Event and function keys include
+ * {@link A2UiCallerScope}, so two callers never share a stored result.
  *
  * <p>A slot is claimed only inside {@code runEvent} or {@code runFunction}. The slot is completed
  * or abandoned in {@code finally}, including when the work throws.
@@ -41,12 +42,17 @@ public final class A2UiIngressDeduper {
     }
 
     public <T> Decision<T> runEvent(
-            String idempotencyKey, boolean confirmationSatisfied, String fingerprint, Supplier<T> work) {
+            A2UiCallerScope callerScope,
+            String idempotencyKey,
+            boolean confirmationSatisfied,
+            String fingerprint,
+            Supplier<T> work) {
         Objects.requireNonNull(work, "work");
+        Objects.requireNonNull(callerScope, "callerScope");
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return new Decision.Ran<>(work.get());
         }
-        EventKey key = new EventKey(idempotencyKey, confirmationSatisfied);
+        EventKey key = new EventKey(callerScope, idempotencyKey, confirmationSatisfied);
         return claimAndRun(
                 events,
                 key,
@@ -57,12 +63,17 @@ public final class A2UiIngressDeduper {
     }
 
     public <T> Decision<T> runFunction(
-            String surfaceId, String functionCallId, String fingerprint, Supplier<T> work) {
+            A2UiCallerScope callerScope,
+            String surfaceId,
+            String functionCallId,
+            String fingerprint,
+            Supplier<T> work) {
         Objects.requireNonNull(work, "work");
+        Objects.requireNonNull(callerScope, "callerScope");
         if (functionCallId == null || functionCallId.isBlank()) {
             return new Decision.Ran<>(work.get());
         }
-        FunctionKey key = functionKey(surfaceId, functionCallId);
+        FunctionKey key = functionKey(callerScope, surfaceId, functionCallId);
         return claimAndRun(
                 functions,
                 key,
@@ -141,8 +152,9 @@ public final class A2UiIngressDeduper {
         }
     }
 
-    private static FunctionKey functionKey(String surfaceId, String functionCallId) {
-        return new FunctionKey(surfaceId == null ? "" : surfaceId, functionCallId);
+    private static FunctionKey functionKey(
+            A2UiCallerScope callerScope, String surfaceId, String functionCallId) {
+        return new FunctionKey(callerScope, surfaceId == null ? "" : surfaceId, functionCallId);
     }
 
     private void evict(ConcurrentHashMap<EventKey, Slot<?>> map) {
@@ -167,9 +179,18 @@ public final class A2UiIngressDeduper {
                 failure.getMessage(), failure.getErrorCode(), failure.getDetails());
     }
 
-    private record EventKey(String idempotencyKey, boolean confirmationSatisfied) {}
+    private record EventKey(
+            A2UiCallerScope callerScope, String idempotencyKey, boolean confirmationSatisfied) {
+        private EventKey {
+            Objects.requireNonNull(callerScope, "callerScope");
+        }
+    }
 
-    private record FunctionKey(String surfaceId, String functionCallId) {}
+    private record FunctionKey(A2UiCallerScope callerScope, String surfaceId, String functionCallId) {
+        private FunctionKey {
+            Objects.requireNonNull(callerScope, "callerScope");
+        }
+    }
 
     public record Stored<T>(T result, A2UiActionException failure) {
         public T materialize() {

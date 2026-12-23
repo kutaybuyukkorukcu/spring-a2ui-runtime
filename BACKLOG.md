@@ -2,7 +2,7 @@
 
 Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** ✅ ([ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
 
-ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md)
+ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md) · [008](docs/adr/008-agent-starter-facts-hop.md)
 
 **Branches:** `main` (v1.0 line) · `2.2.x` / `1.1.x` for older protocol lines.
 
@@ -39,6 +39,8 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 
 Stream-only `POST /a2ui/surface/stream`, `POST /a2ui/actions`, catalog routes. Fail-fast `event: error`. Native SSE is product identity.
 
+In flight: v1.0 renderer capabilities on the stream request ([plan](docs/plans/stream-v1-renderer-capabilities.md)).
+
 ### Prompt-first generation (`4.0.0`)
 
 Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google GenAI**. Dynamic compose asks for the tools in the prompt, validates against the catalog, and retries the planner once. There is no per-provider `tool_choice`. Mistral, Bedrock, and Ollama are not explicit support. Decision: [ADR 006](docs/adr/006-prompt-first-generation.md). Matrix: [multi-provider Spring AI](docs/guides/multi-provider-spring-ai.md).
@@ -57,6 +59,7 @@ Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google Ge
 | Boot 4.2 and Spring AI 2.1 | **`4.0.0-SNAPSHOT`** | On `main`. Parent 4.2.0, `spring-ai.version` 2.1.0. |
 | Prompt-first generation | **`4.0.0-SNAPSHOT`** | [ADR 006](docs/adr/006-prompt-first-generation.md). No `tool_choice`. OpenAI, Anthropic, Google GenAI. |
 | Progressive rendering | **`4.0.0-SNAPSHOT`** | [ADR 007](docs/adr/007-progressive-rendering.md). Planner `stream()` path, per-component emit, commit-on-emit retry. |
+| HTTP data-model sync | **`4.0.0-SNAPSHOT`** | Optional `metadata.a2uiRendererDataModel` on `POST /a2ui/actions`. [ADR 004](docs/adr/004-action-and-function-identity.md), [REST API](docs/rest-api.md). |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
 
@@ -68,11 +71,7 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ### `a2ui-agent-starter` (post-`4.0.0`)
 
-Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`.
-
-### HTTP data-model sync
-
-With `createSurface.sendDataModel: true`, v1.0 expects `a2uiRendererDataModel` in transport metadata on renderer→agent messages. `POST /a2ui/actions` has no metadata carrier yet ([ADR 004](docs/adr/004-action-and-function-identity.md), [rest-api](docs/rest-api.md)).
+Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`. In flight on `cursor/a2ui-agent-starter-782e`: [plan](docs/plans/a2ui-agent-starter.md), [ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md).
 
 ### Other explore / non-goals
 

@@ -46,10 +46,10 @@ class A2UiIngressIdempotencyTest {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
         A2UiRendererToAgentMessage event = event("submit", Map.of());
 
-        service.handle(event, "r1", null);
-        service.handle(event, "r2", null);
-        service.handle(event, "r3", "key-1");
-        service.handle(event, "r4", "key-1");
+        service.handle(event, "r1", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(event, "r2", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(event, "r3", "key-1", A2UiCallerScope.ANONYMOUS);
+        service.handle(event, "r4", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(3);
     }
@@ -64,11 +64,11 @@ class A2UiIngressIdempotencyTest {
         A2UiRendererToAgentMessage unconfirmed = event("approve", Map.of());
         A2UiRendererToAgentMessage confirmed = event("approve", Map.of("confirmed", true));
 
-        assertThatThrownBy(() -> service.handle(unconfirmed, "r1", "key-1"))
+        assertThatThrownBy(() -> service.handle(unconfirmed, "r1", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
-        assertThatThrownBy(() -> service.handle(unconfirmed, "r2", "key-1"))
+        assertThatThrownBy(() -> service.handle(unconfirmed, "r2", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
@@ -89,8 +89,8 @@ class A2UiIngressIdempotencyTest {
                 .count())
                 .isEqualTo(1.0);
 
-        service.handle(confirmed, "r3", "key-1");
-        service.handle(confirmed, "r4", "key-1");
+        service.handle(confirmed, "r3", "key-1", A2UiCallerScope.ANONYMOUS);
+        service.handle(confirmed, "r4", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(1);
         assertThat(registry.counter(
@@ -109,9 +109,9 @@ class A2UiIngressIdempotencyTest {
         A2UiRendererToAgentMessage reordered = call("c1", HOST, Map.of("a", 2, "b", 1));
         A2UiRendererToAgentMessage changed = call("c1", HOST, Map.of("a", 9));
 
-        A2UiIngressResult ok = service.handle(first, "r1", null);
-        A2UiIngressResult replay = service.handle(reordered, "r2", null);
-        A2UiIngressResult mismatch = service.handle(changed, "r3", null);
+        A2UiIngressResult ok = service.handle(first, "r1", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult replay = service.handle(reordered, "r2", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult mismatch = service.handle(changed, "r3", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(invokes).hasValue(1);
         assertThat(response(ok).functionCallId()).isEqualTo("c1");
@@ -126,18 +126,18 @@ class A2UiIngressIdempotencyTest {
         A2UiIngressDeduper bounded = new A2UiIngressDeduper(clock, 1, Duration.ofMinutes(10));
         A2UiActionService service = eventService(bounded, A2UiActionPolicy.none());
 
-        service.handle(event("submit", Map.of()), "r1", "first");
-        service.handle(event("submit", Map.of()), "r2", "second");
-        service.handle(event("submit", Map.of()), "r3", "second");
+        service.handle(event("submit", Map.of()), "r1", "first", A2UiCallerScope.ANONYMOUS);
+        service.handle(event("submit", Map.of()), "r2", "second", A2UiCallerScope.ANONYMOUS);
+        service.handle(event("submit", Map.of()), "r3", "second", A2UiCallerScope.ANONYMOUS);
         assertThat(handles).hasValue(3);
 
         clock.now = clock.now.plus(Duration.ofMinutes(11));
-        service.handle(event("submit", Map.of()), "r4", "first");
+        service.handle(event("submit", Map.of()), "r4", "first", A2UiCallerScope.ANONYMOUS);
         assertThat(handles).hasValue(4);
 
         A2UiActionService restarted = functionService(new A2UiIngressDeduper());
-        restarted.handle(call("c9", HOST, Map.of()), "r5", null);
-        functionService(new A2UiIngressDeduper()).handle(call("c9", HOST, Map.of()), "r6", null);
+        restarted.handle(call("c9", HOST, Map.of()), "r5", null, A2UiCallerScope.ANONYMOUS);
+        functionService(new A2UiIngressDeduper()).handle(call("c9", HOST, Map.of()), "r6", null, A2UiCallerScope.ANONYMOUS);
         assertThat(invokes).hasValue(2);
     }
 
@@ -150,9 +150,9 @@ class A2UiIngressIdempotencyTest {
         }));
         A2UiRendererToAgentMessage call = call("c-throw", HOST, Map.of());
 
-        A2UiIngressResult failed = service.handle(call, "r1", null);
+        A2UiIngressResult failed = service.handle(call, "r1", null, A2UiCallerScope.ANONYMOUS);
         long started = System.nanoTime();
-        A2UiIngressResult retry = service.handle(call, "r2", null);
+        A2UiIngressResult retry = service.handle(call, "r2", null, A2UiCallerScope.ANONYMOUS);
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
 
         assertThat(response(failed).errorCode()).isEqualTo("FUNCTION_FAILED");
@@ -183,9 +183,9 @@ class A2UiIngressIdempotencyTest {
         A2UiRendererToAgentMessage call = call("c-flight", HOST, Map.of());
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<A2UiIngressResult> first = pool.submit(() -> service.handle(call, "r1", null));
+            Future<A2UiIngressResult> first = pool.submit(() -> service.handle(call, "r1", null, A2UiCallerScope.ANONYMOUS));
             assertThat(entered.await(4, TimeUnit.SECONDS)).isTrue();
-            Future<A2UiIngressResult> second = pool.submit(() -> service.handle(call, "r2", null));
+            Future<A2UiIngressResult> second = pool.submit(() -> service.handle(call, "r2", null, A2UiCallerScope.ANONYMOUS));
             Thread.sleep(200);
             assertThat(second.isDone()).isFalse();
             release.countDown();
@@ -220,9 +220,9 @@ class A2UiIngressIdempotencyTest {
         A2UiRendererToAgentMessage call = call("c-wait", HOST, Map.of());
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            Future<A2UiIngressResult> first = pool.submit(() -> service.handle(call, "r1", null));
+            Future<A2UiIngressResult> first = pool.submit(() -> service.handle(call, "r1", null, A2UiCallerScope.ANONYMOUS));
             assertThat(entered.await(4, TimeUnit.SECONDS)).isTrue();
-            assertThatThrownBy(() -> service.handle(call, "r2", null))
+            assertThatThrownBy(() -> service.handle(call, "r2", null, A2UiCallerScope.ANONYMOUS))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("timed out");
             assertThat(first.isDone()).isFalse();
@@ -240,8 +240,8 @@ class A2UiIngressIdempotencyTest {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
         A2UiRendererToAgentMessage submit = event("submit", Map.of("ticket", "a"));
 
-        service.handle(submit, "r1", "key-1");
-        assertThatThrownBy(() -> service.handle(event("approve", Map.of("ticket", "a")), "r2", "key-1"))
+        service.handle(submit, "r1", "key-1", A2UiCallerScope.ANONYMOUS);
+        assertThatThrownBy(() -> service.handle(event("approve", Map.of("ticket", "a")), "r2", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.INVALID_CLIENT_EVENT);
@@ -249,13 +249,13 @@ class A2UiIngressIdempotencyTest {
                         A2UiRendererToAgentMessage.action(
                                 new A2UiAction("submit", "other", "btn", "2026-01-01T00:00:00Z", Map.of("ticket", "a"))),
                         "r3",
-                        "key-1"))
+                        "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.INVALID_CLIENT_EVENT);
-        assertThatThrownBy(() -> service.handle(event("submit", Map.of("ticket", "b")), "r4", "key-1"))
+        assertThatThrownBy(() -> service.handle(event("submit", Map.of("ticket", "b")), "r4", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class);
-        service.handle(submit, "r5", "key-1");
+        service.handle(submit, "r5", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(1);
     }
@@ -267,8 +267,8 @@ class A2UiIngressIdempotencyTest {
             return new A2UiFunctionResult.Ok(request.surfaceId());
         }));
 
-        A2UiIngressResult left = service.handle(callOn("left", "c1", HOST, Map.of()), "r1", null);
-        A2UiIngressResult right = service.handle(callOn("right", "c1", HOST, Map.of()), "r2", null);
+        A2UiIngressResult left = service.handle(callOn("left", "c1", HOST, Map.of()), "r1", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult right = service.handle(callOn("right", "c1", HOST, Map.of()), "r2", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(invokes).hasValue(2);
         assertThat(response(left).value()).isEqualTo("left");
@@ -280,10 +280,10 @@ class A2UiIngressIdempotencyTest {
         A2UiIngressDeduper bounded = new A2UiIngressDeduper(Clock.systemUTC(), 1, Duration.ofMinutes(10));
         A2UiActionService service = functionService(bounded);
 
-        service.handle(call("a", HOST, Map.of()), "r1", null);
-        service.handle(call("b", HOST, Map.of()), "r2", null);
-        service.handle(call("b", HOST, Map.of()), "r3", null);
-        service.handle(call("a", HOST, Map.of()), "r4", null);
+        service.handle(call("a", HOST, Map.of()), "r1", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(call("b", HOST, Map.of()), "r2", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(call("b", HOST, Map.of()), "r3", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(call("a", HOST, Map.of()), "r4", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(invokes).hasValue(3);
     }
@@ -293,8 +293,8 @@ class A2UiIngressIdempotencyTest {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
         A2UiRendererToAgentMessage event = event("submit", Map.of());
 
-        service.handle(event, "same-request", null);
-        service.handle(event, "same-request", null);
+        service.handle(event, "same-request", null, A2UiCallerScope.ANONYMOUS);
+        service.handle(event, "same-request", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(2);
     }
@@ -305,12 +305,12 @@ class A2UiIngressIdempotencyTest {
         A2UiRendererToAgentMessage unconfirmed = event("approve", Map.of());
         A2UiRendererToAgentMessage confirmed = event("approve", Map.of("confirmed", "true"));
 
-        assertThatThrownBy(() -> service.handle(unconfirmed, "same-request", "key-1"))
+        assertThatThrownBy(() -> service.handle(unconfirmed, "same-request", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
-        service.handle(confirmed, "same-request", "key-1");
-        service.handle(confirmed, "same-request", "key-1");
+        service.handle(confirmed, "same-request", "key-1", A2UiCallerScope.ANONYMOUS);
+        service.handle(confirmed, "same-request", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(1);
     }
@@ -320,9 +320,9 @@ class A2UiIngressIdempotencyTest {
     void uppercaseTrueDoesNotOpenTheConfirmedSlot() {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), name -> "approve".equals(name));
 
-        assertThatThrownBy(() -> service.handle(event("approve", Map.of()), "r1", "key-1"))
+        assertThatThrownBy(() -> service.handle(event("approve", Map.of()), "r1", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class);
-        assertThatThrownBy(() -> service.handle(event("approve", Map.of("confirmed", "TRUE")), "r2", "key-1"))
+        assertThatThrownBy(() -> service.handle(event("approve", Map.of("confirmed", "TRUE")), "r2", "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .extracting(ex -> ((A2UiActionException) ex).getErrorCode())
                 .isEqualTo(A2UiActionErrorCodes.CONFIRMATION_REQUIRED);
@@ -333,8 +333,8 @@ class A2UiIngressIdempotencyTest {
     void reorderedContextWithTheSameKeyReplays() {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
 
-        service.handle(event("submit", Map.of("b", 1, "a", 2)), "r1", "key-1");
-        service.handle(event("submit", Map.of("a", 2, "b", 1)), "r2", "key-1");
+        service.handle(event("submit", Map.of("b", 1, "a", 2)), "r1", "key-1", A2UiCallerScope.ANONYMOUS);
+        service.handle(event("submit", Map.of("a", 2, "b", 1)), "r2", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(1);
     }
@@ -344,19 +344,19 @@ class A2UiIngressIdempotencyTest {
         A2UiActionService service = eventService(new A2UiIngressDeduper(), A2UiActionPolicy.none());
         A2UiRendererToAgentMessage submit = event("submit", Map.of("ticket", "a"));
 
-        service.handle(submit, "r1", "key-1");
+        service.handle(submit, "r1", "key-1", A2UiCallerScope.ANONYMOUS);
         assertThatThrownBy(() -> service.handle(
                         A2UiRendererToAgentMessage.action(new A2UiAction(
                                 "submit", "main", "other-btn", "2026-01-01T00:00:00Z", Map.of("ticket", "a"))),
                         "r2",
-                        "key-1"))
+                        "key-1", A2UiCallerScope.ANONYMOUS))
                 .isInstanceOf(A2UiActionException.class)
                 .satisfies(thrown -> {
                     A2UiActionException ex = (A2UiActionException) thrown;
                     assertThat(ex.getErrorCode()).isEqualTo(A2UiActionErrorCodes.INVALID_CLIENT_EVENT);
                     assertThat(ex.getDetails()).isEqualTo(Map.of("surfaceId", "main", "actionName", "submit"));
                 });
-        service.handle(submit, "r3", "key-1");
+        service.handle(submit, "r3", "key-1", A2UiCallerScope.ANONYMOUS);
 
         assertThat(handles).hasValue(1);
     }
@@ -366,11 +366,11 @@ class A2UiIngressIdempotencyTest {
         A2UiActionService service = functionService(new A2UiIngressDeduper());
         A2UiRendererToAgentMessage first = call("c1", HOST, Map.of("a", 1));
 
-        A2UiIngressResult ok = service.handle(first, "r1", null);
-        A2UiIngressResult otherCall = service.handle(call("c1", HOST, "other", Map.of("a", 1)), "r2", null);
+        A2UiIngressResult ok = service.handle(first, "r1", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult otherCall = service.handle(call("c1", HOST, "other", Map.of("a", 1)), "r2", null, A2UiCallerScope.ANONYMOUS);
         A2UiIngressResult otherCatalog = service.handle(
-                call("c1", "https://example.com/catalogs/other/1.0", "quote", Map.of("a", 1)), "r3", null);
-        A2UiIngressResult replay = service.handle(first, "r4", null);
+                call("c1", "https://example.com/catalogs/other/1.0", "quote", Map.of("a", 1)), "r3", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult replay = service.handle(first, "r4", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(invokes).hasValue(1);
         assertThat(response(ok).value()).isEqualTo("ok");
@@ -383,10 +383,10 @@ class A2UiIngressIdempotencyTest {
     void ingressCallerBoundaryReturnsTheCatalogCode() {
         A2UiActionService service = functionService(new A2UiIngressDeduper());
 
-        A2UiIngressResult agentOnly = service.handle(call("c-lock", HOST, "lockAccount", Map.of()), "r1", null);
-        A2UiIngressResult noBean = service.handle(call("c-other", HOST, "other", Map.of()), "r2", null);
+        A2UiIngressResult agentOnly = service.handle(call("c-lock", HOST, "lockAccount", Map.of()), "r1", null, A2UiCallerScope.ANONYMOUS);
+        A2UiIngressResult noBean = service.handle(call("c-other", HOST, "other", Map.of()), "r2", null, A2UiCallerScope.ANONYMOUS);
         A2UiIngressResult unsupported = service.handle(
-                call("c-cat", "https://example.com/catalogs/other/1.0", "quote", Map.of()), "r3", null);
+                call("c-cat", "https://example.com/catalogs/other/1.0", "quote", Map.of()), "r3", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(invokes).hasValue(0);
         assertThat(response(agentOnly).errorCode()).isEqualTo(A2UiErrorCode.INVALID_FUNCTION_CALL.code());
@@ -398,7 +398,7 @@ class A2UiIngressIdempotencyTest {
     void confirmationPolicyDoesNotWrapAFunctionCall() {
         A2UiActionService service = functionService(new A2UiIngressDeduper(), name -> true);
 
-        A2UiIngressResult result = service.handle(call("c-confirm", HOST, Map.of()), "r1", null);
+        A2UiIngressResult result = service.handle(call("c-confirm", HOST, Map.of()), "r1", null, A2UiCallerScope.ANONYMOUS);
 
         assertThat(response(result).value()).isEqualTo("ok");
         assertThat(invokes).hasValue(1);

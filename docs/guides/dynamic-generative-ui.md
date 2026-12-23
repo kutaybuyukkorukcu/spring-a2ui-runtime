@@ -21,7 +21,7 @@ Dynamic mode always produces the same envelope sequence as template mode:
 2. `updateComponents` — flat adjacency-list components (`"component":"Text"` + sibling props); root id must be `"root"`
 3. `updateDataModel` (optional) — `path` + JSON `value`
 
-The runtime sets `catalogId` from request negotiation (`a2uiClientCapabilities.supportedCatalogIds`). Planner tool args may include a `surfaceId` hint. The negotiated client surface id wins.
+The runtime sets `catalogId` from request negotiation (`metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds`, or the deprecated top-level `a2uiClientCapabilities.supportedCatalogIds`). Planner tool args may include a `surfaceId` hint. The negotiated client surface id wins.
 
 Dynamic values are native JSON or `{"@path":"/..."}` — not BoundValue wrappers.
 
@@ -166,4 +166,5 @@ data: {"error":"Dynamic surface failed validation","errorCode":"A2UI_VALIDATION_
 ## Further reading
 
 - [Getting started](getting-started.md) — dependency to first SSE stream
+- [Agent starter](agent-starter.md) — optional host-tool facts hop before this compose path
 - [REST API](../rest-api.md) — stream endpoint and configuration

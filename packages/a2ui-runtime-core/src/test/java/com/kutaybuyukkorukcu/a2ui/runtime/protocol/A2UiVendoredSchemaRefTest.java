@@ -79,6 +79,8 @@ class A2UiVendoredSchemaRefTest {
                 V1 + "common_types.json",
                 V1 + "catalog.json",
                 V1 + "catalog_definition.json",
+                V1 + "renderer_data_model.json",
+                V1 + "renderer_capabilities.json",
                 SHOWCASE_CATALOG);
         assertThat(documents.get(SHOWCASE_CATALOG).path("catalogId").asText())
                 .isEqualTo(A2UiCatalogIds.BASIC_V1);
@@ -104,7 +106,9 @@ class A2UiVendoredSchemaRefTest {
                     }
                 }
             }
-            assertThat(found).as("refs in %s", entry.getKey()).isNotEmpty();
+            if (!(V1 + "renderer_data_model.json").equals(entry.getKey())) {
+                assertThat(found).as("refs in %s", entry.getKey()).isNotEmpty();
+            }
             refs += found.size();
         }
         assertThat(problems).as("unresolved $ref").isEmpty();
@@ -199,12 +203,23 @@ class A2UiVendoredSchemaRefTest {
         int hash = ref.indexOf('#');
         String file = hash < 0 ? ref : ref.substring(0, hash);
         String pointer = hash < 0 ? "#" : ref.substring(hash);
-        JsonNode target = file.isEmpty() ? document : documents.get(V1 + file);
+        JsonNode target = file.isEmpty() ? document : protocolDocument(file, documents);
         if (target == null) {
             return "Unresolved $ref target: '" + ref + "'";
         }
         if (!pointerExists(target, pointer)) {
             return "Unresolved $ref target: '" + ref + "'";
+        }
+        return null;
+    }
+
+    private static JsonNode protocolDocument(String file, Map<String, JsonNode> documents) {
+        JsonNode sibling = documents.get(V1 + file);
+        if (sibling != null) {
+            return sibling;
+        }
+        if ("https://a2ui.org/specification/v1_0/catalog_definition.json".equals(file)) {
+            return documents.get(V1 + "catalog_definition.json");
         }
         return null;
     }

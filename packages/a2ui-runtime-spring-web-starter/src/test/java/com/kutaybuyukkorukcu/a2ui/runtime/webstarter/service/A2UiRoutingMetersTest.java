@@ -56,13 +56,13 @@ class A2UiRoutingMetersTest {
         assertThatThrownBy(() -> service.handle(
                 A2UiRendererToAgentMessage.action(new A2UiAction("nope", "surface-9", "btn", "2026-01-01T00:00:00Z", Map.of())),
                 "req",
-                null)).isInstanceOf(A2UiActionException.class);
+                null, A2UiCallerScope.ANONYMOUS)).isInstanceOf(A2UiActionException.class);
 
         A2UiIngressResult function = service.handle(
                 A2UiRendererToAgentMessage.callAgentFunction(new A2UiRendererToAgentMessage.CallAgentFunction(
                         "surface-9", "c1", A2UiCatalogIds.BASIC_V1, "missingFn", Map.of())),
                 "req",
-                null);
+                null, A2UiCallerScope.ANONYMOUS);
         assertThat(function.status()).isEqualTo(200);
 
         assertThat(registry.counter(

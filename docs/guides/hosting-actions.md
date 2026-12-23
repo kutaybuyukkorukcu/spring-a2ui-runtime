@@ -51,6 +51,8 @@ public A2UiActionHandler confirmHandler(MyProductService productService) {
 
 Multiple handlers are supported; the first `supports()` match wins. This line uses `eventNames()`. The v0.9 handler shape is in [Migrating to v1.0](migrating-to-v1.0.md).
 
+When the client sends `metadata.a2uiRendererDataModel`, override `handle(A2UiAction, String, A2UiRendererDataModel)` to read the full form state. The default method ignores that argument and calls `handle(action, requestId)`. `action.context` stays the bound action payload. The renderer data model is renderer-reported state: validate it in your write path; do not treat it as authority over host data. Requests without metadata pass `null`.
+
 ### Declared event names
 
 Override `eventNames()` so the runtime can build an allow-list from every handler. The default is an empty set. **Empty allow-list is fail-open** for events: routing stays `supports()`-only, and assemble does not deny event names. **If any handler declares names**, the union is deny-unknown:
@@ -78,7 +80,7 @@ Hidden component types (`A2UiSurfacePolicy.hiddenComponentTypes()`) are denied a
 
 ## Request shape
 
-Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error` is present:
+Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, or `error` is present. Optional sibling `metadata` carries `a2uiRendererDataModel` when the surface set `sendDataModel`:
 
 ```json
 {
@@ -93,7 +95,7 @@ Clients POST one renderer→agent envelope. Version is `1.0`, and exactly one of
 }
 ```
 
-`X-A2UI-Request-Id` is a correlation echo. `X-A2UI-Idempotency-Key` opts an **event** into process-local replay. The same key plus the same confirmation state returns the stored HTTP result and does not call `handle` again. A confirmed retry (`context.confirmed` true when the policy requires confirmation) is a new call. Omit the header and every event POST runs. Function calls dedupe on `functionCallId` instead. Both maps live in the process (cap 1024, 10 minutes). Two instances do not share them.
+`X-A2UI-Request-Id` is a correlation echo. `X-A2UI-Idempotency-Key` opts an **event** into process-local replay. The same caller, the same key, and the same confirmation state return the stored HTTP result and do not call `handle` again. A different authenticated principal with that key runs its own `handle`. A confirmed retry (`context.confirmed` true when the policy requires confirmation) is a new call. Omit the header and every event POST runs. Function calls dedupe on caller, `surfaceId`, and `functionCallId`. The default caller scope is the servlet principal name, or the unauthenticated anonymous scope when there is no principal. Anonymous callers still dedupe among themselves. A principal named `anonymous` does not share that bucket. Override `A2UiCallerScopeResolver` to use a tenant or customer id. Both maps live in the process (cap 1024, 10 minutes). Two instances do not share them.
 
 See [REST API](../rest-api.md) for error codes and the success array.
 

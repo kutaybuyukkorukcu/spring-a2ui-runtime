@@ -2,7 +2,7 @@
 
 | Status | Accepted |
 |--------|----------|
-| Date | 2026-10-31 |
+| Date | 2026-10-31 (HTTP data-model sync amended 2026-12-19; caller-scoped idempotency amended 2026-12-20) |
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (native SSE, fail-fast) · [ADR 002](002-in-product-surfaces.md) (in-product steps and slots; host-owned writes) · [ADR 003](003-catalog-scoped-fail-fast.md) (catalog inferred for response validation; no `catalogId` on the inbound event) |
 
@@ -132,6 +132,10 @@ public record A2UiAction(
 public interface A2UiActionHandler {
     boolean supports(A2UiAction action);
     List<A2UiMessage> handle(A2UiAction action, String requestId);
+    default List<A2UiMessage> handle(
+            A2UiAction action, String requestId, A2UiRendererDataModel rendererDataModel) {
+        return handle(action, requestId);
+    }
     default Set<A2UiEventName> eventNames() { return Set.of(); }
 }
 
@@ -163,7 +167,7 @@ Lookup of an agent function is exact on `A2UiFunctionId` after the resolution ru
 
 `callRendererFunction` runs on the host FE. `catalogId` is required on that envelope; emitters in this runtime always set it. `allowedCallers` must be `agentOnly` or `rendererOrAgent`. Emitting `rendererOnly` at the top level fails before the frame is sent. The same caller-boundary check applies to nested `@call` objects and `${...}` invocations inside `args` ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)): a nested `rendererOnly` or unactivated `requiresUserActivation` call fails before send, with the same error as a top-level forbidden emit.
 
-When `createSurface.sendDataModel` is `true`, the v1.0 messages spec requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. `POST /a2ui/actions` today accepts exactly one envelope in the HTTP body and does not define an HTTP carrier for that metadata. Assembly records the flag; full data-model sync on HTTP is tracked separately in the backlog until a carrier matches the spec.
+When `createSurface.sendDataModel` is `true`, the v1.0 messages spec requires the renderer to attach the surface data model as `a2uiRendererDataModel` in **transport metadata** on every renderer→agent message. The HTTP binding for this runtime is an optional sibling `metadata` object on `POST /a2ui/actions`, matching the A2A placement of transport metadata beside the message rather than inside the envelope. The same sibling `metadata` carrier on `POST /a2ui/surface/stream` holds optional `a2uiRendererCapabilities` keyed by protocol version. Catalog negotiation reads `metadata.a2uiRendererCapabilities["1.0"]` when that key is present. Top-level `a2uiClientCapabilities` remains a deprecated fallback. If both are present, the v1.0 metadata entry wins. Malformed stream `metadata` or `a2uiRendererCapabilities` is SSE `INVALID_CLIENT_EVENT`. The envelope itself stays `version` plus exactly one renderer→agent key. A request without `metadata` is unchanged. When `metadata.a2uiRendererDataModel` is present, the runtime validates the `renderer_data_model.json` shape and passes `A2UiRendererDataModel` to `A2UiActionHandler.handle(action, requestId, rendererDataModel)`. The default handler method ignores that argument. Shape is checked at the boundary. The renderer data model is not authority over host data. This process still does not remember `sendDataModel` after the stream ends (ADR 002).
 
 SSE is server→client, and the renderer comes back on a new POST. A blocking client that waited for `rendererFunctionResponse` inside the request that is supposed to carry `callRendererFunction` cannot complete. This runtime does not offer that client.
 
@@ -185,7 +189,7 @@ An unknown `functionCallId` on that POST is `INVALID_FUNCTION_CALL` and does not
 
 ### Ingress and response shape
 
-`POST /a2ui/actions` remains the single renderer→agent ingress. The path name is historical. The body is one v1.0 renderer-to-agent envelope: `"version": "1.0"` and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, `error`. There is no second path for functions.
+`POST /a2ui/actions` remains the single renderer→agent ingress. The path name is historical. The body is one v1.0 renderer-to-agent envelope: `"version": "1.0"` and exactly one of `action`, `callAgentFunction`, `rendererFunctionResponse`, `error`. Optional sibling `metadata` is transport metadata, not a fifth envelope key. There is no second path for functions.
 
 Agent→renderer stays native SSE (ADR 001). Event names gain `callRendererFunction` and `agentFunctionResponse` beside `createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`.
 
@@ -197,7 +201,7 @@ HTTP results:
 | Unknown event name (allow-list non-empty) | 400 | `A2UiErrorResponse`, code `UNKNOWN_ACTION` |
 | No handler `supports()` | 422 | `ACTION_NOT_HANDLED` |
 | Confirmation missing | 409 | `CONFIRMATION_REQUIRED` |
-| Malformed envelope | 400 | `INVALID_CLIENT_EVENT` |
+| Malformed envelope or malformed `metadata` / `a2uiRendererDataModel` | 400 | `INVALID_CLIENT_EVENT` |
 | `callAgentFunction`, including unknown, forbidden caller, bad args, or success | 200 | JSON array of one `agentFunctionResponse`. `functionCallId` copied verbatim. `error.code` is `UNKNOWN_FUNCTION`, `INVALID_FUNCTION_CALL`, `UNSUPPORTED_CATALOG_ID`, or the host `Failed` code. |
 | `rendererFunctionResponse` | 200 | JSON array of whatever the response handler returned (often the follow-up surface). |
 | Renderer `error` | 200 | Ack, as today. `surfaceId` and `functionCallId` are mutually exclusive per schema. Not an event dispatch. |
@@ -239,22 +243,31 @@ Inside one process, ingress dedupe is keyed as follows. Slice 4 implements the m
 
 When the client sends `X-A2UI-Idempotency-Key`, the process stores the HTTP result under:
 
-`(idempotencyKey, confirmationSatisfied)`
+`(callerScope, idempotencyKey, confirmationSatisfied)`
+
+`callerScope` is the identity of the caller that posted the action. Without it, user B who reused user A's key and fingerprint would receive A's stored HTTP result, join A's in-flight call, or get HTTP 400 that leaked that the key existed. Replay is a retry of **that caller's** work, not a process-wide cache of the key.
+
+The default `A2UiCallerScopeResolver` reads `HttpServletRequest.getUserPrincipal().getName()`. That is the servlet standard, so Spring Security and container authentication both work, and the web starter does not take a Spring Security dependency. A missing or blank principal uses `A2UiCallerScope.ANONYMOUS`. Anonymous callers still dedupe among themselves. A principal whose name is `anonymous` is a named caller and does not share that bucket. A host that needs a JWT `customer_id`, a tenant plus user, or another identity registers its own `A2UiCallerScopeResolver` bean.
+
+`A2UiCallerScope` is required to build an event key or a function key, and `A2UiActionService.handle` / `handleClientEvent` require it. `Anonymous` is a distinct case from `Named`. A blank named scope is rejected.
 
 `confirmationSatisfied` is true only when policy requires confirmation for that event name **and** `context.confirmed` is boolean `true` or the string `"true"`. Otherwise it is false.
 
-The stored result is also bound to the event fingerprint: `name`, `surfaceId`, `sourceComponentId`, and canonical `context`. The same key and confirmation flag with a different fingerprint is HTTP 400 `INVALID_CLIENT_EVENT`. That rejection does not replay the first result and does not replace it.
+The stored result is also bound to the event fingerprint: `name`, `surfaceId`, `sourceComponentId`, and canonical `context`. The same caller, key, and confirmation flag with a different fingerprint is HTTP 400 `INVALID_CLIENT_EVENT`. That rejection does not replay the first result and does not replace it.
 
-- The same pair and the same fingerprint, while in flight, waits for the first result (single-flight). The waiter stops after 30 seconds. The first call keeps the slot.
-- The same pair and the same fingerprint, after completion, replays the stored result and does not call `handle` again. A stored 409 replays as 409.
-- The confirmed retry uses the other pair, so it is a new authorized `handle`. A second confirmed POST with the same key replays that success.
+- The same caller, pair, and fingerprint, while in flight, waits for the first result (single-flight). The waiter stops after 30 seconds. The first call keeps the slot.
+- The same caller, pair, and fingerprint, after completion, replays the stored result and does not call `handle` again. A stored 409 replays as 409.
+- A different caller with the same key and fingerprint runs its own `handle` and does not receive the first caller's stored result.
+- A different caller with the same key and a different fingerprint also runs. It does not receive HTTP 400 for the first caller's slot.
+- The confirmed retry uses the other pair, so it is a new authorized `handle`. A second confirmed POST with the same key from the same caller replays that success.
 - Absent header: every event POST executes.
 
-**Functions.** The dedupe key for `callAgentFunction` in this process is `(surfaceId, functionCallId)`. The spec defines `functionCallId` as one invocation. The same id on two surfaces is two calls.
+**Functions.** The dedupe key for `callAgentFunction` in this process is `(callerScope, surfaceId, functionCallId)`. The spec defines `functionCallId` as one invocation. The same id on two surfaces is two calls. The same id from two callers is two calls.
 
-- Same surface and id, same resolved `A2UiFunctionId`, same args, in flight: wait, one `invoke`. The waiter stops after 30 seconds. The first call keeps the slot.
-- Same surface and id, same function and args, completed: replay the stored `agentFunctionResponse`. Do not call the host again.
-- Same surface and id, different `@call`, catalog, or args: `INVALID_FUNCTION_CALL`. The id is not a fresh ticket.
+- Same caller, surface, and id, same resolved `A2UiFunctionId`, same args, in flight: wait, one `invoke`. The waiter stops after 30 seconds. The first call keeps the slot.
+- Same caller, surface, and id, same function and args, completed: replay the stored `agentFunctionResponse`. Do not call the host again.
+- A different caller with the same surface and id runs its own `invoke` and does not receive the first caller's stored result.
+- Same caller, surface, and id, different `@call`, catalog, or args: `INVALID_FUNCTION_CALL`. The id is not a fresh ticket.
 - Restart drops the map. The host function must still tolerate a replay.
 
 Both maps are bounded (cap and TTL chosen and tested in the implementation). When the map cannot store a new key, the call **executes**. A full cache must not turn into a false reject of a real click. That preserves at-least-once and refuses a runtime datastore.
@@ -282,7 +295,7 @@ No `surfaceId`, `functionCallId`, `requestId`, or `catalogId` tag. `catalogId` i
 - Event allow-list: declared name admitted; unknown name `UNKNOWN_ACTION`; empty list fail-open; a `functionCall` is invisible to that list.
 - Function registry: exact pair; duplicate bean fails startup; `agentOnly` bean fails startup; omitted ingress `catalogId` is `INVALID_FUNCTION_CALL`; `rendererOnly` bean is allowed when the catalog entry is `rendererOnly` or `rendererOrAgent`.
 - Assemble: unknown event and unknown function produce different codes; `agentOnly` on a button is `INVALID_FUNCTION_CALL`; a basic-catalog `openUrl` action is allowed and does not hit an event handler.
-- Idempotency keys: absent event header executes twice; same idempotency key and the same event fingerprint replays; the same key with a different name, surface, source component, or context is `INVALID_CLIENT_EVENT`; confirmed retry is a second `handle`; same surface and `functionCallId` replays; the same id on another surface runs again; same id with different args is `INVALID_FUNCTION_CALL`. A thrown agent function is HTTP 200 `FUNCTION_FAILED`, and the retry replays it.
+- Idempotency keys: absent event header executes twice; same caller, idempotency key, and event fingerprint replays; a different caller with that same key and fingerprint runs again; the same key with a different name, surface, source component, or context is `INVALID_CLIENT_EVENT` for that caller; confirmed retry is a second `handle`; same caller, surface, and `functionCallId` replays; a different caller with that same surface and id runs again; the same id on another surface runs again; same id with different args is `INVALID_FUNCTION_CALL`. A thrown agent function is HTTP 200 `FUNCTION_FAILED`, and the retry replays it. Anonymous callers share one scope and still dedupe among themselves. A principal named `anonymous` does not share that bucket. A host `A2UiCallerScopeResolver` bean replaces the servlet principal.
 
 **Golden / conformance**
 
@@ -363,7 +376,16 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 | A missing request id header is replaced with a generated id. A present header is echoed. | `RequestCorrelationServiceTest.missingHeaderBecomesAGeneratedIdAndAPresentHeaderIsEchoed` |
 | The same request id without an idempotency key runs the handler twice. | `A2UiIngressIdempotencyTest.sameRequestIdWithoutAnIdempotencyKeyExecutesTwice` |
 | Without an idempotency key, two identical events both execute. The same key then replays and does not call the handler again. | `A2UiIngressIdempotencyTest.absentHeaderExecutesTwiceAndSameKeyReplays` |
-| The event slot is the idempotency key plus whether confirmation is satisfied. A confirmed retry is a new handle. A stored 409 replays as 409. A second confirmed POST replays. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+| The event slot is the caller scope, the idempotency key, and whether confirmation is satisfied. A confirmed retry is a new handle. A stored 409 replays as 409. A second confirmed POST replays. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+| Two authenticated principals that send the same event idempotency key and the same payload each run `handle`. The second caller does not receive the first caller's stored result. | `A2UiCallerScopedIdempotencyTest.twoPrincipalsWithTheSameEventKeyEachRunAndDoNotShareAResult` |
+| Two authenticated principals that send the same `functionCallId` on the same surface each invoke the function. The second caller does not receive the first caller's stored result. | `A2UiCallerScopedIdempotencyTest.twoPrincipalsWithTheSameFunctionCallIdEachRunAndDoNotShareAResult` |
+| The same principal retrying the same event key still replays and does not call `handle` again. | `A2UiCallerScopedIdempotencyTest.samePrincipalRetryingTheSameEventKeyReplaysWithoutASecondHandle` |
+| The same principal retrying the same `functionCallId` still replays and does not invoke again. | `A2UiCallerScopedIdempotencyTest.samePrincipalRetryingTheSameFunctionCallIdReplaysWithoutASecondInvoke` |
+| Anonymous callers share one scope and still dedupe among themselves. | `A2UiCallerScopedIdempotencyTest.anonymousCallersStillDedupeAmongThemselves` |
+| Anonymous function callers share one scope and still dedupe among themselves. | `A2UiCallerScopedIdempotencyTest.anonymousFunctionCallersStillDedupeAmongThemselves` |
+| A principal named `anonymous` does not share the unauthenticated bucket. | `A2UiCallerScopedIdempotencyTest.principalNamedAnonymousDoesNotShareTheUnauthenticatedBucket` |
+| A second principal that reuses a key with a different payload runs. The response does not leak that the first caller holds the key. | `A2UiCallerScopedIdempotencyTest.otherPrincipalReusingAKeyWithADifferentPayloadRunsInsteadOfLeakingAConflict` |
+| A host `A2UiCallerScopeResolver` bean replaces the servlet-principal default. | `A2UiCustomCallerScopeResolverTest.customResolverScopesReplayByCustomerHeader` |
 | The string `true` opens the confirmed slot, including when the request id matches the unconfirmed POST. | `A2UiIngressIdempotencyTest.confirmedStringTrueOpensTheOtherSlot` |
 | A different name, surface, or context under the same key is `INVALID_CLIENT_EVENT` and does not replace the stored result. | `A2UiIngressIdempotencyTest.reusedEventKeyWithADifferentPayloadIsRejected` |
 | A different source component under the same key is `INVALID_CLIENT_EVENT`. Details are surface id and action name, with no joined route key. | `A2UiIngressIdempotencyTest.reusedEventKeyWithADifferentSourceComponentIsRejected` |
@@ -395,6 +417,12 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 | Negative fixtures fail the v1 schemas. | `A2UiV1ConformanceTest.negativeFixturesFailTheV1Schemas` |
 | Rejected event and function meters use kind, outcome, and name, and do not tag surface id, function id, or catalog id. | `A2UiRoutingMetersTest.unknownActionAndUnknownFunctionUseDifferentSeries` |
 | A replayed event is metered as a duplicate. | `A2UiIngressIdempotencyTest.confirmedRetryIsASecondHandleAndARepeatReplays` |
+| An action POST without metadata still runs, and the handler sees no renderer data model. | `A2UiRendererDataModelIngressTest.actionWithoutMetadataLeavesRendererDataModelAbsent` |
+| An action POST with valid `metadata.a2uiRendererDataModel` exposes that model to the handler. | `A2UiRendererDataModelIngressTest.actionWithMetadataExposesRendererDataModelToTheHandler` |
+| A JSON null field in `a2uiRendererDataModel` is accepted and reaches the handler. | `A2UiRendererDataModelIngressTest.actionWithNullFieldInRendererDataModelStillReachesTheHandler` |
+| An integral field larger than a Java `long` keeps its JSON magnitude. | `A2UiRendererDataModelParserTest.parsesIntegralValuesLargerThanLong` |
+| Malformed `a2uiRendererDataModel` is HTTP 400 `INVALID_CLIENT_EVENT` and does not call the handler. | `A2UiRendererDataModelIngressTest.malformedRendererDataModelIsInvalidClientEvent` |
+| `metadata` that is not an object is HTTP 400 `INVALID_CLIENT_EVENT`. | `A2UiRendererDataModelIngressTest.metadataThatIsNotAnObjectIsInvalidClientEvent` |
 
 ## Alternatives rejected
 
@@ -418,6 +446,8 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 
 **A durable or shared idempotency store.** That is an outbox. Process-local replay is the ingress behavior; host writes remain the source of truth.
 
+**Process-wide idempotency keys with no caller scope.** The same `X-A2UI-Idempotency-Key` or `functionCallId` from two authenticated users would replay or join the first user's work, and a fingerprint mismatch would answer HTTP 400 that the key existed. Keys include caller scope so replay stays a retry of that caller's request.
+
 **Dual protocol in 3.x.** Same rejection as Phase X. v0.9.1 stays on `2.x`.
 
 ## Consequences
@@ -428,6 +458,7 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 - `POST` success bodies become a JSON array of v1.0 envelopes. Clients that read `A2UiActionResponse` change with the 3.0.0 bump. The showcase FE changes in the same phase, or the browser test stays skipped until a v1.0 web renderer exists.
 - Operators tag `kind` and `name`, not `surfaceId`. Unknown names collapse to `unknown`.
 - Two instances do not share function-call replay or pending renderer calls. Hosts who run more than one instance treat function execution as at-least-once, which they already must do across restarts.
+- Ingress replay is per caller. Hosts that authenticate `POST /a2ui/actions` isolate retries by servlet principal. Hosts that leave the route anonymous share one replay bucket. A principal named `anonymous` is a named caller, not that unauthenticated bucket. Override `A2UiCallerScopeResolver` when the principal name is not the identity that should own the key.
 - ADR 003's sentence "do not add `catalogId` to `A2UiUserAction`" applies to the renamed `A2UiAction`. Function catalog ids live on `A2UiFunctionId` only.
 - Guides (`hosting-actions`, `action-round-trip`, REST, ops) change in the implementation PRs, not in this one.
 
@@ -439,7 +470,7 @@ Decided for the v1.0 Current pin:
 2. A conforming renderer sends `callAgentFunction` for a `rendererOnly` catalog function when it has no local implementation. This runtime executes a registered `A2UiAgentFunction` when one exists; otherwise it answers `INVALID_FUNCTION_CALL`. A host may register a bean whose catalog entry is `rendererOnly` (default) or `rendererOrAgent`.
 3. Before emitting `callRendererFunction`, reject nested `@call` / `${...}` invocations in `args` that violate the agent caller boundary ([#4336](https://github.com/a2ui-project/a2ui/pull/4336)), the same way a top-level `rendererOnly` emit is rejected.
 4. Component mixin keys are `@` forms only on the wire we validate and emit.
-5. With `sendDataModel: true`, data-model sync follows the v1.0 transport-metadata rule; HTTP carrier work is backlog, not a private REST shape.
+5. With `sendDataModel: true`, data-model sync follows the v1.0 transport-metadata rule. The HTTP carrier is optional sibling `metadata.a2uiRendererDataModel` on `POST /a2ui/actions`.
 6. HTTP 200 success is a JSON array of v1.0 agent→renderer envelopes, and `A2UiActionResponse` is gone on 3.0.0.
 7. Idempotency state is process-local. No shared cache.
 8. The envelope version const is `1.0`, matching the schema, not `v1.0`.
