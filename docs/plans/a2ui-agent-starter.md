@@ -26,7 +26,7 @@
 
 - Choice B: core stays a pure UI runtime.
 - Do not modify `DynamicGenerationAdapter` (ADR 005 tier 3 path).
-- HTTP data-model sync is already on `main` (PR #91). This branch does not change that path.
+- HTTP data-model sync and v1.0 stream renderer capabilities are already on `main`. This branch does not change those paths. The facts hop copies request `metadata` through so compose still sees `a2uiRendererCapabilities`.
 
 ## Done when
 

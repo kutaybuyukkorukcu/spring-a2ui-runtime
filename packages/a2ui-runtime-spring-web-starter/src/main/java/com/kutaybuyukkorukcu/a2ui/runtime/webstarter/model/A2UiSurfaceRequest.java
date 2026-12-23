@@ -11,9 +11,19 @@ public record A2UiSurfaceRequest(
         @JsonProperty("content") String content,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @JsonProperty("context") Context context,
+        /**
+         * Deprecated v0.9.1 fallback. Prefer sibling {@code metadata.a2uiRendererCapabilities}.
+         */
+        @Deprecated
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        @JsonProperty("a2uiClientCapabilities") ClientCapabilities a2uiClientCapabilities
+        @JsonProperty("a2uiClientCapabilities") ClientCapabilities a2uiClientCapabilities,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @JsonProperty("metadata") Map<String, Object> metadata
 ) {
+    public A2UiSurfaceRequest(String content, Context context, ClientCapabilities a2uiClientCapabilities) {
+        this(content, context, a2uiClientCapabilities, null);
+    }
+
     public record Context(
             @JsonProperty("intent") String intent,
             @JsonProperty("preferredComponents") List<String> preferredComponents,

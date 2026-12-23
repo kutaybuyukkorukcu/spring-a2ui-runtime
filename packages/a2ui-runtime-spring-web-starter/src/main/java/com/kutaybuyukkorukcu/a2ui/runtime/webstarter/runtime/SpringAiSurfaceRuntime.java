@@ -6,6 +6,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceErrorCodes;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.A2UiPromptContext;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebProperties;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiRendererCapabilities;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.core.env.Environment;
@@ -296,10 +297,11 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
     }
 
     private static List<String> extractSupportedCatalogIds(A2UiSurfaceRequest request) {
-        if (request.a2uiClientCapabilities() == null) {
+        A2UiSurfaceRequest.ClientCapabilities capabilities = A2UiRendererCapabilities.resolve(request);
+        if (capabilities == null) {
             return List.of();
         }
-        List<String> ids = request.a2uiClientCapabilities().supportedCatalogIds();
+        List<String> ids = capabilities.supportedCatalogIds();
         return ids == null ? List.of() : ids;
     }
 }

@@ -41,7 +41,7 @@ mvn -pl apps/be-transform-showcase spring-boot:run \
 curl -N -X POST http://localhost:5001/a2ui/surface/stream \
   -H 'Content-Type: application/json' \
   -H 'Accept: text/event-stream' \
-  -d '{"content":"Show the keyless surface","a2uiClientCapabilities":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}'
+  -d '{"content":"Show the keyless surface","metadata":{"a2uiRendererCapabilities":{"1.0":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}}}'
 ```
 
 In another terminal:

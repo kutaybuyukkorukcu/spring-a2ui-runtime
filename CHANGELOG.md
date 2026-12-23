@@ -29,6 +29,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 - **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)).
 - **Stream SecurityContext propagation** — when Spring Security is on the classpath, `POST /a2ui/surface/stream` copies the request `SecurityContext` onto facts-hop, compose, and planner-pool threads, then restores the worker afterwards. That includes lifecycle compose, which starts after the facts hop returns. Host tools read the signed-in user from `SecurityContextHolder`, not from a model-supplied argument. Spring Security stays optional.
+- **v1.0 renderer capabilities on stream.** `POST /a2ui/surface/stream` accepts optional sibling `metadata.a2uiRendererCapabilities` keyed by protocol version (`"1.0"` → `supportedCatalogIds`, optional `inlineCatalogs`). When both that key and top-level `a2uiClientCapabilities` are present, the v1.0 metadata entry wins. Malformed `metadata` or `a2uiRendererCapabilities` is SSE `INVALID_CLIENT_EVENT`.
 - **HTTP data-model sync.** `POST /a2ui/actions` accepts optional sibling `metadata`. When `metadata.a2uiRendererDataModel` is present and valid, `A2UiActionHandler.handle(action, requestId, rendererDataModel)` receives it. Requests without metadata are unchanged. Malformed metadata is HTTP 400 `INVALID_CLIENT_EVENT`. The renderer data model is not host authority.
 - **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.
 - **`A2UiHostJacksonIsolationIntegrationTest`** — host Jackson 3 stays default for MVC; `A2UiWireObjectMapper` owns SSE bytes; `done` frame is exactly `event:done` / `data:[DONE]`.
@@ -36,6 +37,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Changed
 
+- Top-level stream field **`a2uiClientCapabilities`** is deprecated. Current clients keep working; new clients send `metadata.a2uiRendererCapabilities`.
 - Reactor **`revision`** is **`4.0.0-SNAPSHOT`**.
 - Core catalog validation migrates to **json-schema-validator 3.x** (`A2UiNetworkntSchemas` bridges Jackson 2 trees to tools.jackson for schema evaluation).
 - Web starter exposes qualified **`A2UiWireObjectMapper`** for SSE and dynamic assemble; stream returns `Flux<ServerSentEvent<String>>` with JSON string `data` lines.
