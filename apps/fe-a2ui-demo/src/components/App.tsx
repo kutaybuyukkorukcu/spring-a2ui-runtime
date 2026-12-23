@@ -261,6 +261,7 @@ export function App() {
           intent: 'case_slot',
           instructions: record.instructions,
         },
+        processor,
       );
 
       if (!streamFailed && record.dataModelSeeds) {

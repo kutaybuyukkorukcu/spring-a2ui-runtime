@@ -44,7 +44,7 @@ Wire Spring AI as usual (OpenAI is the golden path). Details:
 ## 2. Stream a surface
 
 `POST /a2ui/surface/stream` with `content` and
-`a2uiClientCapabilities.supportedCatalogIds` including the basic catalog id.
+`metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds` including the basic catalog id. Deprecated fallback: top-level `a2uiClientCapabilities.supportedCatalogIds`.
 You receive A2UI envelopes (`createSurface` / `updateComponents` / …) plus, when
 enabled, `runStarted` / `assistantText` / `toolProgress` / `runFinished`.
 
