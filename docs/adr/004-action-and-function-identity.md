@@ -4,7 +4,7 @@
 |--------|----------|
 | Date | 2026-10-31 (HTTP data-model sync amended 2026-12-19) |
 | Deciders | spring-a2ui maintainers |
-| Complements | [ADR 001](001-streaming-surface-generation.md) (native SSE, fail-fast) · [ADR 002](002-in-product-surfaces.md) (in-product steps and slots; host-owned writes) · [ADR 003](003-catalog-scoped-fail-fast.md) (catalog inferred for response validation; no `catalogId` on the inbound event) |
+| Complements | [ADR 001](001-streaming-surface-generation.md) (native SSE, fail-fast) · [ADR 002](002-in-product-surfaces.md) (in-product steps and page regions; host-owned writes) · [ADR 003](003-catalog-scoped-fail-fast.md) (catalog inferred for response validation; no `catalogId` on the inbound event) |
 
 Library **`3.0.0`** line on `main`. Protocol A2UI **v1.0** ([versions.json](https://a2ui.org/specification/versions.json) status **current**). This ADR decides identity and the event/function execution split. It does not reopen ADR 001, 002, or 003.
 
@@ -408,7 +408,7 @@ Every idempotency rule and every function-resolution rule has a row. These behav
 
 ## Alternatives rejected
 
-**`surfaceId:name` as the event key.** The spec requires `surfaceId` to be unique for the renderer's lifetime, and hosts already mint a new one per slot. The planner writes `event.name` onto a button; the surface id lives on the envelope. An allow-list of `surfaceId:name` cannot be known when the tree is composed, and it would tag a high-cardinality id (backlog slice 5 already forbids that). `surfaceId` remains available to `supports()`.
+**`surfaceId:name` as the event key.** The spec requires `surfaceId` to be unique for the renderer's lifetime, and hosts already mint a new one per page region they mount. The planner writes `event.name` onto a button; the surface id lives on the envelope. An allow-list of `surfaceId:name` cannot be known when the tree is composed, and it would tag a high-cardinality id (backlog slice 5 already forbids that). `surfaceId` remains available to `supports()`.
 
 **Handler-declared route keys.** A private alias (`main:approve`, `change.approve`) is a second vocabulary. The button, the planner, and the POST would have to carry the alias, and the protocol already has a name. Hosts who need a narrower match keep it in `supports()`.
 

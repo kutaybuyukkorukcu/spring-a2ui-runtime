@@ -12,9 +12,9 @@ _Avoid_: platform (as what we are)
 A catalog-bounded A2UI tree streamed as envelopes. How it was born (compose vs assemble) is not visible on the wire.
 _Avoid_: HTML blob, page, island
 
-**Slot**:
-A region on a page the builder already ships where a renderer mounts a surface. A placement of the same pipe as a process **step** or a bubble in *their* chat.
-_Avoid_: island, frontend-islands, HTML slot
+**Page region**:
+A host-owned area on a page the builder already ships where their renderer mounts a surface (`surfaceId`). A placement of the same pipe as a process **step** or a bubble in *their* chat. The runtime does not define a slot API ([ADR 008](docs/adr/008-no-runtime-slot-layer.md)).
+_Avoid_: island, frontend-islands, HTML slot; **slot** for page placement (reserve **slot values** for the template fill map)
 
 **Compose**:
 The model builds this case’s tree from the active catalog (dynamic mode). For unknown structure.

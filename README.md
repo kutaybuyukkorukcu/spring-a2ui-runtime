@@ -8,7 +8,7 @@ Canonical GitHub repository: [`kutaybuyukkorukcu/spring-a2ui-runtime`](https://g
 
 A Spring Boot runtime for reliable, deterministic UI from model output. [A2UI](https://a2ui.org/) is the envelope format. The catalog is the contract. You register the component types and props. The runtime validates every envelope against that catalog before it streams the surface.
 
-You keep the design system and the frontend. The runtime owns compose, validate, stream, fail-fast, and actions. A surface is a process step or a page slot in a product you already ship. Identity: [ADR 002](docs/adr/002-in-product-surfaces.md).
+You keep the design system and the frontend. The runtime owns compose, validate, stream, fail-fast, and actions. A surface is a process step or a host-mounted page region in a product you already ship. Identity: [ADR 002](docs/adr/002-in-product-surfaces.md).
 
 ## Try it in 5 minutes
 
@@ -125,7 +125,7 @@ Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for loca
 export OPENAI_API_KEY=...
 # Showcase OpenAI defaults: gpt-6-luna, reasoning-effort none (OPENAI_MODEL / OPENAI_REASONING_EFFORT)
 
-# Backend — dynamic slot demo (showcase default)
+# Backend — dynamic surface demo (showcase default)
 mvn -pl apps/be-transform-showcase spring-boot:run
 
 # Backend — template profile (frozen-capability smoke)

@@ -9,7 +9,7 @@ against the active catalog before it streams.
 Try the runtime with no API key first: [Try it in 5 minutes](../../README.md#try-it-in-5-minutes).
 Shorter first stream: [Getting started](getting-started.md).
 
-Positioning: [Runtime](../platform.md) · in-product steps and slots
+Positioning: [Runtime](../platform.md) · in-product steps and page regions
 ([ADR 002](../adr/002-in-product-surfaces.md)).
 
 ## Mixed-flow rule (checkout and payment)

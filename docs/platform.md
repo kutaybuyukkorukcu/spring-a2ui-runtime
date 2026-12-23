@@ -6,7 +6,7 @@ We abstract GenUI backend infrastructure so teams can focus on product. Builders
 
 **MVP status:** Core GenUI backend is shipped (Central `2.0.0` / A2UI v0.9.1) — basic catalog, template + dynamic, native SSE, utilization, actions. **Builder batteries** ship on Central **`2.1.0`**: Template SPI, host A2UI catalog registration SPI, in-product surface docs + showcase, ops and multi-provider guides — adoption maturity, not a second MVP.
 
-**Promise:** catalog-bounded **steps and slots** in a product the builder owns — validated, streamed, fail-fast, then their write path. Identity: [ADR 002](adr/002-in-product-surfaces.md).
+**Promise:** catalog-bounded **steps and host-mounted page regions** in a product the builder owns — validated, streamed, fail-fast, then their write path. Identity: [ADR 002](adr/002-in-product-surfaces.md). No runtime slot API: [ADR 008](adr/008-no-runtime-slot-layer.md).
 
 ## What we are / are not
 
@@ -53,7 +53,7 @@ We do **not** plan: first-party rich component kits as product identity, an “a
 |------|------|
 | **Dynamic** (declarative compose) | Engine for **unknown structure** — this case’s tree from the **active** catalog ([guide](guides/dynamic-generative-ui.md)). Engineering gravity. Predetermined layouts through the planner are misuse. |
 | **Template** (controlled fill) | Frozen capability: LLM selects a registered spec and fills slot values ([guide](guides/authoring-templates.md)). No near-term product investment. |
-| **Host `assemble`** | Known tree, **no** model call. Preferred for acks and confirm-only slots. Same `A2UiSurfaceAssemblyService` as template mode; your Java chooses the spec id. |
+| **Host `assemble`** | Known tree, **no** model call. Preferred for acks and confirm-only surfaces. Same `A2UiSurfaceAssemblyService` as template mode; your Java chooses the spec id. |
 
 Open-ended GenUI (arbitrary HTML / remote applets) is out of scope unless we explicitly decide otherwise.
 
@@ -71,7 +71,7 @@ The runtime **validates** against registered catalogs and **executes** host `A2U
 
 ## Product wedge (jobs)
 
-**Genre: in-product surfaces** — a catalog-bounded region in a product builders already ship. Placements of the **same** native SSE pipe: a **step** in a host-owned process, a **slot** on a page (dynamically loaded region), or a bubble in *their* chat (they mount an A2UI renderer; we do not ship a chat shell). World facts stay host tools or request context.
+**Genre: in-product surfaces** — a catalog-bounded region in a product builders already ship. Placements of the **same** native SSE pipe: a **step** in a host-owned process, a **page region** the host already ships (dynamically loaded area; placement by `surfaceId`), or a bubble in *their* chat (they mount an A2UI renderer; we do not ship a chat shell). World facts stay host tools or request context.
 
 We do not name verticals (ops, HITL, intake, shop) as identity; those are costumes. We do not replace page chrome or happy-path checkout. We do not own their database — surfaces carry **surface state**; the host supplies truth. Presentation-first hosted GenUI and React chat shells are adjacent products. Detail: [ADR 002](adr/002-in-product-surfaces.md).
 
@@ -85,7 +85,7 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 4. **Builder batteries** ✅ — in-product surface docs+showcase, **Template SPI**, **host A2UI catalog SPI**, ops, multi-provider — Central **`2.1.0`**  
 5. **Architecture revisions** ✅ — catalog-scoped fail-fast, one compose module, wire hygiene in core ([ADR 003](adr/003-catalog-scoped-fail-fast.md))  
 6. **Generate / govern / execute** ✅ — planner digest, action allow-list, application policy ([dynamic generative UI](guides/dynamic-generative-ui.md), [hosting actions](guides/hosting-actions.md)). `A2UiGenerationPolicy` stays ChatOptions. Library **`2.2.0`**.  
-7. **MVP demo (sample apps)** ✅ — slot walkthrough (compose then assemble) in `apps/` ([ADR 002](adr/002-in-product-surfaces.md), [showcase](../apps/be-transform-showcase/README.md))  
+7. **MVP demo (sample apps)** ✅ — page-region walkthrough (compose then assemble) in `apps/` ([ADR 002](adr/002-in-product-surfaces.md), [showcase](../apps/be-transform-showcase/README.md))  
 8. **A2UI v1.0 actions / functions** ✅ — event vs function, identity, idempotency, routing observability. Library **`3.0.0`**. [Migrating to v1.0](guides/migrating-to-v1.0.md). [ADR 004](adr/004-action-and-function-identity.md)  
 9. **Verification framework** ✅ — merge gate and deterministic layers. Library **`3.1.0`**. [ADR 005](adr/005-verification-framework.md)  
 10. **Parallel two-hop dynamic compose** ✅ — bounded planner overlap, live SSE lifecycle, hop timers. Library **`3.1.0`**. [ADR 001](adr/001-streaming-surface-generation.md)  
