@@ -27,6 +27,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Added
 
+- **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)).
 - **v1.0 renderer capabilities on stream.** `POST /a2ui/surface/stream` accepts optional sibling `metadata.a2uiRendererCapabilities` keyed by protocol version (`"1.0"` → `supportedCatalogIds`, optional `inlineCatalogs`). When both that key and top-level `a2uiClientCapabilities` are present, the v1.0 metadata entry wins. Malformed `metadata` or `a2uiRendererCapabilities` is SSE `INVALID_CLIENT_EVENT`.
 - **HTTP data-model sync.** `POST /a2ui/actions` accepts optional sibling `metadata`. When `metadata.a2uiRendererDataModel` is present and valid, `A2UiActionHandler.handle(action, requestId, rendererDataModel)` receives it. Requests without metadata are unchanged. Malformed metadata is HTTP 400 `INVALID_CLIENT_EVENT`. The renderer data model is not host authority.
 - **`A2UiSseStreamJsonGoldenTest`** and golden `v1-surface-envelopes.sse` — guardrail that surface envelope SSE JSON matches the Jackson 2 `A2UiJacksonModule` path used on the wire after Boot 4’s Jackson 3 defaults.
@@ -35,6 +36,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Changed
 
+- **Caller-scoped action idempotency.** Event replay keys are `(callerScope, idempotencyKey, confirmationSatisfied)`. Function replay keys are `(callerScope, surfaceId, functionCallId)`. A second authenticated principal that reuses the same key or `functionCallId` runs its own work and does not receive the first caller's stored result, join the first caller's in-flight call, or get HTTP 400 that leaked the key. The same caller retrying still replays. Default scope is `HttpServletRequest.getUserPrincipal().getName()`, or the unauthenticated anonymous scope when there is no principal. Anonymous callers still dedupe among themselves. A principal named `anonymous` does not share that bucket. Hosts override `A2UiCallerScopeResolver` for a JWT claim or tenant id. Cap, TTL, and eviction are unchanged. See [ADR 004](docs/adr/004-action-and-function-identity.md).
 - Top-level stream field **`a2uiClientCapabilities`** is deprecated. Current clients keep working; new clients send `metadata.a2uiRendererCapabilities`.
 - Reactor **`revision`** is **`4.0.0-SNAPSHOT`**.
 - Core catalog validation migrates to **json-schema-validator 3.x** (`A2UiNetworkntSchemas` bridges Jackson 2 trees to tools.jackson for schema evaluation).

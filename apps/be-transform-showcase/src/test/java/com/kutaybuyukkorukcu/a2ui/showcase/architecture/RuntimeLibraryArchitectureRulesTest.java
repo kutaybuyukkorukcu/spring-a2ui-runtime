@@ -24,9 +24,11 @@ class RuntimeLibraryArchitectureRulesTest {
             .that().resideInAPackage(RUNTIME_ROOT + "..")
             .and().resideOutsideOfPackage(RUNTIME_ROOT + ".starter..")
             .and().resideOutsideOfPackage(RUNTIME_ROOT + ".webstarter..")
+            .and().resideOutsideOfPackage(RUNTIME_ROOT + ".agent..")
             .should().dependOnClassesThat().resideInAPackage("org.springframework..")
             .because("a2ui-runtime-core stays framework-agnostic; add Spring wiring in "
-                    + RUNTIME_ROOT + ".starter or " + RUNTIME_ROOT + ".webstarter instead");
+                    + RUNTIME_ROOT + ".starter, " + RUNTIME_ROOT + ".webstarter, or "
+                    + RUNTIME_ROOT + ".agent instead");
 
     private static final ArchRule SPRING_STARTER_SHOULD_NOT_DEPEND_ON_WEB_STARTER = noClasses()
             .that().resideInAPackage(RUNTIME_ROOT + ".starter..")
@@ -39,6 +41,18 @@ class RuntimeLibraryArchitectureRulesTest {
             .should().dependOnClassesThat().resideInAPackage("com.kutaybuyukkorukcu.a2ui.showcase..")
             .because("published library modules must not depend on the sample host; register catalog "
                     + "contributions with A2UiCatalogContribution or keep host-only code in the showcase app");
+
+    private static final ArchRule CORE_ARTIFACTS_SHOULD_NOT_DEPEND_ON_AGENT_STARTER = noClasses()
+            .that().resideInAPackage(RUNTIME_ROOT + "..")
+            .and().resideOutsideOfPackage(RUNTIME_ROOT + ".agent..")
+            .should().dependOnClassesThat().resideInAPackage(RUNTIME_ROOT + ".agent..")
+            .because("core runtime artifacts stay a UI runtime and must not depend on "
+                    + "a2ui-agent-starter; the facts hop is an optional companion module");
+
+    private static final ArchRule AGENT_STARTER_SHOULD_NOT_DEPEND_ON_SHOWCASE = noClasses()
+            .that().resideInAPackage(RUNTIME_ROOT + ".agent..")
+            .should().dependOnClassesThat().resideInAPackage("com.kutaybuyukkorukcu.a2ui.showcase..")
+            .because("a2ui-agent-starter is a published companion module and must not depend on the sample host");
 
     @Test
     void coreShouldNotDependOnSpring() {
@@ -53,5 +67,15 @@ class RuntimeLibraryArchitectureRulesTest {
     @Test
     void webStarterShouldNotDependOnShowcase() {
         WEB_STARTER_SHOULD_NOT_DEPEND_ON_SHOWCASE.check(RUNTIME_CLASSES);
+    }
+
+    @Test
+    void coreArtifactsShouldNotDependOnAgentStarter() {
+        CORE_ARTIFACTS_SHOULD_NOT_DEPEND_ON_AGENT_STARTER.check(RUNTIME_CLASSES);
+    }
+
+    @Test
+    void agentStarterShouldNotDependOnShowcase() {
+        AGENT_STARTER_SHOULD_NOT_DEPEND_ON_SHOWCASE.check(RUNTIME_CLASSES);
     }
 }

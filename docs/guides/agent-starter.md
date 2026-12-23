@@ -1,0 +1,92 @@
+# Agent starter (host-tool facts hop)
+
+`a2ui-agent-starter` is the optional companion for a Spring Boot host that does
+**not** already run an agent layer. It calls your Spring AI tools once **before**
+compose, writes the results onto request `context`, and then uses the existing
+UI runtime: `generateA2Ui` then one-shot `renderA2Ui`.
+
+Core stays a catalog-bounded UI runtime ([ADR 002](../adr/002-in-product-surfaces.md),
+[ADR 008](../adr/008-agent-starter-facts-hop.md)). Hosts that already gather
+world facts keep putting them on the stream request and omit this module.
+
+## Add the module
+
+Keep `a2ui-runtime-spring-web-starter` and your Spring AI chat model. Add:
+
+```xml
+<dependency>
+  <groupId>com.kutaybuyukkorukcu.a2ui.runtime</groupId>
+  <artifactId>a2ui-agent-starter</artifactId>
+  <version>4.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+Auto-configuration wraps the compose runtime. You do not add an `@Enable…`
+annotation. Apps that omit this dependency keep today's compose path.
+
+## Register host tools
+
+Any of these is enough:
+
+- a Spring bean with `@Tool` methods
+- a `ToolCallback` bean
+- a `ToolCallbackProvider` bean
+
+Compose tools owned by the runtime (`generateA2Ui`, `renderA2Ui`,
+`selectTemplate`, `renderTemplate`) are not offered on the facts hop.
+
+```java
+@Component
+class InventoryTools {
+    @Tool(description = "Return on-hand quantity for a sku")
+    String lookupStock(String sku) {
+        return inventory.quantity(sku);
+    }
+}
+```
+
+The hop asks the chat model to call those tools, then appends the tool results
+and the model's short summary to `context.instructions`. Compose already sends
+those instructions to the primary hop and the planner as context hints.
+
+## Properties
+
+| Property | Default | Meaning |
+| -------- | ------- | ------- |
+| `a2ui.agent.enabled` | `true` | Wrap compose with the facts hop. `false` leaves compose unwrapped. |
+| `a2ui.agent.max-tool-rounds` | `4` | Maximum host-tool executions on the facts hop for one stream request. |
+
+```yaml
+a2ui:
+  agent:
+    enabled: true
+    max-tool-rounds: 4
+```
+
+## Fail-fast and lifecycle
+
+A tool exception, a hop exception, or a round-cap breach fails the stream with
+the existing SSE error shape and `TRANSFORM_FAILED`. Compose does not run after
+that failure.
+
+```text
+event: error
+data: {"error":"Host tool lookupStock failed: …","errorCode":"TRANSFORM_FAILED"}
+```
+
+When `a2ui.web.stream.lifecycle-events=true`, the hop emits `toolProgress` for
+each host tool after `runStarted` and before compose tool progress. See
+[Native SSE utilization](native-sse-utilization.md).
+
+## What this module does not do
+
+- It does not change planner semantics or catalog validation.
+- It does not add a datastore, memory, or hosted agent runtime.
+- It does not replace host `assemble` for known trees.
+
+## Next reading
+
+- [ADR 008](../adr/008-agent-starter-facts-hop.md) — module boundary
+- [Getting started](getting-started.md) — first SSE stream
+- [Dynamic generative UI](dynamic-generative-ui.md) — two-hop compose
+- [REST API](../rest-api.md) — stream request `context`

@@ -33,6 +33,14 @@ public record A2UiSurfaceRequest(
             String content,
             Context context,
             ClientCapabilities a2uiClientCapabilities,
+            Map<String, Object> metadata) {
+        this(content, context, a2uiClientCapabilities, metadata, null, null);
+    }
+
+    public A2UiSurfaceRequest(
+            String content,
+            Context context,
+            ClientCapabilities a2uiClientCapabilities,
             String slotId,
             A2UiSlotDeclaration slot) {
         this(content, context, a2uiClientCapabilities, null, slotId, slot);
