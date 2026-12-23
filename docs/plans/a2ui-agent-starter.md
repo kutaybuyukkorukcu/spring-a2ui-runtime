@@ -1,0 +1,34 @@
+# Plan: `a2ui-agent-starter`
+
+**Status:** in flight on `cursor/a2ui-agent-starter-782e`  
+**Branch:** `cursor/a2ui-agent-starter-782e`  
+**Decision:** [ADR 008](../adr/008-agent-starter-facts-hop.md)
+
+## In
+
+- Companion Maven module `a2ui-agent-starter` for hosts without their own agent layer.
+- One hop **before** compose: host Spring AI `@Tool` beans, `ToolCallback` beans, and `ToolCallbackProvider` beans.
+- Bounded tool rounds. Facts append to request `context.instructions` and travel the existing compose path.
+- Fail-fast SSE `event: error` in the existing shape. Lifecycle `toolProgress` when `a2ui.web.stream.lifecycle-events` is on.
+- Opt-in: add the module. `a2ui.agent.enabled=false` turns the hop off. Apps that omit the module are unchanged.
+- Behavior tests with a stubbed `ChatModel` (no provider key). Core poms and ArchUnit prove no dependency on this module.
+
+## Out
+
+- HTTP data-model sync, slot layer, decisions API, Responses API.
+- Release or version bump.
+- Changes to core planner semantics (`generateA2Ui` → one-shot `renderA2Ui`).
+- Facts hop inside `a2ui-runtime-*` artifacts.
+- Showcase wiring (keyless verification stays on the current host).
+
+## Constraints
+
+- Choice B: core stays a pure UI runtime.
+- Do not modify `DynamicGenerationAdapter` (ADR 005 tier 3 path).
+- HTTP data-model sync and v1.0 stream renderer capabilities are already on `main`. This branch does not change those paths. The facts hop copies request `metadata` through so compose still sees `a2uiRendererCapabilities`.
+
+## Done when
+
+- `mvn verify -B -ntp` is green.
+- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts.
+- ADR 008, guide, BACKLOG, and platform pointers match the code.

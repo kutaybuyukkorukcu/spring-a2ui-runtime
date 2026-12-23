@@ -110,10 +110,14 @@ public class ProductCatalogConfiguration {
 Negotiate the same `catalogId` from the client:
 
 ```json
-"a2uiClientCapabilities": {
-  "supportedCatalogIds": [
-    "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-  ]
+"metadata": {
+  "a2uiRendererCapabilities": {
+    "1.0": {
+      "supportedCatalogIds": [
+        "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+      ]
+    }
+  }
 }
 ```
 
@@ -180,10 +184,14 @@ curl -N -X POST http://localhost:8080/a2ui/surface/stream \
   -d '{
     "content": "Capture remaining migration notes",
     "context": { "instructions": "Use Text variant caption for labels." },
-    "a2uiClientCapabilities": {
-      "supportedCatalogIds": [
-        "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-      ]
+    "metadata": {
+      "a2uiRendererCapabilities": {
+        "1.0": {
+          "supportedCatalogIds": [
+            "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+          ]
+        }
+      }
     }
   }'
 ```
@@ -265,7 +273,7 @@ In another shell:
 curl -N -X POST http://localhost:5001/a2ui/surface/stream \
   -H 'Content-Type: application/json' \
   -H 'Accept: text/event-stream' \
-  -d '{"content":"Show the keyless surface","a2uiClientCapabilities":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}'
+  -d '{"content":"Show the keyless surface","metadata":{"a2uiRendererCapabilities":{"1.0":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}}}'
 ```
 
 Expect `event:createSurface`, `event:updateComponents`, surface text

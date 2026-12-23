@@ -10,8 +10,11 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionException
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionService;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionsPost;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiActionsPostParser;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiCallerScope;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiCallerScopeResolver;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.A2UiIngressResult;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.service.RequestCorrelationService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 public class A2UiActionController {
@@ -30,18 +34,22 @@ public class A2UiActionController {
     private final A2UiActionService actionService;
     private final RequestCorrelationService requestCorrelationService;
     private final A2UiWireObjectMapper wireObjectMapper;
+    private final A2UiCallerScopeResolver callerScopeResolver;
 
     public A2UiActionController(
             A2UiActionService actionService,
             RequestCorrelationService requestCorrelationService,
-            A2UiWireObjectMapper wireObjectMapper) {
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiCallerScopeResolver callerScopeResolver) {
         this.actionService = actionService;
         this.requestCorrelationService = requestCorrelationService;
         this.wireObjectMapper = wireObjectMapper;
+        this.callerScopeResolver = Objects.requireNonNull(callerScopeResolver, "callerScopeResolver");
     }
 
     @PostMapping(ACTIONS_PATH)
     public ResponseEntity<?> handleClientEvent(
+            HttpServletRequest request,
             @RequestHeader(value = RequestCorrelationService.REQUEST_ID_HEADER, required = false) String requestIdHeader,
             @RequestHeader(value = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
             @RequestBody Map<String, Object> payload) {
@@ -50,8 +58,10 @@ public class A2UiActionController {
         try {
             JsonNode json = wireObjectMapper.valueToTree(payload);
             A2UiActionsPost post = A2UiActionsPostParser.parse(json);
+            A2UiCallerScope callerScope =
+                    Objects.requireNonNull(callerScopeResolver.resolve(request), "callerScope");
             A2UiIngressResult result = actionService.handle(
-                    post.envelope(), requestId, idempotencyKey, post.rendererDataModel());
+                    post.envelope(), requestId, idempotencyKey, post.rendererDataModel(), callerScope);
             return ResponseEntity.status(result.status())
                     .header(RequestCorrelationService.REQUEST_ID_HEADER, requestId)
                     .body(result.body());

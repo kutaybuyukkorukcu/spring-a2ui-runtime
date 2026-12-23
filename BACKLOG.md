@@ -2,7 +2,7 @@
 
 Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** ✅ ([ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
 
-ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md) · [008](docs/adr/008-no-runtime-slot-layer.md)
+ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md) · [008](docs/adr/008-agent-starter-facts-hop.md) · [009](docs/adr/009-no-runtime-slot-layer.md)
 
 **Branches:** `main` (v1.0 line) · `2.2.x` / `1.1.x` for older protocol lines.
 
@@ -14,7 +14,7 @@ ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-
 
 Be the **Spring GenUI backend runtime** for teams that need reliable, deterministic UI from **their own component catalog** on the JVM. A2UI is one wire format we validate and stream; builders keep their design system and frontend.
 
-**Promise:** catalog-bounded **process steps** and **host-mounted page regions** in a product the host owns — compose → validate → stream → fail-fast → actions → the host write path ([ADR 002](docs/adr/002-in-product-surfaces.md)). Placement (`surfaceId`, where the renderer mounts) is host-owned; there is no runtime slot API ([ADR 008](docs/adr/008-no-runtime-slot-layer.md)). Positioning home: [`docs/platform.md`](docs/platform.md).
+**Promise:** catalog-bounded **process steps** and **host-mounted page regions** in a product the host owns — compose → validate → stream → fail-fast → actions → the host write path ([ADR 002](docs/adr/002-in-product-surfaces.md)). Placement (`surfaceId`, where the renderer mounts) is host-owned; there is no runtime slot API ([ADR 009](docs/adr/009-no-runtime-slot-layer.md)). Positioning home: [`docs/platform.md`](docs/platform.md).
 
 ### Primary persona
 
@@ -38,6 +38,8 @@ Be the **Spring GenUI backend runtime** for teams that need reliable, determinis
 ### Transport (decided)
 
 Stream-only `POST /a2ui/surface/stream`, `POST /a2ui/actions`, catalog routes. Fail-fast `event: error`. Native SSE is product identity.
+
+In flight: v1.0 renderer capabilities on the stream request ([plan](docs/plans/stream-v1-renderer-capabilities.md)).
 
 ### Prompt-first generation (`4.0.0`)
 
@@ -69,11 +71,11 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ### `a2ui-agent-starter` (post-`4.0.0`)
 
-Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`.
+Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`. In flight on `cursor/a2ui-agent-starter-782e`: [plan](docs/plans/a2ui-agent-starter.md), [ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md).
 
 ### Other explore / non-goals
 
-- **Runtime slot layer** (`slotId` / inline `slot` with per-region `allowedComponents` + `data`) — decided not to build ([ADR 008](docs/adr/008-no-runtime-slot-layer.md)); closed unmerged PR #93. Per-region narrowing stays on A2UI catalogs (`createSurface.catalogId`, client `supportedCatalogIds`, `inlineCatalogs`).
+- **Runtime slot layer** (`slotId` / inline `slot` with per-region `allowedComponents` + `data`) — decided not to build ([ADR 009](docs/adr/009-no-runtime-slot-layer.md)); closed unmerged PR #93. Per-region narrowing stays on A2UI catalogs (`createSurface.catalogId`, client `supportedCatalogIds`, `inlineCatalogs`).
 - **Provider prompt cache** — only where `ChatOptions` already supports it; no new provider layer.
 - **Multi-surface session handoff** — docs patterns only unless demand proves runtime need.
 - **Foreign-client bridge / A2A / MCP as identity** — not planned; native SSE stays the pipe.

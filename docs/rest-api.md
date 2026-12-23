@@ -26,11 +26,19 @@ X-A2UI-Request-Id: <optional-client-request-id>
     "intent": "case-review",
     "instructions": "Use only catalog types the client advertised"
   },
-  "a2uiClientCapabilities": {
-    "supportedCatalogIds": ["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]
+  "metadata": {
+    "a2uiRendererCapabilities": {
+      "1.0": {
+        "supportedCatalogIds": ["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]
+      }
+    }
   }
 }
 ```
+
+Optional sibling `metadata` is the HTTP transport-metadata carrier, matching `POST /a2ui/actions`. When `metadata.a2uiRendererCapabilities` is present, it must be an object with a `"1.0"` entry whose `supportedCatalogIds` is an array of strings (`inlineCatalogs` is accepted and ignored for negotiation). Catalog negotiation reads that `"1.0"` entry ([A2UI messages metadata](https://a2ui.org/concepts/messages/#metadata), checked 2026-12-20). Top-level `a2uiClientCapabilities` with a flat `supportedCatalogIds` list remains accepted as a deprecated fallback. If both keys are present, `metadata.a2uiRendererCapabilities["1.0"]` wins. A request with neither key still defaults to the basic catalog.
+
+Malformed `metadata` or `a2uiRendererCapabilities` (not an object, missing `"1.0"` when the capabilities key is present, or `supportedCatalogIds` not an array of strings) is SSE `event: error` with `INVALID_CLIENT_EVENT`. Advertised catalogs that match none of the runtime catalogs stay `NO_COMPATIBLE_CATALOG`.
 
 **Response (200):** Server-Sent Events stream:
 ```
@@ -65,6 +73,7 @@ data: {"error":"Content is required","errorCode":"CONTENT_REQUIRED"}
 | Error Code | Description |
 |------------|-------------|
 | CONTENT_REQUIRED | Request content is null or blank |
+| INVALID_CLIENT_EVENT | `metadata` or `a2uiRendererCapabilities` is malformed |
 | NO_COMPATIBLE_CATALOG | Client capabilities include no known catalog IDs |
 | TRANSFORM_PARSE_FAILED | LLM output could not be parsed as A2UI messages |
 | A2UI_VALIDATION_FAILED | Generated messages failed validation |
@@ -167,6 +176,8 @@ A request without `metadata` behaves as before. When present, `metadata` must be
 
 `UNKNOWN_FUNCTION` is never the HTTP status for an event, and `UNKNOWN_ACTION` is never the code inside `agentFunctionResponse`.
 
+Ingress replay is per caller. The default scope is `HttpServletRequest.getUserPrincipal().getName()`. A request with no principal uses the unauthenticated anonymous scope. Two authenticated principals that send the same `X-A2UI-Idempotency-Key` and the same event body each run the handler; the second does not receive the first caller's stored result. The same rule applies to `functionCallId` on one `surfaceId`. The same caller retrying still replays. Anonymous callers still dedupe among themselves. A principal named `anonymous` does not share that unauthenticated bucket. A host that needs a different identity registers an `A2UiCallerScopeResolver` bean. The maps stay process-local (cap 1024, 10 minutes).
+
 ---
 
 ### Get Basic Catalog
@@ -189,7 +200,7 @@ Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0
 | Header | Direction | Description |
 |--------|-----------|-------------|
 | `X-A2UI-Request-Id` | Request/Response | Client-provided or server-generated correlation ID. Not a dedupe key. |
-| `X-A2UI-Idempotency-Key` | Request | Process-local event replay key, paired with whether confirmation was satisfied |
+| `X-A2UI-Idempotency-Key` | Request | Process-local event replay key, scoped to the caller and paired with whether confirmation was satisfied |
 
 ## Configuration Properties
 
@@ -206,3 +217,5 @@ Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0
 | `a2ui.web.runtime.compose-parallelism` | `8` | Planner-hop pool size in dynamic mode. `1` is the floor. A full pool runs that request's planner on the calling thread. Template mode does not create the pool. |
 | `a2ui.runtime.deterministic.response-format` | `JSON_OBJECT` | `NONE` or `JSON_OBJECT`. Dynamic generation resolves this to `NONE`. `JSON_SCHEMA` is not a value. |
 | `a2ui.web.runtime.model-name` | _(from Spring AI)_ | Override for model name in usage reports |
+
+Optional companion module `a2ui-agent-starter` adds `a2ui.agent.enabled` and `a2ui.agent.max-tool-rounds`. See [agent starter](guides/agent-starter.md).

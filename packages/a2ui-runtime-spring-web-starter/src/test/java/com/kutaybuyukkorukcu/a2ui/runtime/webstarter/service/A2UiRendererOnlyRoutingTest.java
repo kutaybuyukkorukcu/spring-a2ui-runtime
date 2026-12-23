@@ -28,8 +28,10 @@ class A2UiRendererOnlyRoutingTest {
     void forwardedRendererOnlyCallRunsTheRegisteredBean() {
         A2UiActionService service = service();
 
-        A2UiMessage.AgentFunctionResponse executed = response(service.handleClientEvent(call("c-zip", "lookupZip"), "r1"));
-        A2UiMessage.AgentFunctionResponse schemaOnly = response(service.handleClientEvent(call("c-schema", "schemaOnly"), "r2"));
+        A2UiMessage.AgentFunctionResponse executed =
+                response(service.handleClientEvent(call("c-zip", "lookupZip"), "r1", A2UiCallerScope.ANONYMOUS));
+        A2UiMessage.AgentFunctionResponse schemaOnly =
+                response(service.handleClientEvent(call("c-schema", "schemaOnly"), "r2", A2UiCallerScope.ANONYMOUS));
 
         assertThat(executed.functionCallId()).isEqualTo("c-zip");
         assertThat(executed.value()).isEqualTo("94105");

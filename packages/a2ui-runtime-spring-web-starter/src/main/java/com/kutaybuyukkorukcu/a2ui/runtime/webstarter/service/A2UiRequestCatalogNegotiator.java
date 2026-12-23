@@ -36,11 +36,12 @@ public final class A2UiRequestCatalogNegotiator {
     }
 
     private static String negotiateCatalogId(A2UiSurfaceRequest request, A2UiCatalogRegistry catalogRegistry) {
-        if (request == null || request.a2uiClientCapabilities() == null) {
+        A2UiSurfaceRequest.ClientCapabilities capabilities = A2UiRendererCapabilities.resolve(request);
+        if (capabilities == null) {
             return DEFAULT_CATALOG_ID;
         }
 
-        List<String> supportedCatalogIds = request.a2uiClientCapabilities().supportedCatalogIds();
+        List<String> supportedCatalogIds = capabilities.supportedCatalogIds();
         if (supportedCatalogIds == null) {
             return DEFAULT_CATALOG_ID;
         }

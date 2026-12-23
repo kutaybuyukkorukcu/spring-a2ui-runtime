@@ -6,7 +6,7 @@ We abstract GenUI backend infrastructure so teams can focus on product. Builders
 
 **MVP status:** Core GenUI backend is shipped (Central `2.0.0` / A2UI v0.9.1) — basic catalog, template + dynamic, native SSE, utilization, actions. **Builder batteries** ship on Central **`2.1.0`**: Template SPI, host A2UI catalog registration SPI, in-product surface docs + showcase, ops and multi-provider guides — adoption maturity, not a second MVP.
 
-**Promise:** catalog-bounded **steps and host-mounted page regions** in a product the builder owns — validated, streamed, fail-fast, then their write path. Identity: [ADR 002](adr/002-in-product-surfaces.md). No runtime slot API: [ADR 008](adr/008-no-runtime-slot-layer.md).
+**Promise:** catalog-bounded **steps and host-mounted page regions** in a product the builder owns — validated, streamed, fail-fast, then their write path. Identity: [ADR 002](adr/002-in-product-surfaces.md). No runtime slot API: [ADR 009](adr/009-no-runtime-slot-layer.md).
 
 ## What we are / are not
 
@@ -91,7 +91,7 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 10. **Parallel two-hop dynamic compose** ✅ — bounded planner overlap, live SSE lifecycle, hop timers. Library **`3.1.0`**. [ADR 001](adr/001-streaming-surface-generation.md)  
 11. **Boot 4.2, Spring AI 2.1, prompt-first** ✅. Library **`4.0.0-SNAPSHOT`**. [ADR 006](adr/006-prompt-first-generation.md). Explicit providers are OpenAI, Anthropic, and Google GenAI.
 12. **Progressive rendering** ✅. Library **`4.0.0-SNAPSHOT`**. [ADR 007](adr/007-progressive-rendering.md). Per-component SSE on partial planner tool arguments; commit-on-emit retry.
-13. **`4.0.0` release**, then post-`4.0.0` `a2ui-agent-starter` for a turnkey host-tool facts hop. Core stays a UI runtime. The runtime does not invent catalogs for hosts.
+13. **`4.0.0` release**, then post-`4.0.0` `a2ui-agent-starter` for a turnkey host-tool facts hop. Core stays a UI runtime. The runtime does not invent catalogs for hosts. Boundary: [ADR 008](adr/008-agent-starter-facts-hop.md). Guide: [agent starter](guides/agent-starter.md).
 
 ## Where to go next
 
@@ -112,5 +112,6 @@ Near-term **execution order is locked** in [`BACKLOG.md`](../BACKLOG.md). Do not
 - [ADR 001](adr/001-streaming-surface-generation.md) — stream-only, fail-fast, template + dynamic mechanisms  
 - [ADR 002](adr/002-in-product-surfaces.md) — in-product surfaces; when to compose vs assemble  
 - [ADR 003](adr/003-catalog-scoped-fail-fast.md) — catalog-scoped fail-fast, one compose module  
-- [`BACKLOG.md`](../BACKLOG.md) — execution order, progressive rendering ([ADR 007](adr/007-progressive-rendering.md)), post-`4.0.0` `a2ui-agent-starter`
+- [Agent starter](guides/agent-starter.md) — optional host-tool facts hop before compose
+- [`BACKLOG.md`](../BACKLOG.md) — execution order, progressive rendering ([ADR 007](adr/007-progressive-rendering.md)), post-`4.0.0` `a2ui-agent-starter` ([ADR 008](adr/008-agent-starter-facts-hop.md))
 - [Architectural backlog (later)](architectural-backlog.md) — deferred `packages/` module deepening (assemble/compose split, shared fail-fast pipeline); not current Next  

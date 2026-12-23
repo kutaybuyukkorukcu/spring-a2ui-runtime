@@ -29,4 +29,4 @@ Third-party chat clients, agent↔app pipes, FE shells.
 ## Avoid as identity
 
 **Platform** as the noun on the box. Keep it only as a negation (we are not a platform datastore / memory / outbox).
-**Island** or **slot** for a page placement — use **page region** (host mounts by `surfaceId`; no runtime slot API — [ADR 008](../../docs/adr/008-no-runtime-slot-layer.md)). Spec *slot values* (`title`, `body`) are a different word; say **slot values** when you mean the template fill map.
+**Island** or **slot** for a page placement — use **page region** (host mounts by `surfaceId`; no runtime slot API — [ADR 009](../../docs/adr/009-no-runtime-slot-layer.md)). Spec *slot values* (`title`, `body`) are a different word; say **slot values** when you mean the template fill map.

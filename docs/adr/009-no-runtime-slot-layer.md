@@ -1,4 +1,4 @@
-# ADR 008: No runtime slot layer
+# ADR 009: No runtime slot layer
 
 | Status | Accepted (decided not to build) |
 |--------|--------------------------------|

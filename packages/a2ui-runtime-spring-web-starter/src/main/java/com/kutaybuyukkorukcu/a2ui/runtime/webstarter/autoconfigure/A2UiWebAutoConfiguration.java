@@ -354,6 +354,12 @@ public class A2UiWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public A2UiCallerScopeResolver a2UiCallerScopeResolver() {
+        return new ServletPrincipalCallerScopeResolver();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public A2UiPendingRendererCalls a2UiPendingRendererCalls() {
         return new A2UiPendingRendererCalls();
     }
@@ -442,7 +448,9 @@ public class A2UiWebAutoConfiguration {
     public A2UiActionController a2UiActionController(
             A2UiActionService actionService,
             RequestCorrelationService requestCorrelationService,
-            A2UiWireObjectMapper wireObjectMapper) {
-        return new A2UiActionController(actionService, requestCorrelationService, wireObjectMapper);
+            A2UiWireObjectMapper wireObjectMapper,
+            A2UiCallerScopeResolver callerScopeResolver) {
+        return new A2UiActionController(
+                actionService, requestCorrelationService, wireObjectMapper, callerScopeResolver);
     }
 }

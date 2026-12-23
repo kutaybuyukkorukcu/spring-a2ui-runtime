@@ -6,7 +6,7 @@
 | Deciders | spring-a2ui maintainers |
 | Supersedes | Product *identity* and path *roles* implied by [ADR 001](001-streaming-surface-generation.md) (stream-only, fail-fast, and dual template/dynamic *mechanisms* still stand) |
 
-> **Page placement (2026-12-23):** Product language for where a host mounts a surface is **page region** (host-owned placement by `surfaceId`). We will not add a runtime slot layer (`slotId` / inline `slot`). See [ADR 008](008-no-runtime-slot-layer.md). Template **slot values** in this ADR still mean the template fill map (`title`, `body`, …).
+> **Page placement (2026-12-23):** Product language for where a host mounts a surface is **page region** (host-owned placement by `surfaceId`). We will not add a runtime slot layer (`slotId` / inline `slot`). See [ADR 009](009-no-runtime-slot-layer.md). Template **slot values** in this ADR still mean the template fill map (`title`, `body`, …).
 
 ## Context
 
@@ -60,7 +60,7 @@ A bubble in *their* chat is an **equal placement** of the same native SSE pipe a
 
 ## Consequences
 
-- Living docs ([positioning](../platform.md), cookbook, README, BACKLOG product direction) use this identity. Do not treat historical “decision + capture / ops HITL” copy as current identity. Do not use **platform** as what we are, or **island** as the page placement. Do not promise a runtime slot API ([ADR 008](008-no-runtime-slot-layer.md)).
+- Living docs ([positioning](../platform.md), cookbook, README, BACKLOG product direction) use this identity. Do not treat historical “decision + capture / ops HITL” copy as current identity. Do not use **platform** as what we are, or **island** as the page placement. Do not promise a runtime slot API ([ADR 009](009-no-runtime-slot-layer.md)).
 - Showcase must prove something a one-shot generated page cannot: a **case-shaped composed surface** in a host page region and/or a process with a **known $0 step** plus an **unknown dynamic step**, plus a write gate on `A2UiActionHandler`. A chat sample is not required to prove the pipe.
 - Roadmap gravity stays on dynamic composition. Template SPI remains supported. Do not add bootstrap templates or template-authoring product work unless a later ADR reopens this.
 - “GenUI” remains accurate for the stack. It is not the first sentence on the box.
@@ -68,7 +68,7 @@ A bubble in *their* chat is an **equal placement** of the same native SSE pipe a
 ## References
 
 - [ADR 001](001-streaming-surface-generation.md) — stream-only, fail-fast, template + dynamic mechanisms
-- [ADR 008](008-no-runtime-slot-layer.md) — no runtime slot layer
+- [ADR 009](009-no-runtime-slot-layer.md) — no runtime slot layer
 - [Runtime positioning](../platform.md)
 - [Golden-path cookbook](../guides/golden-path-cookbook.md) — when not to compose
 - [Flow recompose](../guides/flow-recompose.md) — host-owned process state

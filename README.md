@@ -28,7 +28,7 @@ In another terminal, stream a surface (port **5001**):
 curl -N -X POST http://localhost:5001/a2ui/surface/stream \
   -H 'Content-Type: application/json' \
   -H 'Accept: text/event-stream' \
-  -d '{"content":"Show the keyless surface","a2uiClientCapabilities":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}'
+  -d '{"content":"Show the keyless surface","metadata":{"a2uiRendererCapabilities":{"1.0":{"supportedCatalogIds":["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"]}}}}'
 ```
 
 You should see SSE events `createSurface`, `updateComponents`, text **Keyless showcase**, then `done` (v1.0 envelopes; no `event:error`). Optional UI: [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) on port 3000 pointed at `http://localhost:5001`.
@@ -82,10 +82,14 @@ Accept: text/event-stream
 
 {
   "content": "Show a simple login form",
-  "a2uiClientCapabilities": {
-    "supportedCatalogIds": [
-      "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-    ]
+  "metadata": {
+    "a2uiRendererCapabilities": {
+      "1.0": {
+        "supportedCatalogIds": [
+          "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+        ]
+      }
+    }
   }
 }
 ```
@@ -104,6 +108,7 @@ Dynamic mode internals: [Dynamic generative UI](docs/guides/dynamic-generative-u
 | `a2ui-runtime-core` | A2UI models, catalogs, validation |
 | `a2ui-runtime-spring-starter` | Spring AI orchestration for template and dynamic generation |
 | `a2ui-runtime-spring-web-starter` | Auto-configured HTTP endpoints (`/a2ui/**`) |
+| `a2ui-agent-starter` | Optional companion: host-tool facts hop before compose ([guide](docs/guides/agent-starter.md)) |
 
 Sample apps under `apps/` (`be-transform-showcase`, `fe-a2ui-demo`) are for local demos and are **not** published to Maven Central.
 

@@ -74,10 +74,14 @@ curl -N -X POST http://localhost:5001/a2ui/surface/stream \
   -H 'Accept: text/event-stream' \
   -d '{
     "content": "Show a simple login form",
-    "a2uiClientCapabilities": {
-      "supportedCatalogIds": [
-        "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-      ]
+    "metadata": {
+      "a2uiRendererCapabilities": {
+        "1.0": {
+          "supportedCatalogIds": [
+            "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+          ]
+        }
+      }
     }
   }'
 ```
@@ -104,7 +108,7 @@ There is no silent fallback text surface.
 | ----- | -------- | ----- |
 | `content` | yes | Natural-language user request |
 | `context` | no | Extra hints (`intent`, `instructions`, …) |
-| `a2uiClientCapabilities.supportedCatalogIds` | recommended | Must intersect catalogs the server knows |
+| `metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds` | recommended | Must intersect catalogs the server knows. Deprecated fallback: top-level `a2uiClientCapabilities.supportedCatalogIds`. If both are present, the v1.0 metadata entry wins |
 
 ## 4. Template vs dynamic in practice
 
@@ -155,6 +159,7 @@ Optional utilization events (`runStarted`, `toolProgress`, …) are documented i
 | Code | Typical cause |
 | ---- | ------------- |
 | `CONTENT_REQUIRED` | Empty `content` |
+| `INVALID_CLIENT_EVENT` | Stream `metadata` or `a2uiRendererCapabilities` is malformed |
 | `NO_COMPATIBLE_CATALOG` | Client `supportedCatalogIds` does not match a catalog the server has |
 | `A2UI_VALIDATION_FAILED` | Assembled messages failed catalog/schema validation (dynamic path after retry) |
 | `TRANSFORM_PARSE_FAILED` | Model/tool output could not be turned into A2UI messages |
@@ -201,4 +206,5 @@ Then open the frontend demo or hit the curl example above against
 * [Native SSE utilization](native-sse-utilization.md)  
 * [REST API](../rest-api.md)  
 * [Dynamic generative UI](dynamic-generative-ui.md)  
+* [Agent starter](agent-starter.md) — optional host-tool facts hop when the app has no agent layer  
 * [Contributing](../../CONTRIBUTING.md)  

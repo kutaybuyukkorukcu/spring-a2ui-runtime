@@ -29,6 +29,6 @@ Preconditions:
 ## Gotchas
 
 - HTTP 200 with `agentFunctionResponse.error` is the rejection. It is not a successful invoke. Do not treat `call-unknown-name` as proof of `call-returns-value`.
-- `X-A2UI-Idempotency-Key` does not dedupe a function call. The dedupe key is `functionCallId` together with `surfaceId`. A second post with the same `functionCallId` and the same arguments replays the first error. A second post with the same id and different arguments returns `INVALID_FUNCTION_CALL` (`functionCallId was already used`).
+- `X-A2UI-Idempotency-Key` does not dedupe a function call. The dedupe key is caller scope, `surfaceId`, and `functionCallId`. The showcase drive has no authenticated principal, so those posts share the anonymous scope. A second post with the same `functionCallId` and the same arguments replays the first error. A second post with the same id and different arguments returns `INVALID_FUNCTION_CALL` (`functionCallId was already used`).
 - Omitting `catalogId` is also `INVALID_FUNCTION_CALL`. The recipes above send it.
 - A host function that returns `value` needs a new showcase bean and a catalog entry whose callers include the agent. That change is outside this skill. Do not add it to make `call-returns-value` pass.
