@@ -18,6 +18,11 @@ Accept: text/event-stream
 X-A2UI-Request-Id: <optional-client-request-id>
 ```
 
+When Spring Security is on the classpath, host code that the stream runs —
+including host tools and compose-planner work — sees the same
+`SecurityContextHolder` authentication as the request thread. See
+[Identity in host tools](guides/agent-starter.md#identity-in-host-tools).
+
 **Request:**
 ```json
 {

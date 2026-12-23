@@ -22,6 +22,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.DynamicA2UiPromptPro
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.ExampleContributor;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.prompt.TemplateModePromptProvider;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutor;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRequestContextPropagator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.DynamicGenerationAdapter;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.GenerationModeAdapter;
@@ -79,6 +80,12 @@ public class A2UiWebAutoConfiguration {
                 converters.addFirst(converter);
             }
         };
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public A2UiRequestContextPropagator a2UiRequestContextPropagator() {
+        return A2UiRequestContextPropagator.noop();
     }
 
     @Bean
@@ -242,8 +249,13 @@ public class A2UiWebAutoConfiguration {
 
         @Bean(destroyMethod = "close")
         @ConditionalOnMissingBean
-        public A2UiComposeExecutor a2UiComposeExecutor(A2UiWebProperties properties) {
-            return new A2UiComposeExecutor(properties.getRuntime().getComposeParallelism());
+        public A2UiComposeExecutor a2UiComposeExecutor(
+                A2UiWebProperties properties,
+                A2UiRequestContextPropagator requestContext) {
+            A2UiComposeExecutor executor =
+                    new A2UiComposeExecutor(properties.getRuntime().getComposeParallelism());
+            executor.setRequestContextPropagator(requestContext);
+            return executor;
         }
 
         @Bean
@@ -308,13 +320,15 @@ public class A2UiWebAutoConfiguration {
             ObjectProvider<Advisor> advisors,
             Environment environment,
             A2UiWebProperties properties,
-            GenerationModeAdapter generationAdapter) {
+            GenerationModeAdapter generationAdapter,
+            A2UiRequestContextPropagator requestContext) {
         return new SpringAiSurfaceRuntime(
                 chatClientBuilder,
                 resolveAdvisors(advisors),
                 environment,
                 properties,
-                generationAdapter);
+                generationAdapter,
+                requestContext);
     }
 
     private static List<Advisor> resolveAdvisors(ObjectProvider<Advisor> advisors) {
@@ -418,7 +432,8 @@ public class A2UiWebAutoConfiguration {
             A2UiRuntimeMetrics runtimeMetrics,
             A2UiWireObjectMapper wireObjectMapper,
             A2UiRequestCatalogNegotiator catalogNegotiator,
-            A2UiRendererCallGuard rendererCallGuard) {
+            A2UiRendererCallGuard rendererCallGuard,
+            A2UiRequestContextPropagator requestContext) {
         return new A2UiStreamController(
                 surfaceService,
                 requestCorrelationService,
@@ -426,7 +441,8 @@ public class A2UiWebAutoConfiguration {
                 runtimeMetrics,
                 wireObjectMapper,
                 catalogNegotiator,
-                rendererCallGuard);
+                rendererCallGuard,
+                requestContext);
     }
 
     @Bean

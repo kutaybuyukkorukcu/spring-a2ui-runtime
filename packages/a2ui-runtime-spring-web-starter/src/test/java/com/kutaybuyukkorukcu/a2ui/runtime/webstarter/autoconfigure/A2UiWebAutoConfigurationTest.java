@@ -18,8 +18,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
-import static com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiComposeExecutorTest.composeThreads;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class A2UiWebAutoConfigurationTest {
@@ -73,12 +73,16 @@ class A2UiWebAutoConfigurationTest {
 
     @Test
     void composeExecutorShutsDownWithTheContext() {
+        // Other cached @SpringBootTest contexts may still own live a2ui-compose threads.
+        // This check is about the executor this context created.
+        AtomicReference<A2UiComposeExecutor> closed = new AtomicReference<>();
         contextRunner
                 .withPropertyValues(
                         "a2ui.web.runtime.generation-mode=dynamic",
                         "a2ui.web.runtime.compose-parallelism=3")
                 .run(context -> {
                     A2UiComposeExecutor executor = context.getBean(A2UiComposeExecutor.class);
+                    closed.set(executor);
                     assertThat(executor.parallelism()).isEqualTo(3);
                     CountDownLatch started = new CountDownLatch(1);
                     executor.execute(() -> {
@@ -90,9 +94,9 @@ class A2UiWebAutoConfigurationTest {
                         }
                     });
                     assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-                    assertThat(composeThreads()).isNotEmpty();
+                    assertThat(executor.liveThreads()).isNotEmpty();
                 });
-        assertThat(composeThreads()).isEmpty();
+        assertThat(closed.get().liveThreads()).isEmpty();
     }
 
     private static ChatClient.Builder chatClientBuilder() {

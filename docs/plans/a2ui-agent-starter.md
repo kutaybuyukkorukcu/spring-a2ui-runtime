@@ -12,6 +12,7 @@
 - Fail-fast SSE `event: error` in the existing shape. Lifecycle `toolProgress` when `a2ui.web.stream.lifecycle-events` is on.
 - Opt-in: add the module. `a2ui.agent.enabled=false` turns the hop off. Apps that omit the module are unchanged.
 - Behavior tests with a stubbed `ChatModel` (no provider key). Core poms and ArchUnit prove no dependency on this module.
+- When Spring Security is on the classpath, the signed-in request context is visible to host `@Tool` methods and compose-planner host code; a later unauthenticated request does not see the previous principal. Spring Security stays optional.
 
 ## Out
 
@@ -30,5 +31,5 @@
 ## Done when
 
 - `mvn verify -B -ntp` is green.
-- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts.
+- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts; signed-in SecurityContext reaches host tools and the planner pool without leaking to the next request, including when lifecycle events are on.
 - ADR 008, guide, BACKLOG, and platform pointers match the code.

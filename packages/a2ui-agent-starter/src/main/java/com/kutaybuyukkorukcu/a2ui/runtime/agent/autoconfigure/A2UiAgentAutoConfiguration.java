@@ -6,6 +6,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime.A2UiFactsHop;
 import com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime.A2UiHostToolCatalog;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.autoconfigure.A2UiWebAutoConfiguration;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebProperties;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRequestContextPropagator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -43,7 +44,8 @@ public class A2UiAgentAutoConfiguration {
     public A2UiSurfaceRuntime a2UiAgentFactsSurfaceRuntime(
             @Qualifier("a2UiSurfaceRuntime") A2UiSurfaceRuntime composeRuntime,
             A2UiFactsHop factsHop,
-            A2UiWebProperties webProperties) {
-        return new A2UiAgentFactsSurfaceRuntime(composeRuntime, factsHop, webProperties);
+            A2UiWebProperties webProperties,
+            A2UiRequestContextPropagator requestContext) {
+        return new A2UiAgentFactsSurfaceRuntime(composeRuntime, factsHop, webProperties, requestContext);
     }
 }

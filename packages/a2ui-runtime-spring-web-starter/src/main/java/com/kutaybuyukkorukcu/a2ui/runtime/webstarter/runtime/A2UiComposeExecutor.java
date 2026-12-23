@@ -24,6 +24,13 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
 
     private final ThreadPoolExecutor pool;
     private final Set<Thread> threads = ConcurrentHashMap.newKeySet();
+    private volatile A2UiRequestContextPropagator requestContext = A2UiRequestContextPropagator.noop();
+
+    public void setRequestContextPropagator(A2UiRequestContextPropagator requestContext) {
+        this.requestContext = requestContext == null
+                ? A2UiRequestContextPropagator.noop()
+                : requestContext;
+    }
 
     public static A2UiComposeExecutor inline() {
         return new A2UiComposeExecutor(null);
@@ -66,11 +73,12 @@ public final class A2UiComposeExecutor implements Executor, AutoCloseable {
 
     @Override
     public void execute(Runnable command) {
+        Runnable decorated = requestContext.decorate(command);
         if (pool == null) {
-            command.run();
+            decorated.run();
             return;
         }
-        pool.execute(command);
+        pool.execute(decorated);
     }
 
     public int parallelism() {
