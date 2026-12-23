@@ -126,7 +126,6 @@ public final class A2UiFactsHop {
         return null;
     }
 
-    @SuppressWarnings("deprecation")
     static A2UiSurfaceRequest withInstructions(A2UiSurfaceRequest request, String facts) {
         A2UiSurfaceRequest.Context existing = request.context();
         String instructions = facts;
@@ -137,11 +136,7 @@ public final class A2UiFactsHop {
                 existing == null ? null : existing.intent(),
                 existing == null ? null : existing.preferredComponents(),
                 instructions);
-        return new A2UiSurfaceRequest(
-                request.content(),
-                context,
-                request.a2uiClientCapabilities(),
-                request.metadata());
+        return request.withContext(context);
     }
 
     private static final class BoundedProgressToolCallback implements ToolCallback {

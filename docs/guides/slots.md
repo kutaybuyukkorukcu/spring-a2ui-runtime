@@ -57,6 +57,8 @@ inline fields overlay them. `slot.id` must match `slotId` when both ids are set.
 
 Requests that omit both fields behave as they do today.
 
+When the optional agent-starter facts hop appends tool results to `context.instructions`, the resolved slot stays on the request. Compose still sees the subset.
+
 ## What the runtime does
 
 1. Restricts the planner digest to `allowedComponents`.

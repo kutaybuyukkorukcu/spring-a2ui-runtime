@@ -50,6 +50,10 @@ public record A2UiSurfaceRequest(
         return new A2UiSurfaceRequest(content, context, a2uiClientCapabilities, metadata, slotId, resolved);
     }
 
+    public A2UiSurfaceRequest withContext(Context context) {
+        return new A2UiSurfaceRequest(content, context, a2uiClientCapabilities, metadata, slotId, slot);
+    }
+
     public record Context(
             @JsonProperty("intent") String intent,
             @JsonProperty("preferredComponents") List<String> preferredComponents,

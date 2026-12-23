@@ -44,6 +44,7 @@ The host still owns placement and rendering. Envelope names, HTTP routes, and ge
 - Template **slot values** (`title`, `body`) stay a different word from a page **slot**.
 - Host `assemble` is unchanged unless a later change passes a slot into that Java API.
 - Shape and `templateId` are prompt hints. The runtime does not measure pixels and does not switch a dynamic request onto assemble.
+- A later rewrite of request context, including the optional facts hop, keeps `slotId` and the resolved slot. `A2UiSurfaceRequest.withContext` copies those fields.
 
 ## Rule trace
 
@@ -54,6 +55,7 @@ The host still owns placement and rendering. Envelope names, HTTP routes, and ge
 | Slot data binds into `updateDataModel`. | `A2UiSlotStreamIntegrationTest.slotDataBindsIntoTheSurfaceDataModel` |
 | `slotId` loads a registered declaration. | `A2UiSlotStreamIntegrationTest.slotIdLoadsTheRegisteredDeclarationAndBindsItsData` |
 | Every `A2UiSurfaceService` constructor resolves the slot before the runtime. A missing resolver cannot be stored. | `A2UiSurfaceServiceTest.legacyConstructorRejectsUnknownSlotIdBeforeTheRuntime` |
+| The facts hop keeps `slotId` and the resolved slot when it rewrites context. | `A2UiFactsHopTest.factsHopKeepsTheResolvedSlot` |
 
 ## References
 
