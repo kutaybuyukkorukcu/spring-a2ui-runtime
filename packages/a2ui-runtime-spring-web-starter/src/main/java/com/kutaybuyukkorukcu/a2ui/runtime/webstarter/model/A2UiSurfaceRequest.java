@@ -12,19 +12,34 @@ public record A2UiSurfaceRequest(
         @JsonProperty("content") String content,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @JsonProperty("context") Context context,
+        /**
+         * Deprecated v0.9.1 fallback. Prefer sibling {@code metadata.a2uiRendererCapabilities}.
+         */
+        @Deprecated
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @JsonProperty("a2uiClientCapabilities") ClientCapabilities a2uiClientCapabilities,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @JsonProperty("metadata") Map<String, Object> metadata,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @JsonProperty("slotId") String slotId,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @JsonProperty("slot") A2UiSlotDeclaration slot
 ) {
     public A2UiSurfaceRequest(String content, Context context, ClientCapabilities a2uiClientCapabilities) {
-        this(content, context, a2uiClientCapabilities, null, null);
+        this(content, context, a2uiClientCapabilities, null, null, null);
+    }
+
+    public A2UiSurfaceRequest(
+            String content,
+            Context context,
+            ClientCapabilities a2uiClientCapabilities,
+            String slotId,
+            A2UiSlotDeclaration slot) {
+        this(content, context, a2uiClientCapabilities, null, slotId, slot);
     }
 
     public A2UiSurfaceRequest withSlot(A2UiSlotDeclaration resolved) {
-        return new A2UiSurfaceRequest(content, context, a2uiClientCapabilities, slotId, resolved);
+        return new A2UiSurfaceRequest(content, context, a2uiClientCapabilities, metadata, slotId, resolved);
     }
 
     public record Context(

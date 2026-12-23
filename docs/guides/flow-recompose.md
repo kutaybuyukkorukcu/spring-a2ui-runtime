@@ -39,10 +39,14 @@ checkpointer, or in-memory demo map) — not in spring-a2ui.
     "intent": "support_intake",
     "instructions": "Already collected: accountId=A-1042, severity=high. Ask only for reproduction steps. Do not re-ask account or severity."
   },
-  "a2uiClientCapabilities": {
-    "supportedCatalogIds": [
-      "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json"
-    ]
+  "metadata": {
+    "a2uiRendererCapabilities": {
+      "1.0": {
+        "supportedCatalogIds": [
+          "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+        ]
+      }
+    }
   }
 }
 ```
