@@ -18,9 +18,10 @@ Accept: text/event-stream
 X-A2UI-Request-Id: <optional-client-request-id>
 ```
 
-When Spring Security is on the classpath, host code that the stream runs —
-including host tools and compose-planner work — sees the same
-`SecurityContextHolder` authentication as the request thread. See
+When Spring Security is on the classpath, facts-hop host tools, compose, and
+compose-planner host code see the same `SecurityContextHolder` authentication
+as the request thread. Planner streaming callbacks and host advisors run on
+the model client's threads and do not receive that copy. See
 [Identity in host tools](guides/agent-starter.md#identity-in-host-tools).
 
 **Request:**

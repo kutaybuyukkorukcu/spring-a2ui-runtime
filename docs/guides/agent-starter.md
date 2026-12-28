@@ -70,8 +70,9 @@ class AccountTools {
 
 When Spring Security is on the classpath, `POST /a2ui/surface/stream` copies
 that request's `SecurityContext` onto the facts-hop thread and the compose
-planner pool, then restores the worker thread afterwards. A later request
-cannot see the previous user. Apps that omit Spring Security are unchanged.
+planner pool, then restores the worker thread afterwards. Lifecycle streams
+keep that copy after the facts hop returns. A later request cannot see the
+previous user. Apps that omit Spring Security are unchanged.
 `POST /a2ui/actions` stays on the request thread.
 
 ## Properties

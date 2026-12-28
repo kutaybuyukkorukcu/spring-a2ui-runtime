@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code Flux} finishes unless the test waits with {@code asyncDispatch}.
  */
 class TestSourceGuardrailTest {
+
+    private static final Pattern TEST_METHOD = Pattern.compile(
+            "(?m)^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s*)*@Test\\b");
 
     @Test
     void testsMustNotScanAllJvmThreads() throws IOException {
@@ -42,19 +47,46 @@ class TestSourceGuardrailTest {
                 continue;
             }
             String source = Files.readString(file);
-            if (usesMockMvcSse(source) && !source.contains("asyncDispatch")) {
-                offenders.add(repoRoot().relativize(file).toString());
+            if (!source.contains("MockMvc")) {
+                continue;
+            }
+            for (String method : testMethods(source)) {
+                if (readsMockMvcSseBody(method) && !method.contains("asyncDispatch")) {
+                    offenders.add(repoRoot().relativize(file) + " :: " + methodName(method));
+                }
             }
         }
         assertThat(offenders)
-                .as("SSE MockMvc tests must call asyncDispatch so the body includes every event")
+                .as("each SSE MockMvc test must call asyncDispatch so the body includes every event")
                 .isEmpty();
     }
 
-    private static boolean usesMockMvcSse(String source) {
-        return source.contains("MockMvc")
-                && source.contains("TEXT_EVENT_STREAM")
-                && source.contains("mockMvc.perform");
+    private static boolean readsMockMvcSseBody(String method) {
+        boolean performs = method.contains(".perform(");
+        boolean sse = method.contains("TEXT_EVENT_STREAM") || method.contains("/a2ui/surface/stream");
+        boolean readsBody = method.contains("getContentAsString")
+                || method.contains("content()")
+                || method.contains("andExpect(content");
+        return performs && sse && readsBody;
+    }
+
+    private static List<String> testMethods(String source) {
+        List<String> methods = new ArrayList<>();
+        Matcher matcher = TEST_METHOD.matcher(source);
+        List<Integer> starts = new ArrayList<>();
+        while (matcher.find()) {
+            starts.add(matcher.start());
+        }
+        for (int i = 0; i < starts.size(); i++) {
+            int end = i + 1 < starts.size() ? starts.get(i + 1) : source.length();
+            methods.add(source.substring(starts.get(i), end));
+        }
+        return methods;
+    }
+
+    private static String methodName(String method) {
+        Matcher matcher = Pattern.compile("void\\s+(\\w+)\\s*\\(").matcher(method);
+        return matcher.find() ? matcher.group(1) : "unknown";
     }
 
     private static List<Path> testSources() throws IOException {
