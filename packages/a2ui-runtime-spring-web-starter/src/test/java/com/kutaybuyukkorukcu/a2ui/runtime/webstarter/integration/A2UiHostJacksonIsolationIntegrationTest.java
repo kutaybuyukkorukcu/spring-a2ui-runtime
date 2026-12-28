@@ -69,7 +69,7 @@ class A2UiHostJacksonIsolationIntegrationTest {
         when(surfaceRuntime.stream(any(), anyString(), anyString()))
                 .thenReturn(Flux.just(new A2UiRuntimeEvent.RunStarted("run-1", "req-1")));
 
-        mockMvc.perform(
+        org.springframework.test.web.servlet.MvcResult started = mockMvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                         "/a2ui/surface/stream")
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -78,6 +78,9 @@ class A2UiHostJacksonIsolationIntegrationTest {
                                         """
                                                 {"content":"hello","futureClientField":true}
                                                 """))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.request().asyncStarted())
+                .andReturn();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(started))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
 
         mockMvc.perform(

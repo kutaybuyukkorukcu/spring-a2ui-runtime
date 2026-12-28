@@ -43,6 +43,10 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 - Core catalog validation migrates to **json-schema-validator 3.x** (`A2UiNetworkntSchemas` bridges Jackson 2 trees to tools.jackson for schema evaluation).
 - Web starter exposes qualified **`A2UiWireObjectMapper`** for SSE and dynamic assemble; stream returns `Flux<ServerSentEvent<String>>` with JSON string `data` lines.
 
+### Fixed
+
+- **Showcase SSE error assertion.** `RuntimeSurfaceE2ETest.shouldRejectSurfaceStreamWithMissingContent` waits for MockMvc async dispatch and asserts the lifecycle fail-fast sequence `runStarted`, `runError`, `error`, `done`. Reading the body before dispatch could see a partial stream.
+
 ### Removed
 
 - `VertexAiGeminiChatOptionsCustomizer` and optional `spring-ai-vertex-ai-gemini` dependency.
