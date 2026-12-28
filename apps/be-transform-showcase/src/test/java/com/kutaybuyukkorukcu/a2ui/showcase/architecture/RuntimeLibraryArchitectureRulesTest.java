@@ -49,6 +49,14 @@ class RuntimeLibraryArchitectureRulesTest {
             .because("core runtime artifacts stay a UI runtime and must not depend on "
                     + "a2ui-agent-starter; the facts hop is an optional companion module");
 
+    private static final ArchRule WEB_STARTER_SECURITY_TYPES_STAY_IN_SECURITY_PACKAGE = noClasses()
+            .that().resideInAPackage(RUNTIME_ROOT + ".webstarter..")
+            .and().resideOutsideOfPackage(RUNTIME_ROOT + ".webstarter.security..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework.security..")
+            .because("Spring Security stays optional; only "
+                    + RUNTIME_ROOT + ".webstarter.security may import it, and auto-configuration "
+                    + "loads that package only when SecurityContextHolder is present");
+
     private static final ArchRule AGENT_STARTER_SHOULD_NOT_DEPEND_ON_SHOWCASE = noClasses()
             .that().resideInAPackage(RUNTIME_ROOT + ".agent..")
             .should().dependOnClassesThat().resideInAPackage("com.kutaybuyukkorukcu.a2ui.showcase..")
@@ -77,5 +85,10 @@ class RuntimeLibraryArchitectureRulesTest {
     @Test
     void agentStarterShouldNotDependOnShowcase() {
         AGENT_STARTER_SHOULD_NOT_DEPEND_ON_SHOWCASE.check(RUNTIME_CLASSES);
+    }
+
+    @Test
+    void webStarterSecurityTypesStayInSecurityPackage() {
+        WEB_STARTER_SECURITY_TYPES_STAY_IN_SECURITY_PACKAGE.check(RUNTIME_CLASSES);
     }
 }

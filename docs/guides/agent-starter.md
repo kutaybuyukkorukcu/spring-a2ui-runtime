@@ -49,6 +49,31 @@ The hop asks the chat model to call those tools, then appends the tool results
 and the model's short summary to `context.instructions`. Compose already sends
 those instructions to the primary hop and the planner as context hints.
 
+## Identity in host tools
+
+Read the signed-in user from the request session or Spring Security context
+inside the tool. Do not take a customer id, user id, or other identity as a
+model-supplied tool argument.
+
+```java
+@Component
+class AccountTools {
+    @Tool(description = "Return the signed-in account summary")
+    String currentAccount() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        String user = authentication == null ? null : authentication.getName();
+        return accounts.summaryFor(user);
+    }
+}
+```
+
+When Spring Security is on the classpath, `POST /a2ui/surface/stream` copies
+that request's `SecurityContext` onto the facts-hop thread and the compose
+planner pool, then restores the worker thread afterwards. A later request
+cannot see the previous user. Apps that omit Spring Security are unchanged.
+`POST /a2ui/actions` stays on the request thread.
+
 ## Properties
 
 | Property | Default | Meaning |
