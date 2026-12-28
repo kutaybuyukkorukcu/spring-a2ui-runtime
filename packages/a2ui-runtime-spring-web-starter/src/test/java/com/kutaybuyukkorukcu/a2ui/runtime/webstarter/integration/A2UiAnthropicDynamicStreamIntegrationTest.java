@@ -27,7 +27,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 @SpringBootTest(
         classes = A2UiAnthropicDynamicStreamIntegrationTest.AnthropicHttpConfiguration.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureWebTestClient
+@AutoConfigureWebTestClient(timeout = "PT30S")
 @TestPropertySource(
         properties = {
             "a2ui.web.runtime.generation-mode=dynamic",
