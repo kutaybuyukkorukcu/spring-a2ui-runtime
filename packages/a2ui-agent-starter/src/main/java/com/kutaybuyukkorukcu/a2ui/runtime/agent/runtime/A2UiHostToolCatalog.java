@@ -80,10 +80,11 @@ public final class A2UiHostToolCatalog {
 
     private static Map<String, ToolCallback> discover(ApplicationContext applicationContext) {
         Map<String, ToolCallback> byName = new LinkedHashMap<>();
-        for (ToolCallback callback : applicationContext.getBeansOfType(ToolCallback.class).values()) {
+        for (ToolCallback callback : applicationContext.getBeansOfType(ToolCallback.class, false, false).values()) {
             put(byName, callback);
         }
-        for (ToolCallbackProvider provider : applicationContext.getBeansOfType(ToolCallbackProvider.class).values()) {
+        for (ToolCallbackProvider provider :
+                applicationContext.getBeansOfType(ToolCallbackProvider.class, false, false).values()) {
             ToolCallback[] callbacks = provider.getToolCallbacks();
             if (callbacks == null) {
                 continue;
@@ -92,7 +93,11 @@ public final class A2UiHostToolCatalog {
                 put(byName, callback);
             }
         }
-        for (Object bean : applicationContext.getBeansOfType(Object.class).values()) {
+        for (String beanName : applicationContext.getBeanDefinitionNames()) {
+            if (!applicationContext.isSingleton(beanName) || beanName.startsWith("scopedTarget.")) {
+                continue;
+            }
+            Object bean = applicationContext.getBean(beanName);
             if (bean instanceof ToolCallback || bean instanceof ToolCallbackProvider) {
                 continue;
             }

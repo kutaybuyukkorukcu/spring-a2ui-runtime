@@ -9,10 +9,11 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
-import org.springframework.ai.chat.model.ToolContext;
 
 /**
  * One ChatClient hop that may call host tools, then writes the gathered facts onto
@@ -22,15 +23,15 @@ public final class A2UiFactsHop {
 
     static final String FACTS_HEADER = "World facts:";
 
-    private final ChatClient.Builder chatClientBuilder;
+    private final ChatModel chatModel;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
 
     public A2UiFactsHop(
-            ChatClient.Builder chatClientBuilder,
+            ChatModel chatModel,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
-        this.chatClientBuilder = chatClientBuilder;
+        this.chatModel = chatModel;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
     }
@@ -53,7 +54,7 @@ public final class A2UiFactsHop {
         }
         String summary;
         try {
-            ChatClient client = chatClientBuilder.clone().build();
+            ChatClient client = ChatClient.builder(chatModel).build();
             summary = client.prompt()
                     .system("""
                             You gather world facts for a UI compose step.
