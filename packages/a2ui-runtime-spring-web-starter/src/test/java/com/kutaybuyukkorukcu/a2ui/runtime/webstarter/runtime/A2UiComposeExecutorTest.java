@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -124,12 +123,5 @@ public class A2UiComposeExecutorTest {
         } finally {
             executor.close();
         }
-    }
-
-    public static List<String> composeThreads() {
-        return Thread.getAllStackTraces().keySet().stream()
-                .filter(thread -> thread.isAlive() && thread.getName().startsWith(A2UiComposeExecutor.THREAD_PREFIX))
-                .map(Thread::getName)
-                .toList();
     }
 }

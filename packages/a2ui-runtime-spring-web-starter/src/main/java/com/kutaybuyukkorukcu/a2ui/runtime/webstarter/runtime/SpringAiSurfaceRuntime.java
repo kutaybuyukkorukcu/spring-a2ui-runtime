@@ -42,6 +42,7 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
     private final A2UiWebProperties properties;
     private final GenerationModeAdapter generationAdapter;
     private final boolean lifecycleEventsEnabled;
+    private final A2UiRequestContextPropagator requestContext;
 
     public SpringAiSurfaceRuntime(
             ChatClient.Builder chatClientBuilder,
@@ -49,12 +50,26 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
             Environment environment,
             A2UiWebProperties properties,
             GenerationModeAdapter generationAdapter) {
+        this(chatClientBuilder, advisors, environment, properties, generationAdapter,
+                A2UiRequestContextPropagator.noop());
+    }
+
+    public SpringAiSurfaceRuntime(
+            ChatClient.Builder chatClientBuilder,
+            List<Advisor> advisors,
+            Environment environment,
+            A2UiWebProperties properties,
+            GenerationModeAdapter generationAdapter,
+            A2UiRequestContextPropagator requestContext) {
         this.chatClientBuilder = chatClientBuilder;
         this.advisors = advisors == null ? List.of() : advisors;
         this.environment = environment;
         this.properties = properties;
         this.generationAdapter = Objects.requireNonNull(generationAdapter, "generationAdapter");
         this.lifecycleEventsEnabled = properties != null && properties.getStream().isLifecycleEvents();
+        this.requestContext = requestContext == null
+                ? A2UiRequestContextPropagator.noop()
+                : requestContext;
     }
 
     @Override
@@ -72,7 +87,8 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
         A2UiRuntimeEventCollector collector = new A2UiRuntimeEventCollector(requestId, lifecycleEventsEnabled);
         Inflight inflight = new Inflight();
         if (!lifecycleEventsEnabled) {
-            return Mono.fromCallable(() -> buffered(request, catalogId, collector, inflight))
+            return Mono.fromCallable(requestContext.decorate(
+                            () -> buffered(request, catalogId, collector, inflight)))
                     .subscribeOn(Schedulers.boundedElastic())
                     .doOnCancel(() -> inflight.cancel(collector))
                     .flatMapMany(Flux::fromIterable);
@@ -113,24 +129,28 @@ public class SpringAiSurfaceRuntime implements A2UiSurfaceRuntime {
         Sinks.Many<A2UiRuntimeEvent> sink = Sinks.many().unicast().onBackpressureBuffer();
         collector.sendLive(event -> emit(sink, event)); // surface + lifecycle when enabled
         AtomicReference<Disposable> task = new AtomicReference<>();
+        // Capture now: the facts hop restores the worker after stream() returns, and
+        // this live sink is subscribed later on a thread that no longer holds the user.
+        Object captured = requestContext.capture();
         return sink.asFlux()
                 .doOnSubscribe(subscription -> {
-                    Disposable scheduled = Schedulers.boundedElastic().schedule(() -> {
-                        inflight.begin();
-                        try {
-                            List<A2UiMessage> messages = compose(request, catalogId, collector);
-                            for (A2UiMessage message : messages) {
-                                emit(sink, new A2UiRuntimeEvent.Surface(message)); // post-generate only (e.g. data model)
-                            }
-                            complete(sink);
-                        } catch (RuntimeException ex) {
-                            if (!inflight.cancelRequested()) {
-                                emitError(sink, ex);
-                            }
-                        } finally {
-                            inflight.end();
-                        }
-                    });
+                    Disposable scheduled = Schedulers.boundedElastic().schedule(
+                            requestContext.decorate(captured, () -> {
+                                inflight.begin();
+                                try {
+                                    List<A2UiMessage> messages = compose(request, catalogId, collector);
+                                    for (A2UiMessage message : messages) {
+                                        emit(sink, new A2UiRuntimeEvent.Surface(message)); // post-generate only (e.g. data model)
+                                    }
+                                    complete(sink);
+                                } catch (RuntimeException ex) {
+                                    if (!inflight.cancelRequested()) {
+                                        emitError(sink, ex);
+                                    }
+                                } finally {
+                                    inflight.end();
+                                }
+                            }));
                     task.set(scheduled);
                 })
                 .doOnCancel(() -> {

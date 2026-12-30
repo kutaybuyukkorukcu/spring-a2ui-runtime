@@ -29,6 +29,7 @@ import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -405,15 +406,24 @@ class RuntimeSurfaceE2ETest {
                 null,
                 new A2UiSurfaceRequest.ClientCapabilities(List.of(DEFAULT_CATALOG_ID)));
 
-        mockMvc.perform(
+        MvcResult started = mockMvc.perform(
                         post(STREAM_PATH)
                                 .header(REQUEST_ID_HEADER, "req-e2e-missing-content")
                                 .accept(MediaType.TEXT_EVENT_STREAM)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        String body = mockMvc.perform(asyncDispatch(started))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("CONTENT_REQUIRED")))
-                .andExpect(content().string(containsString("event:error")));
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(sseEventNames(body))
+                .as("missing content must emit the lifecycle fail-fast sequence")
+                .containsExactly("runStarted", "runError", "error", "done");
+        assertThat(body).contains("CONTENT_REQUIRED");
     }
 
     @Test
@@ -452,6 +462,13 @@ class RuntimeSurfaceE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("a2ui.dynamic.validation.failed"))
                 .andExpect(jsonPath("$.measurements[0].value", greaterThanOrEqualTo(1.0)));
+    }
+
+    private static List<String> sseEventNames(String body) {
+        return body.lines()
+                .filter(line -> line.startsWith("event:"))
+                .map(line -> line.substring("event:".length()).trim())
+                .toList();
     }
 
     private String submitChangeAndExtractId() throws Exception {
