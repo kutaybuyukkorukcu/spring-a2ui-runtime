@@ -79,7 +79,7 @@ Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/
 
 ### `a2ui-agent-starter` (post-`4.0.0`)
 
-Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`. In flight on `cursor/a2ui-agent-starter-782e`: [plan](docs/plans/a2ui-agent-starter.md), [ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md).
+Turnkey wiring that runs host tools on a hop before the planner lives in a companion module, `a2ui-agent-starter`. It is not part of the `4.0.0` runtime artifacts. The planner in core stays one-shot `renderA2Ui`. Host tools reach the facts hop only when named in `a2ui.agent.tools` (default empty). In flight: [plan](docs/plans/a2ui-agent-starter.md), [ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md).
 
 ### Other explore / non-goals
 

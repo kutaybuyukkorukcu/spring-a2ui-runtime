@@ -20,6 +20,8 @@ Teams that already run an agent layer can put tool results on the stream request
 
 **Host tools only.** The hop registers Spring AI `@Tool` beans, `ToolCallback` beans, and `ToolCallbackProvider` beans. Compose tools (`generateA2Ui`, `renderA2Ui`, `selectTemplate`, `renderTemplate`) stay off this hop.
 
+**Allow-list.** `a2ui.agent.tools` names the host tools the facts hop may offer. The default is empty, so no host tool reaches the model until the host opts in. An unknown name fails startup and the error lists registered host tool names. When the hop is enabled and the list is empty, startup logs a warning.
+
 **Bounded rounds.** `a2ui.agent.max-tool-rounds` (default `4`) caps host-tool executions on that hop. Exceeding the cap fail-fasts.
 
 **Opt-in.** Adding the module enables the hop (`a2ui.agent.enabled` defaults to true). `a2ui.agent.enabled=false` leaves the compose runtime unwrapped. An app that does not add the module is unchanged.
@@ -30,7 +32,7 @@ Teams that already run an agent layer can put tool results on the stream request
 
 ## Consequences
 
-- Hosts without an agent layer add one dependency and keep their `@Tool` beans.
+- Hosts without an agent layer add one dependency, keep their `@Tool` beans, and name the tools the facts hop may call in `a2ui.agent.tools`.
 - Hosts that already gather facts keep using request `context` and omit this module.
 - Core planner semantics, wire envelopes, and catalog validation stay as on `4.0.0-SNAPSHOT`.
 - When Spring Security is on the classpath, the stream copies the request `SecurityContext` onto the facts-hop and compose threads. Host tools read identity from that context. Spring Security stays optional.
@@ -46,6 +48,9 @@ Teams that already run an agent layer can put tool results on the stream request
 | Rule | Test |
 |------|------|
 | Host tools run before the planner, and their results reach compose context. | `A2UiAgentFactsHopIntegrationTest.toolsRunBeforePlannerAndResultsReachComposeContext` |
+| With no `a2ui.agent.tools` list, the facts hop exposes no host tools. | `A2UiAgentDefaultNoToolsIntegrationTest.defaultAllowListExposesNoHostTools` |
+| Only names in `a2ui.agent.tools` reach the facts-hop model request. | `A2UiAgentToolAllowListIntegrationTest.onlyAllowListedToolsReachTheFactsHopModelRequest` |
+| An unknown `a2ui.agent.tools` name fails startup and lists available host tools. | `A2UiAgentUnknownToolStartupTest.unknownAllowListNameFailsStartupAndListsAvailableTools` |
 | `a2ui.agent.enabled=false` leaves compose unwrapped and does not call host tools. | `A2UiAgentDisabledIntegrationTest.disabledModuleLeavesComposeUnchanged` |
 | A host-tool failure fail-fasts with `TRANSFORM_FAILED` and does not compose. | `A2UiAgentToolFailureIntegrationTest.toolFailureFailFastWithoutCompose` |
 | Exceeding `a2ui.agent.max-tool-rounds` fail-fasts and does not compose. | `A2UiAgentMaxToolRoundsIntegrationTest.exceedingMaxToolRoundsFailFastWithoutCompose` |

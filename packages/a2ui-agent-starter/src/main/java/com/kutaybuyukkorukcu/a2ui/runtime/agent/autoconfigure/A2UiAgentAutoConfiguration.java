@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -27,8 +28,14 @@ import org.springframework.context.annotation.Primary;
 public class A2UiAgentAutoConfiguration {
 
     @Bean
-    public A2UiHostToolCatalog a2UiHostToolCatalog(ApplicationContext applicationContext) {
-        return new A2UiHostToolCatalog(applicationContext);
+    public A2UiHostToolCatalog a2UiHostToolCatalog(
+            ApplicationContext applicationContext, A2UiAgentProperties properties) {
+        return new A2UiHostToolCatalog(applicationContext, properties.getTools());
+    }
+
+    @Bean
+    public SmartInitializingSingleton a2UiHostToolCatalogInitializer(A2UiHostToolCatalog toolCatalog) {
+        return toolCatalog::initialize;
     }
 
     @Bean

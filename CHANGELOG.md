@@ -15,6 +15,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Host migration (breaking)
 
+- **`a2ui-agent-starter` host tools are opt-in.** `a2ui.agent.tools` lists the tool names the facts hop may offer. The default is empty, so a host that adds the module and registers `@Tool` beans no longer exposes those tools until it names them. Unknown names fail startup. This module is still `4.0.0-SNAPSHOT`.
 - **Java 21** required (unchanged from 3.1.x).
 - **Spring Boot 4.2** and **Spring AI 2.1** on the classpath; replace Boot 3 test starters (`@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.*`, WebTestClient → `webtestclient`, `TestRestTemplate` → `resttestclient`).
 - **`ChatOptions.copy()`** removed upstream — policy code uses **`mutate()`**; hosts that wrap options the same way must follow Spring AI 2.1.
@@ -27,7 +28,7 @@ Major line on **Spring Boot 4.2.0** and **Spring AI 2.1.0** (Java 21). A2UI v1.0
 
 ### Added
 
-- **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)).
+- **`a2ui-agent-starter`** — optional companion module. One host-tool facts hop before compose; results land on request `context.instructions`. Core artifacts stay a UI runtime ([ADR 008](docs/adr/008-agent-starter-facts-hop.md), [guide](docs/guides/agent-starter.md)). Host tools reach the model only when named in `a2ui.agent.tools`.
 - **Stream SecurityContext propagation** — when Spring Security is on the classpath, `POST /a2ui/surface/stream` copies the request `SecurityContext` onto facts-hop, compose, and planner-pool threads, then restores the worker afterwards. That includes lifecycle compose, which starts after the facts hop returns. Host tools read the signed-in user from `SecurityContextHolder`, not from a model-supplied argument. Spring Security stays optional.
 - **v1.0 renderer capabilities on stream.** `POST /a2ui/surface/stream` accepts optional sibling `metadata.a2uiRendererCapabilities` keyed by protocol version (`"1.0"` → `supportedCatalogIds`, optional `inlineCatalogs`). When both that key and top-level `a2uiClientCapabilities` are present, the v1.0 metadata entry wins. Malformed `metadata` or `a2uiRendererCapabilities` is SSE `INVALID_CLIENT_EVENT`.
 - **HTTP data-model sync.** `POST /a2ui/actions` accepts optional sibling `metadata`. When `metadata.a2uiRendererDataModel` is present and valid, `A2UiActionHandler.handle(action, requestId, rendererDataModel)` receives it. Requests without metadata are unchanged. Malformed metadata is HTTP 400 `INVALID_CLIENT_EVENT`. The renderer data model is not host authority.

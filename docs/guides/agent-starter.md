@@ -26,14 +26,22 @@ annotation. Apps that omit this dependency keep today's compose path.
 
 ## Register host tools
 
-Any of these is enough:
+Register the tool as one of:
 
 - a Spring bean with `@Tool` methods
 - a `ToolCallback` bean
 - a `ToolCallbackProvider` bean
 
+Then name it in `a2ui.agent.tools`. Registration alone does not expose the tool.
+
 Compose tools owned by the runtime (`generateA2Ui`, `renderA2Ui`,
 `selectTemplate`, `renderTemplate`) are not offered on the facts hop.
+
+The facts hop offers a host tool only when `a2ui.agent.tools` names it.
+The default list is empty, so no host tool reaches the model until the host
+opts in. An unknown name fails startup and the error lists the host tools
+that are registered. When `a2ui.agent.enabled=true` and the list is empty,
+startup logs a warning.
 
 ```java
 @Component
@@ -81,12 +89,15 @@ previous user. Apps that omit Spring Security are unchanged.
 | -------- | ------- | ------- |
 | `a2ui.agent.enabled` | `true` | Wrap compose with the facts hop. `false` leaves compose unwrapped. |
 | `a2ui.agent.max-tool-rounds` | `4` | Maximum host-tool executions on the facts hop for one stream request. |
+| `a2ui.agent.tools` | empty | Host tool names the facts hop may offer. Empty exposes none. Unknown names fail startup. |
 
 ```yaml
 a2ui:
   agent:
     enabled: true
     max-tool-rounds: 4
+    tools:
+      - lookupStock
 ```
 
 ## Fail-fast and lifecycle

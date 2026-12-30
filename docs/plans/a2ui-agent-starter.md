@@ -11,6 +11,7 @@
 - Bounded tool rounds. Facts append to request `context.instructions` and travel the existing compose path.
 - Fail-fast SSE `event: error` in the existing shape. Lifecycle `toolProgress` when `a2ui.web.stream.lifecycle-events` is on.
 - Opt-in: add the module. `a2ui.agent.enabled=false` turns the hop off. Apps that omit the module are unchanged.
+- Host tools reach the model only when named in `a2ui.agent.tools`. The default list is empty. Unknown names fail startup.
 - Behavior tests with a stubbed `ChatModel` (no provider key). Core poms and ArchUnit prove no dependency on this module.
 - When Spring Security is on the classpath, the signed-in request context is visible to host `@Tool` methods and compose-planner host code; a later unauthenticated request does not see the previous principal. Spring Security stays optional.
 
@@ -31,5 +32,5 @@
 ## Done when
 
 - `mvn verify -B -ntp` is green.
-- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts; signed-in SecurityContext reaches host tools and the planner pool without leaking to the next request, including when lifecycle events are on.
+- Tests prove: tools run before the planner and results reach compose context; module absent keeps identical compose; tool failure fail-fasts; signed-in SecurityContext reaches host tools and the planner pool without leaking to the next request, including when lifecycle events are on; default `a2ui.agent.tools` exposes no host tools; only allow-listed names reach the facts-hop model request; an unknown name fails startup.
 - ADR 008, guide, BACKLOG, and platform pointers match the code.
