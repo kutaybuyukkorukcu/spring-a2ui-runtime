@@ -1,6 +1,6 @@
 # Backlog
 
-Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** ✅ ([ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0` release** → **Later**.
+Execution order on the A2UI **v1.0** line: **`3.0.0`** ✅ (wire cutover) → **verification framework** ✅ → **parallel two-hop compose** ✅ → **shipped-example guardrails** ✅ → **Boot 4.2 and Spring AI 2.1** ✅ → **prompt-first generation** ✅ ([ADR 006](docs/adr/006-prompt-first-generation.md)) → **progressive rendering** ✅ ([ADR 007](docs/adr/007-progressive-rendering.md)) → **`4.0.0`** (delivery measurement · LLM output evals · release) → **Later**.
 
 ADRs: [001](docs/adr/001-streaming-surface-generation.md) · [002](docs/adr/002-in-product-surfaces.md) · [003](docs/adr/003-catalog-scoped-fail-fast.md) · [004](docs/adr/004-action-and-function-identity.md) · [005](docs/adr/005-verification-framework.md) · [006](docs/adr/006-prompt-first-generation.md) · [007](docs/adr/007-progressive-rendering.md) · [008](docs/adr/008-agent-starter-facts-hop.md) · [009](docs/adr/009-no-runtime-slot-layer.md)
 
@@ -62,6 +62,14 @@ Explicit chat providers on this line: **OpenAI**, **Anthropic**, and **Google Ge
 | HTTP data-model sync | **`4.0.0-SNAPSHOT`** | Optional `metadata.a2uiRendererDataModel` on `POST /a2ui/actions`. [ADR 004](docs/adr/004-action-and-function-identity.md), [REST API](docs/rest-api.md). |
 
 Sample apps: [`apps/be-transform-showcase`](apps/be-transform-showcase), [`apps/fe-a2ui-demo`](apps/fe-a2ui-demo) (`@a2ui/react` 0.16.1). Not in `mvn verify`.
+
+---
+
+## `4.0.0` milestone
+
+- **Delivery measurement (agent-driven PRs)** — Small per-PR log ([`docs/delivery-log.md`](docs/delivery-log.md) or a table in this section): one-shot land, fix-round count, rough compute cost. Vendor-neutral read on whether [ADR 005](docs/adr/005-verification-framework.md) merge gate and test guardrails cut rework — measures how any phased plan runs, not a budget line.
+- **LLM output evals** — Golden prompts with expected UI; run OpenAI, Anthropic, and Google GenAI; grade catalog validity and validation-retry rate. Evidence for whether revisiting [ADR 006](docs/adr/006-prompt-first-generation.md) prompt-first (no per-provider `tool_choice`) pays off — forcing removal is our ADR 006 design choice, not an A2UI spec rule. The CI stored-response corpus is OpenAI-only today ([ADR 005](docs/adr/005-verification-framework.md#verification-gates-merges-evaluation-does-not)). Optional extension: re-run when a provider changes its default model.
+  - **Held-out golden cases** — When the `4.0.0` eval is built, keep 3–5 golden cases aside that are never used while tuning prompts or catalog descriptions; check them before each release so the runtime is not overfit to its own eval cases.
 
 ---
 
