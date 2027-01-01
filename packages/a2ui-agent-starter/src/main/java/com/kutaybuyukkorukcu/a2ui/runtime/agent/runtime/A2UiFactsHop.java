@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.DefaultChatClient;
 import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
@@ -29,7 +30,6 @@ import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
-import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -258,9 +258,11 @@ public final class A2UiFactsHop {
                     != staticField(DefaultToolCallingManager.class, "DEFAULT_OBSERVATION_CONVENTION")) {
                 return false;
             }
+            ObservationRegistry managerRegistry =
+                    (ObservationRegistry) fieldFrom(manager, DefaultToolCallingManager.class, "observationRegistry");
             ObservationRegistry clientRegistry =
                     (ObservationRegistry) fieldFrom(spec, spec.getClass(), "observationRegistry");
-            if (fieldFrom(manager, DefaultToolCallingManager.class, "observationRegistry") != clientRegistry) {
+            if (managerRegistry != clientRegistry && managerRegistry != ObservationRegistry.NOOP) {
                 return false;
             }
             return defaultLimits(fieldFrom(manager, DefaultToolCallingManager.class, "toolCallLimits"));

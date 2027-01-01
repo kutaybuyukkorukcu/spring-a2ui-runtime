@@ -70,6 +70,21 @@ class A2UiAgentHostBoundToolCallingIntegrationTest {
         assertThat(hopCalls(ChargeCardUnknownNamePolicyApp.class, "chargeCard")).isEqualTo(1);
     }
 
+    @Test
+    void advisorOrderOnlyBuilderKeepsConfirmationWhenARegistryBeanExists() {
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(AdvisorOrderRegistryApp.class)
+                .web(WebApplicationType.SERVLET)
+                .properties(
+                        "a2ui.agent.tools=chargeCard",
+                        "spring.ai.tools.confirmation.tools=chargeCard",
+                        "server.port=0")
+                .run()) {
+            context.getBean(A2UiFactsHop.class)
+                    .enrich(new A2UiSurfaceRequest("run chargeCard", null, null), "r", false, null);
+            assertThat(context.getBean(ChargeCardCalls.class).calls()).isZero();
+        }
+    }
+
     private static int hopCalls(Class<?> app) {
         return hopCalls(app, "lookupStock");
     }
@@ -151,6 +166,21 @@ class A2UiAgentHostBoundToolCallingIntegrationTest {
                     null,
                     null,
                     ToolCallingAdvisor.builder().toolExecutionEligibilityChecker(response -> false));
+        }
+    }
+
+    @Configuration
+    @EnableAutoConfiguration
+    static class AdvisorOrderRegistryApp extends ChargeCardApp {
+
+        @Bean
+        ObservationRegistry observationRegistry() {
+            return ObservationRegistry.create();
+        }
+
+        @Bean
+        ToolCallingAdvisor.Builder<?> toolCallingAdvisorBuilder() {
+            return ToolCallingAdvisor.builder().advisorOrder(500);
         }
     }
 
