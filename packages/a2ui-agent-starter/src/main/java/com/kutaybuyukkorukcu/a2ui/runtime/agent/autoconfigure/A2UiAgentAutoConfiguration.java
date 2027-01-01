@@ -54,8 +54,8 @@ public class A2UiAgentAutoConfiguration {
                 chatClientBuilder,
                 toolCatalog,
                 properties.getMaxToolRounds(),
-                toolCallingManager.getIfUnique(),
-                toolExecutionEligibilityChecker.getIfUnique());
+                toolCallingManager,
+                toolExecutionEligibilityChecker);
     }
 
     @Bean

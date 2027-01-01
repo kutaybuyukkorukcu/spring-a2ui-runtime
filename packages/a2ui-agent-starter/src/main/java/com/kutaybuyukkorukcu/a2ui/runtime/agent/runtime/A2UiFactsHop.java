@@ -18,13 +18,17 @@ import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.api.ToolAdvisor;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallConfirmationPolicy;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
+import org.springframework.ai.tool.resolution.ToolCallbackResolver;
+import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * One ChatClient hop that may call host tools, then writes the gathered facts onto
@@ -39,12 +43,14 @@ public final class A2UiFactsHop {
     private final int maxToolRounds;
     private final ToolCallingManager uniqueToolCallingManager;
     private final ToolExecutionEligibilityChecker uniqueEligibilityChecker;
+    private final ObjectProvider<ToolCallingManager> toolCallingManagers;
+    private final ObjectProvider<ToolExecutionEligibilityChecker> eligibilityCheckers;
 
     public A2UiFactsHop(
             ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
-        this(chatClientBuilder, toolCatalog, maxToolRounds, null, null);
+        this(chatClientBuilder, toolCatalog, maxToolRounds, (ToolCallingManager) null, null);
     }
 
     public A2UiFactsHop(
@@ -58,6 +64,23 @@ public final class A2UiFactsHop {
         this.maxToolRounds = Math.max(1, maxToolRounds);
         this.uniqueToolCallingManager = uniqueToolCallingManager;
         this.uniqueEligibilityChecker = uniqueEligibilityChecker;
+        this.toolCallingManagers = null;
+        this.eligibilityCheckers = null;
+    }
+
+    public A2UiFactsHop(
+            ChatClient.Builder chatClientBuilder,
+            A2UiHostToolCatalog toolCatalog,
+            int maxToolRounds,
+            ObjectProvider<ToolCallingManager> toolCallingManagers,
+            ObjectProvider<ToolExecutionEligibilityChecker> eligibilityCheckers) {
+        this.chatClientBuilder = chatClientBuilder;
+        this.toolCatalog = toolCatalog;
+        this.maxToolRounds = Math.max(1, maxToolRounds);
+        this.uniqueToolCallingManager = null;
+        this.uniqueEligibilityChecker = null;
+        this.toolCallingManagers = toolCallingManagers;
+        this.eligibilityCheckers = eligibilityCheckers;
     }
 
     public A2UiSurfaceRequest enrich(
@@ -83,7 +106,7 @@ public final class A2UiFactsHop {
             ChatClient client = chatClientBuilder.clone().build();
             ChatClient.ChatClientRequestSpec prompt = client.prompt();
             bindAllowListedTools(
-                    prompt, allowedNames, uniqueToolCallingManager, uniqueEligibilityChecker);
+                    prompt, allowedNames, uniqueManager(), uniqueChecker());
             summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
@@ -110,10 +133,11 @@ public final class A2UiFactsHop {
      * tools are dropped because Spring AI request {@code tools()} adds to that
      * list. The host {@code ToolCallingAdvisor} is replaced with one that wraps
      * the host manager. The manager comes from that advisor when the cloned
-     * prompt already has one, else from the unique {@code ToolCallingManager}
-     * bean, else from the builder. Confirmation, limits, and observations stay
-     * on that manager. Resolution fallback and advisor-added tools cannot run a
-     * name outside the allow-list.
+     * prompt already has one, else from a manager the host bound to the
+     * builder, else from the unique {@code ToolCallingManager} bean, else from
+     * the builder. Confirmation, limits, and observations stay on that manager.
+     * Resolution fallback and advisor-added tools cannot run a name outside the
+     * allow-list.
      */
     static void bindAllowListedTools(
             ChatClient.ChatClientRequestSpec prompt,
@@ -148,21 +172,27 @@ public final class A2UiFactsHop {
                 break;
             }
         }
+        ToolCallingManager builderManager = hostToolCallingManager(hostAdvisorBuilder);
         ToolCallingManager manager = hostAdvisor != null
                 ? managerFromAdvisor(hostAdvisor)
-                : uniqueToolCallingManager != null
-                        ? uniqueToolCallingManager
-                        : hostToolCallingManager(hostAdvisorBuilder);
+                : hostBoundManager(builderManager, uniqueToolCallingManager)
+                        ? builderManager
+                        : uniqueToolCallingManager != null
+                                ? uniqueToolCallingManager
+                                : builderManager;
         ToolCallingAdvisor.Builder<?> advisorBuilder = ToolCallingAdvisor.builder()
                 .toolCallingManager(new AllowListToolCallingManager(manager, allowedNames))
                 .advisorOrder(toolOrder);
+        ToolExecutionEligibilityChecker builderChecker = hostAdvisorBuilder == null
+                ? null
+                : hostAdvisorBuilder.getToolExecutionEligibilityChecker();
         ToolExecutionEligibilityChecker checker = hostAdvisor != null
                 ? checkerFromAdvisor(hostAdvisor)
-                : uniqueEligibilityChecker != null
-                        ? uniqueEligibilityChecker
-                        : hostAdvisorBuilder == null
-                                ? null
-                                : hostAdvisorBuilder.getToolExecutionEligibilityChecker();
+                : hostBoundChecker(builderChecker)
+                        ? builderChecker
+                        : uniqueEligibilityChecker != null
+                                ? uniqueEligibilityChecker
+                                : builderChecker;
         if (checker != null) {
             advisorBuilder.toolExecutionEligibilityChecker(checker);
         }
@@ -170,6 +200,95 @@ public final class A2UiFactsHop {
             advisorBuilder.disableInternalConversationHistory();
         }
         spec.getAdvisors().add(advisorBuilder.build());
+    }
+
+    private ToolCallingManager uniqueManager() {
+        if (toolCallingManagers != null) {
+            return toolCallingManagers.getIfUnique();
+        }
+        return uniqueToolCallingManager;
+    }
+
+    private ToolExecutionEligibilityChecker uniqueChecker() {
+        if (eligibilityCheckers != null) {
+            return eligibilityCheckers.getIfUnique();
+        }
+        return uniqueEligibilityChecker;
+    }
+
+    private static boolean hostBoundManager(
+            ToolCallingManager builderManager, ToolCallingManager uniqueToolCallingManager) {
+        if (builderManager == null || builderManager == uniqueToolCallingManager) {
+            return builderManager != null && builderManager == uniqueToolCallingManager;
+        }
+        return !chatClientBuilderDefaultManager(builderManager);
+    }
+
+    private static boolean hostBoundChecker(ToolExecutionEligibilityChecker builderChecker) {
+        return builderChecker != null && builderChecker != defaultEligibilityChecker();
+    }
+
+    private static boolean chatClientBuilderDefaultManager(ToolCallingManager manager) {
+        if (!(manager instanceof DefaultToolCallingManager)) {
+            return false;
+        }
+        try {
+            ToolCallbackResolver resolver =
+                    (ToolCallbackResolver) fieldFrom(manager, DefaultToolCallingManager.class, "toolCallbackResolver");
+            if (resolver != defaultToolCallbackResolver()) {
+                return false;
+            }
+            boolean fallback = (Boolean) fieldFrom(
+                    manager, DefaultToolCallingManager.class, "resolutionFallbackEnabled");
+            if (fallback) {
+                return false;
+            }
+            ToolCallConfirmationPolicy policy = (ToolCallConfirmationPolicy) fieldFrom(
+                    manager, DefaultToolCallingManager.class, "toolCallConfirmationPolicy");
+            return defaultConfirmationPolicy(policy);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(
+                    "Facts hop could not read the ChatClient.Builder ToolCallingManager",
+                    ex);
+        }
+    }
+
+    private static boolean defaultConfirmationPolicy(ToolCallConfirmationPolicy policy) {
+        ToolCallConfirmationPolicy defaults = ToolCallConfirmationPolicy.fromToolMetadata();
+        AssistantMessage.ToolCall other =
+                new AssistantMessage.ToolCall("1", "function", "otherTool", "{}");
+        AssistantMessage.ToolCall named =
+                new AssistantMessage.ToolCall("1", "function", "lookupStock", "{}");
+        ToolMetadata unmarked = ToolMetadata.builder().build();
+        ToolMetadata marked = ToolMetadata.builder().requiresConfirmation(true).build();
+        return policy.requiresConfirmation(other, unmarked) == defaults.requiresConfirmation(other, unmarked)
+                && policy.requiresConfirmation(other, marked) == defaults.requiresConfirmation(other, marked)
+                && policy.requiresConfirmation(named, unmarked) == defaults.requiresConfirmation(named, unmarked);
+    }
+
+    private static ToolCallbackResolver defaultToolCallbackResolver() throws ReflectiveOperationException {
+        Field field = DefaultToolCallingManager.class.getDeclaredField("DEFAULT_TOOL_CALLBACK_RESOLVER");
+        field.setAccessible(true);
+        return (ToolCallbackResolver) field.get(null);
+    }
+
+    private static ToolExecutionEligibilityChecker defaultEligibilityChecker() {
+        try {
+            Field field = ToolCallingAdvisor.class.getDeclaredField("DEFAULT_TOOL_EXECUTION_ELIGIBILITY_CHECKER");
+            field.setAccessible(true);
+            return (ToolExecutionEligibilityChecker) field.get(null);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(
+                    "Facts hop could not read the default ToolExecutionEligibilityChecker",
+                    ex);
+        }
+    }
+
+    private static Object fieldFrom(Object target, Class<?> type, String name)
+            throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
     }
 
     private static ToolCallingManager managerFromAdvisor(ToolCallingAdvisor advisor) {

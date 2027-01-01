@@ -47,12 +47,13 @@ builder are removed from the facts-hop prompt. The hop replaces the host
 `ToolCallingAdvisor` and wraps the host manager so only names in
 `a2ui.agent.tools` can run, including when
 `spring.ai.tools.resolution.fallback.enabled` is true. The manager is the one
-on a `ToolCallingAdvisor` already on the cloned prompt, else the unique
-`ToolCallingManager` bean, else the manager on the builder. Host confirmation
-rules, tool limits, and tool observations on that manager still apply. A host
-that registers `ChatClient.builder(model)` still gets Spring AI confirmation
-from the unique manager and eligibility checker beans. Host advisors other
-than `ToolAdvisor` on the builder still apply.
+on a `ToolCallingAdvisor` already on the cloned prompt, else a manager the
+host bound to the builder, else the unique `ToolCallingManager` bean, else
+the manager on the builder. Host confirmation rules, tool limits, and tool
+observations on that manager still apply. A host that registers
+`ChatClient.builder(model)` still gets Spring AI confirmation from the unique
+manager and eligibility checker beans. Host advisors other than `ToolAdvisor`
+on the builder still apply.
 
 ```java
 @Component
