@@ -2,10 +2,16 @@ package com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kutaybuyukkorukcu.a2ui.runtime.agent.support.DeleteWarehouseTools;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.DefaultChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 
 class A2UiFactsHopTest {
 
@@ -43,5 +49,30 @@ class A2UiFactsHopTest {
         assertThat(enriched.metadata()).isEqualTo(metadata);
         assertThat(enriched.context().instructions())
                 .isEqualTo("Keep it short.\nWorld facts:\nlookupStock: sku=A1 qty=4");
+    }
+
+    @Test
+    void stripDefaultToolsRemovesBuilderDefaultToolsFromThePrompt() {
+        ChatModel chatModel = new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ChatClient client = ChatClient.builder(chatModel)
+                .defaultTools(new DeleteWarehouseTools())
+                .build();
+        ChatClient.ChatClientRequestSpec prompt = client.prompt();
+        DefaultChatClient.DefaultChatClientRequestSpec spec =
+                (DefaultChatClient.DefaultChatClientRequestSpec) prompt;
+
+        assertThat(spec.getToolCallbacks())
+                .extracting(callback -> callback.getToolDefinition().name())
+                .contains("deleteWarehouse");
+
+        A2UiFactsHop.stripDefaultTools(prompt);
+
+        assertThat(spec.getToolCallbacks()).isEmpty();
+        assertThat(spec.getToolCallbackProviders()).isEmpty();
     }
 }

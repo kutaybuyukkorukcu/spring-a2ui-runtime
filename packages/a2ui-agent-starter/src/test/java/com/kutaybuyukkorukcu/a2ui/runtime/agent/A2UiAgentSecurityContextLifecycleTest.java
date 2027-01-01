@@ -101,7 +101,7 @@ class A2UiAgentSecurityContextLifecycleTest {
             toolContext.refresh();
             A2UiSurfaceRuntime runtime = new A2UiAgentFactsSurfaceRuntime(
                     compose,
-                    new A2UiFactsHop(chatModel, new A2UiHostToolCatalog(toolContext), 3),
+                    new A2UiFactsHop(chatClientBuilder, new A2UiHostToolCatalog(toolContext), 3),
                     properties,
                     propagator);
 

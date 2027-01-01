@@ -41,8 +41,10 @@ The facts hop offers a host tool only when `a2ui.agent.tools` names it.
 The default list is empty, so no host tool reaches the model until the host
 opts in. An unknown name fails startup and the error lists the host tools
 that are registered. When `a2ui.agent.enabled=true` and the list is empty,
-startup logs a warning. Default tools on the shared `ChatClient.Builder` are
-not added to the facts hop.
+startup logs a warning. The facts hop clones the host `ChatClient.Builder`,
+including when the app has more than one `ChatModel`. Default tools on that
+builder are removed from the facts-hop prompt. Host advisors on the builder
+still apply.
 
 ```java
 @Component

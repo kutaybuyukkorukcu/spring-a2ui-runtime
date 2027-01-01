@@ -2,8 +2,10 @@ package com.kutaybuyukkorukcu.a2ui.runtime.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime.A2UiAgentFactsSurfaceRuntime;
 import com.kutaybuyukkorukcu.a2ui.runtime.agent.support.FactsThenComposeChatModel;
 import com.kutaybuyukkorukcu.a2ui.runtime.agent.support.LookupStockTools;
+import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -24,6 +26,8 @@ class A2UiAgentRequestScopedBeanStartupTest {
                 .properties("server.port=0")
                 .run()) {
             assertThat(context.isActive()).isTrue();
+            assertThat(context.getBean(A2UiSurfaceRuntime.class))
+                    .isInstanceOf(A2UiAgentFactsSurfaceRuntime.class);
         }
     }
 

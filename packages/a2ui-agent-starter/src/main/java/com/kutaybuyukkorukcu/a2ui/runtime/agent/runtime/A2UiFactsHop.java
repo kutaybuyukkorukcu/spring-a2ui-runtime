@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.client.DefaultChatClient;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -23,15 +23,15 @@ public final class A2UiFactsHop {
 
     static final String FACTS_HEADER = "World facts:";
 
-    private final ChatModel chatModel;
+    private final ChatClient.Builder chatClientBuilder;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
 
     public A2UiFactsHop(
-            ChatModel chatModel,
+            ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
-        this.chatModel = chatModel;
+        this.chatClientBuilder = chatClientBuilder;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
     }
@@ -54,8 +54,10 @@ public final class A2UiFactsHop {
         }
         String summary;
         try {
-            ChatClient client = ChatClient.builder(chatModel).build();
-            summary = client.prompt()
+            ChatClient client = chatClientBuilder.clone().build();
+            ChatClient.ChatClientRequestSpec prompt = client.prompt();
+            stripDefaultTools(prompt);
+            summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
                             Call the host tools you need. Do not invent values the tools can return.
@@ -74,6 +76,20 @@ public final class A2UiFactsHop {
             return request;
         }
         return withInstructions(request, facts);
+    }
+
+    /**
+     * Drops tools copied from {@code ChatClient.Builder} defaults. Spring AI
+     * request {@code tools()} adds to that list, so leaving the defaults in
+     * place would bypass {@code a2ui.agent.tools}.
+     */
+    static void stripDefaultTools(ChatClient.ChatClientRequestSpec prompt) {
+        if (!(prompt instanceof DefaultChatClient.DefaultChatClientRequestSpec spec)) {
+            throw new IllegalStateException(
+                    "Facts hop requires Spring AI's default ChatClient so ChatClient.Builder default tools can be removed");
+        }
+        spec.getToolCallbacks().clear();
+        spec.getToolCallbackProviders().clear();
     }
 
     static String userPrompt(A2UiSurfaceRequest request) {
