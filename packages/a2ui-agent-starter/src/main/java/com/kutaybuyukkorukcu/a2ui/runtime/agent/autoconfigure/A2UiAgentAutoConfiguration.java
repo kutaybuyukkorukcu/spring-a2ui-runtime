@@ -9,8 +9,6 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.properties.A2UiWebPropertie
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRequestContextPropagator;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiSurfaceRuntime;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.model.tool.ToolCallingManager;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -46,13 +44,8 @@ public class A2UiAgentAutoConfiguration {
     public A2UiFactsHop a2UiFactsHop(
             ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
-            A2UiAgentProperties properties,
-            ObjectProvider<ToolCallingManager> toolCallingManager) {
-        return new A2UiFactsHop(
-                chatClientBuilder,
-                toolCatalog,
-                properties.getMaxToolRounds(),
-                toolCallingManager.getIfAvailable());
+            A2UiAgentProperties properties) {
+        return new A2UiFactsHop(chatClientBuilder, toolCatalog, properties.getMaxToolRounds());
     }
 
     @Bean

@@ -4,6 +4,8 @@ import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +21,7 @@ import org.springframework.ai.chat.client.advisor.api.ToolAdvisor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
@@ -34,24 +37,14 @@ public final class A2UiFactsHop {
     private final ChatClient.Builder chatClientBuilder;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
-    private final ToolCallingManager toolCallingManager;
 
     public A2UiFactsHop(
             ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
-        this(chatClientBuilder, toolCatalog, maxToolRounds, null);
-    }
-
-    public A2UiFactsHop(
-            ChatClient.Builder chatClientBuilder,
-            A2UiHostToolCatalog toolCatalog,
-            int maxToolRounds,
-            ToolCallingManager toolCallingManager) {
         this.chatClientBuilder = chatClientBuilder;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
-        this.toolCallingManager = toolCallingManager;
     }
 
     public A2UiSurfaceRequest enrich(
@@ -76,7 +69,7 @@ public final class A2UiFactsHop {
         try {
             ChatClient client = chatClientBuilder.clone().build();
             ChatClient.ChatClientRequestSpec prompt = client.prompt();
-            bindAllowListedTools(prompt, allowedNames, toolCallingManager);
+            bindAllowListedTools(prompt, allowedNames);
             summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
@@ -108,8 +101,7 @@ public final class A2UiFactsHop {
      */
     static void bindAllowListedTools(
             ChatClient.ChatClientRequestSpec prompt,
-            Set<String> allowedNames,
-            ToolCallingManager hostToolCallingManager) {
+            Set<String> allowedNames) {
         DefaultChatClient.DefaultChatClientRequestSpec spec = requireDefaultSpec(prompt);
         spec.getToolCallbacks().clear();
         spec.getToolCallbackProviders().clear();
@@ -127,16 +119,54 @@ public final class A2UiFactsHop {
                 break;
             }
         }
-        ToolCallingManager manager = hostToolCallingManager != null
-                ? hostToolCallingManager
-                : DefaultToolCallingManager.builder().resolutionFallbackEnabled(false).build();
+        ToolCallingAdvisor.Builder<?> hostAdvisorBuilder = hostToolAdvisorBuilder(spec);
+        ToolCallingManager manager = hostToolCallingManager(hostAdvisorBuilder);
         ToolCallingAdvisor.Builder<?> advisorBuilder = ToolCallingAdvisor.builder()
                 .toolCallingManager(new AllowListToolCallingManager(manager, allowedNames))
                 .advisorOrder(toolOrder);
+        ToolExecutionEligibilityChecker checker = hostAdvisorBuilder == null
+                ? null
+                : hostAdvisorBuilder.getToolExecutionEligibilityChecker();
+        if (checker != null) {
+            advisorBuilder.toolExecutionEligibilityChecker(checker);
+        }
         if (memoryInsideLoop) {
             advisorBuilder.disableInternalConversationHistory();
         }
         spec.getAdvisors().add(advisorBuilder.build());
+    }
+
+    private static ToolCallingAdvisor.Builder<?> hostToolAdvisorBuilder(
+            DefaultChatClient.DefaultChatClientRequestSpec spec) {
+        try {
+            Field field = DefaultChatClient.DefaultChatClientRequestSpec.class
+                    .getDeclaredField("toolCallingAdvisorBuilder");
+            field.setAccessible(true);
+            return (ToolCallingAdvisor.Builder<?>) field.get(spec);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(
+                    "Facts hop could not read the host ChatClient tool-calling advisor",
+                    ex);
+        }
+    }
+
+    private static ToolCallingManager hostToolCallingManager(
+            ToolCallingAdvisor.Builder<?> hostAdvisorBuilder) {
+        if (hostAdvisorBuilder != null) {
+            try {
+                Method getter = ToolCallingAdvisor.Builder.class.getDeclaredMethod("getToolCallingManager");
+                getter.setAccessible(true);
+                ToolCallingManager manager = (ToolCallingManager) getter.invoke(hostAdvisorBuilder);
+                if (manager != null) {
+                    return manager;
+                }
+            } catch (ReflectiveOperationException ex) {
+                throw new IllegalStateException(
+                        "Facts hop could not read the host ToolCallingManager",
+                        ex);
+            }
+        }
+        return DefaultToolCallingManager.builder().resolutionFallbackEnabled(false).build();
     }
 
     private static DefaultChatClient.DefaultChatClientRequestSpec requireDefaultSpec(

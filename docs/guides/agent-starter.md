@@ -43,9 +43,9 @@ opts in. An unknown name fails startup and the error lists the host tools
 that are registered. When `a2ui.agent.enabled=true` and the list is empty,
 startup logs a warning. The facts hop clones the host `ChatClient.Builder`,
 including when the app has more than one `ChatModel`. Default tools on that
-builder are removed from the facts-hop prompt. The hop wraps the host
-`ToolCallingManager` so only names in `a2ui.agent.tools` can run, including
-when `spring.ai.tools.resolution.fallback.enabled` is true. Host confirmation
+builder are removed from the facts-hop prompt. The hop wraps the `ToolCallingManager` bound to that
+builder so only names in `a2ui.agent.tools` can run, including when
+`spring.ai.tools.resolution.fallback.enabled` is true. Host confirmation
 rules, tool limits, and tool observations on that manager still apply. Other
 host advisors on the builder still apply.
 
