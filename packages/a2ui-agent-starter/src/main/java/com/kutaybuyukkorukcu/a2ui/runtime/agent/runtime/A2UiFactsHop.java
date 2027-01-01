@@ -5,15 +5,20 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.DefaultChatClient;
 import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.api.ToolAdvisor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
@@ -29,14 +34,24 @@ public final class A2UiFactsHop {
     private final ChatClient.Builder chatClientBuilder;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
+    private final ToolCallingManager toolCallingManager;
 
     public A2UiFactsHop(
             ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
+        this(chatClientBuilder, toolCatalog, maxToolRounds, null);
+    }
+
+    public A2UiFactsHop(
+            ChatClient.Builder chatClientBuilder,
+            A2UiHostToolCatalog toolCatalog,
+            int maxToolRounds,
+            ToolCallingManager toolCallingManager) {
         this.chatClientBuilder = chatClientBuilder;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
+        this.toolCallingManager = toolCallingManager;
     }
 
     public A2UiSurfaceRequest enrich(
@@ -51,7 +66,9 @@ public final class A2UiFactsHop {
         List<String> toolResults = new ArrayList<>();
         AtomicInteger rounds = new AtomicInteger();
         List<ToolCallback> bounded = new ArrayList<>();
+        Set<String> allowedNames = new LinkedHashSet<>();
         for (ToolCallback tool : hostTools) {
+            allowedNames.add(tool.getToolDefinition().name());
             bounded.add(new BoundedProgressToolCallback(
                     tool, rounds, maxToolRounds, toolResults, requestId, lifecycleEvents, progress));
         }
@@ -59,7 +76,7 @@ public final class A2UiFactsHop {
         try {
             ChatClient client = chatClientBuilder.clone().build();
             ChatClient.ChatClientRequestSpec prompt = client.prompt();
-            bindAllowListedTools(prompt);
+            bindAllowListedTools(prompt, allowedNames, toolCallingManager);
             summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
@@ -84,20 +101,42 @@ public final class A2UiFactsHop {
     /**
      * Closes the facts-hop prompt to {@code a2ui.agent.tools}. Builder default
      * tools are dropped because Spring AI request {@code tools()} adds to that
-     * list. The host {@code ToolCallingAdvisor} is replaced so
-     * {@code spring.ai.tools.resolution.fallback.enabled} cannot resolve a
-     * tool the hop did not offer.
+     * list. The host {@code ToolCallingAdvisor} is replaced with one that wraps
+     * the host {@code ToolCallingManager}, so confirmation, limits, and
+     * observations still apply, while resolution fallback and advisor-added
+     * tools cannot run a name outside the allow-list.
      */
-    static void bindAllowListedTools(ChatClient.ChatClientRequestSpec prompt) {
+    static void bindAllowListedTools(
+            ChatClient.ChatClientRequestSpec prompt,
+            Set<String> allowedNames,
+            ToolCallingManager hostToolCallingManager) {
         DefaultChatClient.DefaultChatClientRequestSpec spec = requireDefaultSpec(prompt);
         spec.getToolCallbacks().clear();
         spec.getToolCallbackProviders().clear();
+        int toolOrder = ToolCallingAdvisor.DEFAULT_ORDER;
+        for (Advisor advisor : spec.getAdvisors()) {
+            if (advisor instanceof ToolCallingAdvisor toolCallingAdvisor) {
+                toolOrder = toolCallingAdvisor.getOrder();
+            }
+        }
         spec.getAdvisors().removeIf(ToolAdvisor.class::isInstance);
-        spec.getAdvisors().add(ToolCallingAdvisor.builder()
-                .toolCallingManager(DefaultToolCallingManager.builder()
-                        .resolutionFallbackEnabled(false)
-                        .build())
-                .build());
+        boolean memoryInsideLoop = false;
+        for (Advisor advisor : spec.getAdvisors()) {
+            if (advisor instanceof MemoryAdvisor && advisor.getOrder() > toolOrder) {
+                memoryInsideLoop = true;
+                break;
+            }
+        }
+        ToolCallingManager manager = hostToolCallingManager != null
+                ? hostToolCallingManager
+                : DefaultToolCallingManager.builder().resolutionFallbackEnabled(false).build();
+        ToolCallingAdvisor.Builder<?> advisorBuilder = ToolCallingAdvisor.builder()
+                .toolCallingManager(new AllowListToolCallingManager(manager, allowedNames))
+                .advisorOrder(toolOrder);
+        if (memoryInsideLoop) {
+            advisorBuilder.disableInternalConversationHistory();
+        }
+        spec.getAdvisors().add(advisorBuilder.build());
     }
 
     private static DefaultChatClient.DefaultChatClientRequestSpec requireDefaultSpec(

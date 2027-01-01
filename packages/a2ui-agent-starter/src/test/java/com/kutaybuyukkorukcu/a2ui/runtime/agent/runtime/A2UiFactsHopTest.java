@@ -6,6 +6,7 @@ import com.kutaybuyukkorukcu.a2ui.runtime.agent.support.DeleteWarehouseTools;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.DefaultChatClient;
@@ -70,7 +71,7 @@ class A2UiFactsHopTest {
                 .extracting(callback -> callback.getToolDefinition().name())
                 .contains("deleteWarehouse");
 
-        A2UiFactsHop.bindAllowListedTools(prompt);
+        A2UiFactsHop.bindAllowListedTools(prompt, Set.of("lookupStock"), null);
 
         assertThat(spec.getToolCallbacks()).isEmpty();
         assertThat(spec.getToolCallbackProviders()).isEmpty();
