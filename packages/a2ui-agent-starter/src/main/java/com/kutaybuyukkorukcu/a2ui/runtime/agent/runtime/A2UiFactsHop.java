@@ -37,14 +37,27 @@ public final class A2UiFactsHop {
     private final ChatClient.Builder chatClientBuilder;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
+    private final ToolCallingManager uniqueToolCallingManager;
+    private final ToolExecutionEligibilityChecker uniqueEligibilityChecker;
 
     public A2UiFactsHop(
             ChatClient.Builder chatClientBuilder,
             A2UiHostToolCatalog toolCatalog,
             int maxToolRounds) {
+        this(chatClientBuilder, toolCatalog, maxToolRounds, null, null);
+    }
+
+    public A2UiFactsHop(
+            ChatClient.Builder chatClientBuilder,
+            A2UiHostToolCatalog toolCatalog,
+            int maxToolRounds,
+            ToolCallingManager uniqueToolCallingManager,
+            ToolExecutionEligibilityChecker uniqueEligibilityChecker) {
         this.chatClientBuilder = chatClientBuilder;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
+        this.uniqueToolCallingManager = uniqueToolCallingManager;
+        this.uniqueEligibilityChecker = uniqueEligibilityChecker;
     }
 
     public A2UiSurfaceRequest enrich(
@@ -69,7 +82,8 @@ public final class A2UiFactsHop {
         try {
             ChatClient client = chatClientBuilder.clone().build();
             ChatClient.ChatClientRequestSpec prompt = client.prompt();
-            bindAllowListedTools(prompt, allowedNames);
+            bindAllowListedTools(
+                    prompt, allowedNames, uniqueToolCallingManager, uniqueEligibilityChecker);
             summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
@@ -95,20 +109,35 @@ public final class A2UiFactsHop {
      * Closes the facts-hop prompt to {@code a2ui.agent.tools}. Builder default
      * tools are dropped because Spring AI request {@code tools()} adds to that
      * list. The host {@code ToolCallingAdvisor} is replaced with one that wraps
-     * the host {@code ToolCallingManager}, so confirmation, limits, and
-     * observations still apply, while resolution fallback and advisor-added
-     * tools cannot run a name outside the allow-list.
+     * the host manager. The manager comes from that advisor when the cloned
+     * prompt already has one, else from the unique {@code ToolCallingManager}
+     * bean, else from the builder. Confirmation, limits, and observations stay
+     * on that manager. Resolution fallback and advisor-added tools cannot run a
+     * name outside the allow-list.
      */
     static void bindAllowListedTools(
             ChatClient.ChatClientRequestSpec prompt,
             Set<String> allowedNames) {
+        bindAllowListedTools(prompt, allowedNames, null, null);
+    }
+
+    static void bindAllowListedTools(
+            ChatClient.ChatClientRequestSpec prompt,
+            Set<String> allowedNames,
+            ToolCallingManager uniqueToolCallingManager,
+            ToolExecutionEligibilityChecker uniqueEligibilityChecker) {
         DefaultChatClient.DefaultChatClientRequestSpec spec = requireDefaultSpec(prompt);
         spec.getToolCallbacks().clear();
         spec.getToolCallbackProviders().clear();
-        int toolOrder = ToolCallingAdvisor.DEFAULT_ORDER;
+        ToolCallingAdvisor.Builder<?> hostAdvisorBuilder = hostToolAdvisorBuilder(spec);
+        int toolOrder = hostAdvisorBuilder == null
+                ? ToolCallingAdvisor.DEFAULT_ORDER
+                : hostAdvisorBuilder.getAdvisorOrder();
+        ToolCallingAdvisor hostAdvisor = null;
         for (Advisor advisor : spec.getAdvisors()) {
             if (advisor instanceof ToolCallingAdvisor toolCallingAdvisor) {
                 toolOrder = toolCallingAdvisor.getOrder();
+                hostAdvisor = toolCallingAdvisor;
             }
         }
         spec.getAdvisors().removeIf(ToolAdvisor.class::isInstance);
@@ -119,21 +148,52 @@ public final class A2UiFactsHop {
                 break;
             }
         }
-        ToolCallingAdvisor.Builder<?> hostAdvisorBuilder = hostToolAdvisorBuilder(spec);
-        ToolCallingManager manager = hostToolCallingManager(hostAdvisorBuilder);
+        ToolCallingManager manager = hostAdvisor != null
+                ? managerFromAdvisor(hostAdvisor)
+                : uniqueToolCallingManager != null
+                        ? uniqueToolCallingManager
+                        : hostToolCallingManager(hostAdvisorBuilder);
         ToolCallingAdvisor.Builder<?> advisorBuilder = ToolCallingAdvisor.builder()
                 .toolCallingManager(new AllowListToolCallingManager(manager, allowedNames))
                 .advisorOrder(toolOrder);
-        ToolExecutionEligibilityChecker checker = hostAdvisorBuilder == null
-                ? null
-                : hostAdvisorBuilder.getToolExecutionEligibilityChecker();
+        ToolExecutionEligibilityChecker checker = hostAdvisor != null
+                ? checkerFromAdvisor(hostAdvisor)
+                : uniqueEligibilityChecker != null
+                        ? uniqueEligibilityChecker
+                        : hostAdvisorBuilder == null
+                                ? null
+                                : hostAdvisorBuilder.getToolExecutionEligibilityChecker();
         if (checker != null) {
             advisorBuilder.toolExecutionEligibilityChecker(checker);
         }
-        if (memoryInsideLoop) {
+        if (memoryInsideLoop || (hostAdvisor != null && !conversationHistoryEnabled(hostAdvisor))) {
             advisorBuilder.disableInternalConversationHistory();
         }
         spec.getAdvisors().add(advisorBuilder.build());
+    }
+
+    private static ToolCallingManager managerFromAdvisor(ToolCallingAdvisor advisor) {
+        return (ToolCallingManager) fieldFromAdvisor(advisor, "toolCallingManager");
+    }
+
+    private static ToolExecutionEligibilityChecker checkerFromAdvisor(ToolCallingAdvisor advisor) {
+        return (ToolExecutionEligibilityChecker) fieldFromAdvisor(advisor, "toolExecutionEligibilityChecker");
+    }
+
+    private static boolean conversationHistoryEnabled(ToolCallingAdvisor advisor) {
+        return (Boolean) fieldFromAdvisor(advisor, "conversationHistoryEnabled");
+    }
+
+    private static Object fieldFromAdvisor(ToolCallingAdvisor advisor, String name) {
+        try {
+            Field field = ToolCallingAdvisor.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(advisor);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(
+                    "Facts hop could not read the host ToolCallingAdvisor " + name,
+                    ex);
+        }
     }
 
     private static ToolCallingAdvisor.Builder<?> hostToolAdvisorBuilder(

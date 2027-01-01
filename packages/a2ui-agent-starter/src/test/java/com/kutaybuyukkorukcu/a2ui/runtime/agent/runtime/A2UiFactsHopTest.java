@@ -71,7 +71,7 @@ class A2UiFactsHopTest {
                 .extracting(callback -> callback.getToolDefinition().name())
                 .contains("deleteWarehouse");
 
-        A2UiFactsHop.bindAllowListedTools(prompt, Set.of("lookupStock"));
+        A2UiFactsHop.bindAllowListedTools(prompt, Set.of("lookupStock"), null, null);
 
         assertThat(spec.getToolCallbacks()).isEmpty();
         assertThat(spec.getToolCallbackProviders()).isEmpty();
