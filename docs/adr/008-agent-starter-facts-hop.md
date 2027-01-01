@@ -58,7 +58,8 @@ Teams that already run an agent layer can put tool results on the stream request
 | A listed tool that needs confirmation does not run until a person confirms it. | `A2UiAgentToolConfirmationIntegrationTest.confirmationPropertyKeepsAListedToolFromRunningUnconfirmed` |
 | Confirmation still applies when the host registers a plain `ChatClient.Builder`. | `A2UiAgentCustomBuilderConfirmationIntegrationTest.confirmationPropertyAppliesWhenHostRegistersAPlainChatClientBuilder` |
 | A confirming manager the host bound to `ChatClient.Builder` still applies on the facts hop. | `A2UiAgentHostBoundToolCallingIntegrationTest.fiveArgBuilderWithConfirmingManagerKeepsAListedToolFromRunning` |
-| A host `ToolCallback` that needs `A2UiSurfaceRuntime` does not fail startup. | `A2UiAgentToolCallbackRuntimeCycleStartupTest.toolCallbackThatNeedsSurfaceRuntimeStartsWithAPlainChatClientBuilder` |
+| An or-combined confirmation policy on a host-bound manager still applies on the facts hop. | `A2UiAgentHostBoundToolCallingIntegrationTest.fiveArgBuilderWithOrCombinedChargeCardPolicyKeepsAListedToolFromRunning` |
+| A host `ToolCallback` that needs `A2UiSurfaceRuntime` does not fail startup when the host registers a plain `ChatClient.Builder`. | `A2UiAgentToolCallbackRuntimeCycleStartupTest.toolCallbackThatNeedsSurfaceRuntimeStartsWithAPlainChatClientBuilder` |
 | Two `ToolCallingManager` beans do not fail startup when ChatClient auto-configuration is off and the host registers its own builder. | `A2UiAgentTwoToolCallingManagersStartupTest.twoToolCallingManagersWithHostBuilderStartsWhenChatClientAutoConfigIsOff` |
 | A host with two `ChatModel` beans and its own `ChatClient.Builder` starts and wraps compose. | `A2UiAgentTwoChatModelsStartupTest.twoChatModelsWithHostBuilderStartsAndWrapsCompose` |
 | The facts hop uses the `ChatModel` bound to the host `ChatClient.Builder`. | `A2UiAgentTwoChatModelsStartupTest.factsHopUsesTheChatModelBoundToTheHostBuilder` |

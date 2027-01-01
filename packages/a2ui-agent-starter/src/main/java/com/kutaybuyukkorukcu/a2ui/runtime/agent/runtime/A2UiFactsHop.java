@@ -7,8 +7,10 @@ import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -18,16 +20,16 @@ import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.api.ToolAdvisor;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.model.tool.ToolCallConfirmationPolicy;
+import org.springframework.ai.model.tool.ToolCallLimitBehavior;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
-import org.springframework.ai.tool.resolution.ToolCallbackResolver;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -175,7 +177,7 @@ public final class A2UiFactsHop {
         ToolCallingManager builderManager = hostToolCallingManager(hostAdvisorBuilder);
         ToolCallingManager manager = hostAdvisor != null
                 ? managerFromAdvisor(hostAdvisor)
-                : hostBoundManager(builderManager, uniqueToolCallingManager)
+                : hostBoundManager(builderManager, uniqueToolCallingManager, spec)
                         ? builderManager
                         : uniqueToolCallingManager != null
                                 ? uniqueToolCallingManager
@@ -217,35 +219,51 @@ public final class A2UiFactsHop {
     }
 
     private static boolean hostBoundManager(
-            ToolCallingManager builderManager, ToolCallingManager uniqueToolCallingManager) {
+            ToolCallingManager builderManager,
+            ToolCallingManager uniqueToolCallingManager,
+            DefaultChatClient.DefaultChatClientRequestSpec spec) {
         if (builderManager == null || builderManager == uniqueToolCallingManager) {
             return builderManager != null && builderManager == uniqueToolCallingManager;
         }
-        return !chatClientBuilderDefaultManager(builderManager);
+        return !chatClientBuilderDefaultManager(builderManager, spec);
     }
 
     private static boolean hostBoundChecker(ToolExecutionEligibilityChecker builderChecker) {
         return builderChecker != null && builderChecker != defaultEligibilityChecker();
     }
 
-    private static boolean chatClientBuilderDefaultManager(ToolCallingManager manager) {
+    private static boolean chatClientBuilderDefaultManager(
+            ToolCallingManager manager, DefaultChatClient.DefaultChatClientRequestSpec spec) {
         if (!(manager instanceof DefaultToolCallingManager)) {
             return false;
         }
         try {
-            ToolCallbackResolver resolver =
-                    (ToolCallbackResolver) fieldFrom(manager, DefaultToolCallingManager.class, "toolCallbackResolver");
-            if (resolver != defaultToolCallbackResolver()) {
+            if (fieldFrom(manager, DefaultToolCallingManager.class, "toolCallbackResolver")
+                    != staticField(DefaultToolCallingManager.class, "DEFAULT_TOOL_CALLBACK_RESOLVER")) {
                 return false;
             }
-            boolean fallback = (Boolean) fieldFrom(
-                    manager, DefaultToolCallingManager.class, "resolutionFallbackEnabled");
-            if (fallback) {
+            if (fieldFrom(manager, DefaultToolCallingManager.class, "toolExecutionExceptionProcessor")
+                    != staticField(
+                            DefaultToolCallingManager.class, "DEFAULT_TOOL_EXECUTION_EXCEPTION_PROCESSOR")) {
                 return false;
             }
-            ToolCallConfirmationPolicy policy = (ToolCallConfirmationPolicy) fieldFrom(
-                    manager, DefaultToolCallingManager.class, "toolCallConfirmationPolicy");
-            return defaultConfirmationPolicy(policy);
+            if ((Boolean) fieldFrom(manager, DefaultToolCallingManager.class, "resolutionFallbackEnabled")) {
+                return false;
+            }
+            if (fieldFrom(manager, DefaultToolCallingManager.class, "toolCallConfirmationPolicy")
+                    != ToolCallConfirmationPolicy.fromToolMetadata()) {
+                return false;
+            }
+            if (fieldFrom(manager, DefaultToolCallingManager.class, "observationConvention")
+                    != staticField(DefaultToolCallingManager.class, "DEFAULT_OBSERVATION_CONVENTION")) {
+                return false;
+            }
+            ObservationRegistry clientRegistry =
+                    (ObservationRegistry) fieldFrom(spec, spec.getClass(), "observationRegistry");
+            if (fieldFrom(manager, DefaultToolCallingManager.class, "observationRegistry") != clientRegistry) {
+                return false;
+            }
+            return defaultLimits(fieldFrom(manager, DefaultToolCallingManager.class, "toolCallLimits"));
         } catch (ReflectiveOperationException ex) {
             throw new IllegalStateException(
                     "Facts hop could not read the ChatClient.Builder ToolCallingManager",
@@ -253,23 +271,29 @@ public final class A2UiFactsHop {
         }
     }
 
-    private static boolean defaultConfirmationPolicy(ToolCallConfirmationPolicy policy) {
-        ToolCallConfirmationPolicy defaults = ToolCallConfirmationPolicy.fromToolMetadata();
-        AssistantMessage.ToolCall other =
-                new AssistantMessage.ToolCall("1", "function", "otherTool", "{}");
-        AssistantMessage.ToolCall named =
-                new AssistantMessage.ToolCall("1", "function", "lookupStock", "{}");
-        ToolMetadata unmarked = ToolMetadata.builder().build();
-        ToolMetadata marked = ToolMetadata.builder().requiresConfirmation(true).build();
-        return policy.requiresConfirmation(other, unmarked) == defaults.requiresConfirmation(other, unmarked)
-                && policy.requiresConfirmation(other, marked) == defaults.requiresConfirmation(other, marked)
-                && policy.requiresConfirmation(named, unmarked) == defaults.requiresConfirmation(named, unmarked);
+    private static boolean defaultLimits(Object limits) throws ReflectiveOperationException {
+        Class<?> type = limits.getClass();
+        if ((Integer) fieldFrom(limits, type, "defaultMaxCallsPerTool")
+                != DefaultToolCallingManager.DEFAULT_MAX_CALLS_PER_TOOL) {
+            return false;
+        }
+        if ((Integer) fieldFrom(limits, type, "maxTotalToolCalls")
+                != DefaultToolCallingManager.DEFAULT_MAX_TOTAL_TOOL_CALLS) {
+            return false;
+        }
+        if (!((Map<?, ?>) fieldFrom(limits, type, "maxCallsPerTool")).isEmpty()) {
+            return false;
+        }
+        if (!((Collection<?>) fieldFrom(limits, type, "toolsExcludedFromLimit")).isEmpty()) {
+            return false;
+        }
+        return fieldFrom(limits, type, "onLimitExceeded") == ToolCallLimitBehavior.THROW;
     }
 
-    private static ToolCallbackResolver defaultToolCallbackResolver() throws ReflectiveOperationException {
-        Field field = DefaultToolCallingManager.class.getDeclaredField("DEFAULT_TOOL_CALLBACK_RESOLVER");
+    private static Object staticField(Class<?> type, String name) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
         field.setAccessible(true);
-        return (ToolCallbackResolver) field.get(null);
+        return field.get(null);
     }
 
     private static ToolExecutionEligibilityChecker defaultEligibilityChecker() {
