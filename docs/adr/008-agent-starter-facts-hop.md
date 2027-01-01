@@ -20,7 +20,7 @@ Teams that already run an agent layer can put tool results on the stream request
 
 **Host tools only.** The hop registers Spring AI `@Tool` beans, `ToolCallback` beans, and `ToolCallbackProvider` beans. Compose tools (`generateA2Ui`, `renderA2Ui`, `selectTemplate`, `renderTemplate`) stay off this hop.
 
-**Allow-list.** `a2ui.agent.tools` names the host tools the facts hop may offer. The default is empty, so no host tool reaches the model until the host opts in. An unknown name fails startup and the error lists registered host tool names. When the hop is enabled and the list is empty, startup logs a warning. The facts hop clones the host `ChatClient.Builder`, so a host with two `ChatModel` beans and its own builder still starts. It then drops builder default tools from the facts-hop prompt and offers only allow-listed tools. Host advisors on that builder still apply to the facts hop.
+**Allow-list.** `a2ui.agent.tools` names the host tools the facts hop may offer. The default is empty, so no host tool reaches the model until the host opts in. An unknown name fails startup and the error lists registered host tool names. When the hop is enabled and the list is empty, startup logs a warning. The facts hop clones the host `ChatClient.Builder`, so a host with two `ChatModel` beans and its own builder still starts. It then drops builder default tools from the facts-hop prompt and offers only allow-listed tools. It replaces the builder's `ToolCallingAdvisor` so Spring AI tool-resolution fallback cannot run a tool the hop did not offer. Other host advisors on that builder still apply to the facts hop.
 
 **Bounded rounds.** `a2ui.agent.max-tool-rounds` (default `4`) caps host-tool executions on that hop. Exceeding the cap fail-fasts.
 
@@ -54,6 +54,7 @@ Teams that already run an agent layer can put tool results on the stream request
 | Spring AI's auto-configured `ChatClient.Builder` still activates the hop, and an unknown name fails startup. | `A2UiAgentAutoConfiguredBuilderStartupTest.unknownAllowListNameFailsStartupWithAutoConfiguredChatClientBuilder` |
 | A request-scoped bean does not fail startup when the allow-list is empty. | `A2UiAgentRequestScopedBeanStartupTest.requestScopedBeanDoesNotFailStartupWhenAllowListIsEmpty` |
 | `ChatClient.Builder` default tools do not reach the facts-hop model request unless allow-listed. | `A2UiAgentDefaultToolsAllowListIntegrationTest.builderDefaultToolsDoNotBypassTheAllowList` |
+| Spring AI tool-resolution fallback cannot run a host tool that is not on `a2ui.agent.tools`. | `A2UiAgentToolResolutionFallbackIntegrationTest.toolResolutionFallbackDoesNotRunAToolOutsideTheAllowList` |
 | A host with two `ChatModel` beans and its own `ChatClient.Builder` starts and wraps compose. | `A2UiAgentTwoChatModelsStartupTest.twoChatModelsWithHostBuilderStartsAndWrapsCompose` |
 | The facts hop uses the `ChatModel` bound to the host `ChatClient.Builder`. | `A2UiAgentTwoChatModelsStartupTest.factsHopUsesTheChatModelBoundToTheHostBuilder` |
 | A host-registered `ChatClient.Builder` still activates the facts hop. | `A2UiAgentCustomBuilderStartupTest.customChatClientBuilderStartsAndWrapsCompose` |

@@ -10,7 +10,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.DefaultChatClient;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
+import org.springframework.ai.chat.client.advisor.api.ToolAdvisor;
 import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
@@ -56,7 +59,7 @@ public final class A2UiFactsHop {
         try {
             ChatClient client = chatClientBuilder.clone().build();
             ChatClient.ChatClientRequestSpec prompt = client.prompt();
-            stripDefaultTools(prompt);
+            bindAllowListedTools(prompt);
             summary = prompt
                     .system("""
                             You gather world facts for a UI compose step.
@@ -79,17 +82,31 @@ public final class A2UiFactsHop {
     }
 
     /**
-     * Drops tools copied from {@code ChatClient.Builder} defaults. Spring AI
-     * request {@code tools()} adds to that list, so leaving the defaults in
-     * place would bypass {@code a2ui.agent.tools}.
+     * Closes the facts-hop prompt to {@code a2ui.agent.tools}. Builder default
+     * tools are dropped because Spring AI request {@code tools()} adds to that
+     * list. The host {@code ToolCallingAdvisor} is replaced so
+     * {@code spring.ai.tools.resolution.fallback.enabled} cannot resolve a
+     * tool the hop did not offer.
      */
-    static void stripDefaultTools(ChatClient.ChatClientRequestSpec prompt) {
+    static void bindAllowListedTools(ChatClient.ChatClientRequestSpec prompt) {
+        DefaultChatClient.DefaultChatClientRequestSpec spec = requireDefaultSpec(prompt);
+        spec.getToolCallbacks().clear();
+        spec.getToolCallbackProviders().clear();
+        spec.getAdvisors().removeIf(ToolAdvisor.class::isInstance);
+        spec.getAdvisors().add(ToolCallingAdvisor.builder()
+                .toolCallingManager(DefaultToolCallingManager.builder()
+                        .resolutionFallbackEnabled(false)
+                        .build())
+                .build());
+    }
+
+    private static DefaultChatClient.DefaultChatClientRequestSpec requireDefaultSpec(
+            ChatClient.ChatClientRequestSpec prompt) {
         if (!(prompt instanceof DefaultChatClient.DefaultChatClientRequestSpec spec)) {
             throw new IllegalStateException(
                     "Facts hop requires Spring AI's default ChatClient so ChatClient.Builder default tools can be removed");
         }
-        spec.getToolCallbacks().clear();
-        spec.getToolCallbackProviders().clear();
+        return spec;
     }
 
     static String userPrompt(A2UiSurfaceRequest request) {
