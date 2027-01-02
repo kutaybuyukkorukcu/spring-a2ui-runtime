@@ -53,3 +53,21 @@ jobs:
 
       - name: Run mvn verify
         run: mvn verify -B -ntp
+
+  demo-fe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/fe-a2ui-demo/package-lock.json
+
+      - name: Build fe-a2ui-demo
+        working-directory: apps/fe-a2ui-demo
+        run: |
+          npm ci
+          npm run build
