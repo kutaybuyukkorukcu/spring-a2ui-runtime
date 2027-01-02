@@ -101,4 +101,4 @@ Turnkey wiring that runs host tools on a hop before the planner lives in a compa
 
 ## Verification map
 
-Merge gate and layers: [ADR 005](docs/adr/005-verification-framework.md). Manual showcase drives (no provider key): `.cursor/skills/verify-spring-a2ui/`.
+Merge gate and layers: [ADR 005](docs/adr/005-verification-framework.md). Manual showcase and Vite demo drives (no provider key): `.cursor/skills/verify-spring-a2ui/`.

@@ -41,7 +41,7 @@ The repository has other gaps of the same kind:
 - `.github/workflows/ci.yml` used to run on `pull_request` only when the base branch was `main` (see PRs #47, #48, #50). A PR whose base was another feature branch did not match that filter. Step 1 (shipped in **`3.1.0`**) removed the `branches` filter under `pull_request` and runs `mvn verify` once. A push to `main` still runs CI.
 - CI used to run `mvn test` and then `mvn verify`. There is no Failsafe split, so the second step ran every test again. Step 1 leaves one `mvn verify`.
 - `CONTRIBUTING.md` says "Formatting is enforced with Spotless." The Spotless plugin has no execution bound to a phase and CI does not call it. `mvn spotless:check` fails today on all 50 Java files in `a2ui-runtime-core`.
-- `apps/fe-a2ui-demo` has an `eslint` script and no tests. CI does not build it.
+- `apps/fe-a2ui-demo` has an `eslint` script and no tests. CI builds it (`npm ci` and `npm run build`). Browser end-to-end stays off the merge gate.
 - JaCoCo writes a report and enforces no threshold.
 - There is no PR template. Each PR body has its own shape.
 

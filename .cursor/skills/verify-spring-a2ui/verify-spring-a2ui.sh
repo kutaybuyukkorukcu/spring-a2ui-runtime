@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# Launch, check, and stop one keyless showcase for verification.
+# Launch, check, and stop one keyless showcase (and optional Vite demo) for verification.
 # Evidence under /tmp/verify-spring-a2ui/evidence is never deleted.
 set -euo pipefail
 
 PORT=5001
+FE_PORT=3000
 BASE_URL="http://127.0.0.1:${PORT}"
+FE_URL="http://127.0.0.1:${FE_PORT}"
 ROOT_STATE=/tmp/verify-spring-a2ui
 RUN_DIR="${ROOT_STATE}/run"
 EVIDENCE_DIR="${ROOT_STATE}/evidence"
 PID_FILE="${RUN_DIR}/pid"
 LOG_FILE="${RUN_DIR}/log"
+FE_PID_FILE="${RUN_DIR}/fe.pid"
+FE_LOG_FILE="${RUN_DIR}/fe.log"
 READY_TIMEOUT_SECONDS=300
+FE_READY_TIMEOUT_SECONDS=60
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "${SCRIPT_DIR}/../../.." && pwd)
+FE_DIR="${REPO_ROOT}/apps/fe-a2ui-demo"
 
 usage() {
-  echo "usage: verify-spring-a2ui.sh launch|doctor|cleanup|paths" >&2
+  echo "usage: verify-spring-a2ui.sh launch|launch-fe|doctor|cleanup|paths" >&2
   exit 2
 }
 
@@ -66,10 +72,11 @@ pid_in_tree() {
   return 1
 }
 
-# Listening pids for PORT, from /proc/net/tcp and socket inodes we can read.
+# Listening pids for a TCP port, from /proc/net/tcp and socket inodes we can read.
 port_listener_pids() {
+  local port=$1
   local hex inode pid fd target
-  hex=$(printf '%04X' "${PORT}")
+  hex=$(printf '%04X' "${port}")
   local -a inodes=()
   while read -r inode; do
     [[ -n "${inode}" ]] && inodes+=("${inode}")
@@ -95,10 +102,15 @@ port_listener_pids() {
   shopt -u nullglob
 }
 
-read_pid() {
-  if [[ -f "${PID_FILE}" ]]; then
-    tr -d '[:space:]' < "${PID_FILE}"
+read_pid_file() {
+  local file=$1
+  if [[ -f "${file}" ]]; then
+    tr -d '[:space:]' < "${file}"
   fi
+}
+
+read_pid() {
+  read_pid_file "${PID_FILE}"
 }
 
 kill_tree() {
@@ -110,18 +122,8 @@ kill_tree() {
   done < <(tree_pids "${root}" | sort -nr)
 }
 
-cmd_paths() {
-  echo "repo=${REPO_ROOT}"
-  echo "url=${BASE_URL}"
-  echo "run=${RUN_DIR}"
-  echo "evidence=${EVIDENCE_DIR}"
-  echo "log=${LOG_FILE}"
-  echo "pidfile=${PID_FILE}"
-}
-
-cmd_cleanup() {
-  local pid
-  pid=$(read_pid || true)
+stop_recorded() {
+  local pid=$1
   if [[ -n "${pid}" ]] && process_alive "${pid}"; then
     kill_tree "${pid}" TERM
     local i
@@ -136,8 +138,25 @@ cmd_cleanup() {
       sleep 0.5
     fi
   fi
+}
+
+cmd_paths() {
+  echo "repo=${REPO_ROOT}"
+  echo "url=${BASE_URL}"
+  echo "fe=${FE_URL}"
+  echo "run=${RUN_DIR}"
+  echo "evidence=${EVIDENCE_DIR}"
+  echo "log=${LOG_FILE}"
+  echo "pidfile=${PID_FILE}"
+  echo "feLog=${FE_LOG_FILE}"
+  echo "fePidfile=${FE_PID_FILE}"
+}
+
+cmd_cleanup() {
+  stop_recorded "$(read_pid_file "${FE_PID_FILE}" || true)"
+  stop_recorded "$(read_pid || true)"
   rm -rf "${RUN_DIR}"
-  echo "cleanup: stopped the process this skill started and removed ${RUN_DIR}"
+  echo "cleanup: stopped the processes this skill started and removed ${RUN_DIR}"
   echo "cleanup: evidence kept at ${EVIDENCE_DIR}"
 }
 
@@ -161,6 +180,24 @@ wait_ready() {
   return 1
 }
 
+wait_fe_ready() {
+  local deadline=$((SECONDS + FE_READY_TIMEOUT_SECONDS))
+  while (( SECONDS < deadline )); do
+    if curl -fsS --max-time 2 "${FE_URL}/" >/dev/null 2>&1; then
+      return 0
+    fi
+    local pid
+    pid=$(read_pid_file "${FE_PID_FILE}" || true)
+    if [[ -z "${pid}" ]] || ! process_alive "${pid}"; then
+      echo "error: Vite demo process exited before it was ready" >&2
+      return 1
+    fi
+    sleep 1
+  done
+  echo "error: Vite demo was not ready within ${FE_READY_TIMEOUT_SECONDS}s" >&2
+  return 1
+}
+
 showcase_jar() {
   local jar
   local -a jars=()
@@ -180,6 +217,17 @@ showcase_jar() {
   echo "${jars[0]}"
 }
 
+refuse_if_port_busy() {
+  local port=$1
+  local listeners
+  listeners=$(port_listener_pids "${port}" || true)
+  if [[ -n "${listeners}" ]]; then
+    echo "error: port ${port} is already in use by pid(s): $(echo ${listeners} | tr '\n' ' ')" >&2
+    echo "error: this skill does not stop a process it did not start" >&2
+    exit 1
+  fi
+}
+
 cmd_launch() {
   require_repo
   ensure_dirs
@@ -190,13 +238,7 @@ cmd_launch() {
     cmd_doctor
     return 0
   fi
-  local listeners
-  listeners=$(port_listener_pids || true)
-  if [[ -n "${listeners}" ]]; then
-    echo "error: port ${PORT} is already in use by pid(s): $(echo ${listeners} | tr '\n' ' ')" >&2
-    echo "error: this skill does not stop a showcase it did not start" >&2
-    exit 1
-  fi
+  refuse_if_port_busy "${PORT}"
   echo "launch: packaging the showcase from this checkout"
   # -am builds the library modules in this reactor. They are not installed
   # for a fresh tree, and spring-boot:run on that same reactor would try to
@@ -228,6 +270,52 @@ cmd_launch() {
   echo "launch: log ${LOG_FILE}"
 }
 
+cmd_launch_fe() {
+  require_repo
+  ensure_dirs
+  if [[ ! -d "${FE_DIR}" ]]; then
+    echo "error: ${FE_DIR} is missing" >&2
+    exit 1
+  fi
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "error: npm is not on PATH" >&2
+    exit 1
+  fi
+  local existing
+  existing=$(read_pid_file "${FE_PID_FILE}" || true)
+  if [[ -n "${existing}" ]] && process_alive "${existing}"; then
+    echo "launch-fe: already running pid ${existing}"
+    return 0
+  fi
+  refuse_if_port_busy "${FE_PORT}"
+  if [[ ! -d "${FE_DIR}/node_modules" ]]; then
+    echo "launch-fe: installing ${FE_DIR} dependencies"
+    (cd "${FE_DIR}" && npm ci)
+  fi
+  : > "${FE_LOG_FILE}"
+  (
+    cd "${FE_DIR}"
+    nohup npm run dev -- --host 127.0.0.1 --port "${FE_PORT}" >> "${FE_LOG_FILE}" 2>&1 &
+    echo $! > "${FE_PID_FILE}"
+  )
+  if ! wait_fe_ready; then
+    echo "---- last Vite log lines ----" >&2
+    tail -n 60 "${FE_LOG_FILE}" >&2 || true
+    local failed_pid
+    failed_pid=$(read_pid_file "${FE_PID_FILE}" || true)
+    if [[ -n "${failed_pid}" ]]; then
+      kill_tree "${failed_pid}" TERM || true
+      sleep 1
+      kill_tree "${failed_pid}" KILL || true
+    fi
+    cp -f "${FE_LOG_FILE}" "${EVIDENCE_DIR}/launch-fe-failure.log" 2>/dev/null || true
+    rm -f "${FE_PID_FILE}"
+    exit 1
+  fi
+  echo "launch-fe: ready ${FE_URL} pid $(read_pid_file "${FE_PID_FILE}")"
+  echo "launch-fe: log ${FE_LOG_FILE}"
+}
+
 cmdline_has_keyless() {
   local root=$1
   local pid text
@@ -240,6 +328,35 @@ cmdline_has_keyless() {
     fi
   done < <(tree_pids "${root}")
   return 1
+}
+
+assert_port_owned() {
+  local port=$1
+  local pid=$2
+  local listeners owned="" other=""
+  listeners=$(port_listener_pids "${port}" || true)
+  if [[ -z "${listeners}" ]]; then
+    echo "doctor: fail — nothing is listening on port ${port}" >&2
+    exit 1
+  fi
+  local listener
+  while read -r listener; do
+    [[ -z "${listener}" ]] && continue
+    if pid_in_tree "${listener}" "${pid}"; then
+      owned="${owned} ${listener}"
+    else
+      other="${other} ${listener}"
+    fi
+  done <<< "${listeners}"
+  if [[ -z "${owned}" ]]; then
+    echo "doctor: fail — port ${port} is not owned by the process this skill started (pid ${pid}); listeners:${other}" >&2
+    exit 1
+  fi
+  if [[ -n "${other}" ]]; then
+    echo "doctor: fail — port ${port} is also held by pid(s):${other}" >&2
+    exit 1
+  fi
+  echo "${owned}"
 }
 
 cmd_doctor() {
@@ -258,29 +375,8 @@ cmd_doctor() {
     echo "doctor: fail — process tree has no spring.profiles.active=keyless argument" >&2
     exit 1
   fi
-  local listeners owned="" other=""
-  listeners=$(port_listener_pids || true)
-  if [[ -z "${listeners}" ]]; then
-    echo "doctor: fail — nothing is listening on port ${PORT}" >&2
-    exit 1
-  fi
-  local listener
-  while read -r listener; do
-    [[ -z "${listener}" ]] && continue
-    if pid_in_tree "${listener}" "${pid}"; then
-      owned="${owned} ${listener}"
-    else
-      other="${other} ${listener}"
-    fi
-  done <<< "${listeners}"
-  if [[ -z "${owned}" ]]; then
-    echo "doctor: fail — port ${PORT} is not owned by the process this skill started (pid ${pid}); listeners:${other}" >&2
-    exit 1
-  fi
-  if [[ -n "${other}" ]]; then
-    echo "doctor: fail — port ${PORT} is also held by pid(s):${other}" >&2
-    exit 1
-  fi
+  local owned
+  owned=$(assert_port_owned "${PORT}" "${pid}")
   local expected_version health info
   expected_version=$(revision)
   health=$(curl -fsS --max-time 5 "${BASE_URL}/health")
@@ -306,6 +402,23 @@ cmd_doctor() {
   echo "health: ${health_status} ${health_version}"
   echo "product: ${product}"
   echo "generationMode: ${mode}"
+  local fe_pid
+  fe_pid=$(read_pid_file "${FE_PID_FILE}" || true)
+  if [[ -n "${fe_pid}" ]]; then
+    if ! process_alive "${fe_pid}"; then
+      echo "doctor: fail — Vite pid ${fe_pid} is not alive" >&2
+      exit 1
+    fi
+    local fe_owned
+    fe_owned=$(assert_port_owned "${FE_PORT}" "${fe_pid}")
+    if ! curl -fsS --max-time 5 "${FE_URL}/api/demo/info" | jq -e '.productName == "payments-api workspace"' >/dev/null; then
+      echo "doctor: fail — ${FE_URL}/api/demo/info did not proxy the showcase workspace" >&2
+      exit 1
+    fi
+    echo "fe: ${FE_URL}"
+    echo "fePid: ${fe_pid}"
+    echo "fePortOwner:${fe_owned}"
+  fi
   echo "evidence: ${EVIDENCE_DIR}"
 }
 
@@ -313,6 +426,7 @@ main() {
   local cmd=${1:-}
   case "${cmd}" in
     launch) cmd_launch ;;
+    launch-fe) cmd_launch_fe ;;
     doctor) cmd_doctor ;;
     cleanup) cmd_cleanup ;;
     paths) cmd_paths ;;
