@@ -15,6 +15,14 @@ Run pstack on the lesson, then encode every **durable** correction on the same l
 | Owner corrected the agent during the task (process, style, wording, approach—not only defects) | `reflect` before the task ends |
 | On demand | `/learn` (same flow as `reflect`) |
 
+## Fix by design
+
+Use this during a fix or review-finding round, not only when encoding a lesson after merge.
+
+Before you patch, ask whether a design or type change makes the failure impossible (pstack `principle-redesign-from-first-principles`, `principle-fix-root-causes`). Prefer that change over a local patch. Ladder step 1 governs how you make the fix.
+
+When a second finding lands in the same area, stop patching. Redesign or move to the design lane (pstack `principle-attack-the-premise`). Do not stack workarounds on a fragile design.
+
 ## Ladder (same order for `correct` and `reflect`)
 
 1. **Design or types** that make the bad state unrepresentable. Move callers, then delete the old API.

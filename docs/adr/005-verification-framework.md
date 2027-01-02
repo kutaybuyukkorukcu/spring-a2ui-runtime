@@ -6,7 +6,7 @@
 | Deciders | spring-a2ui maintainers |
 | Complements | [ADR 001](001-streaming-surface-generation.md) (fail-fast on the stream) · [ADR 002](002-in-product-surfaces.md) (host owns writes and design system) · [ADR 004](004-action-and-function-identity.md) (ingress identity, idempotency, test strategy) |
 
-This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The framework **shipped on the `3.1.0` line** (PRs #59–#68). The repo-local verification skill is at `.cursor/skills/verify-spring-a2ui/` (keyless showcase). Stored model responses replay the ported PR #32 corpus on the v1.0 compose path (no re-record). Step 9 (formal TLA+ dedupe model) stays skipped (owner, 2026-12-05).
+This ADR decides how a change proves it is safe to merge, and what the owner reads instead of the diff. It does not change runtime behavior, the wire, or any public API. The standing principle is **shift left**: catch a failure class in design and types first, then in build checks, then in review for what tests still miss. Fix rounds follow the same order (Fix by design in [`.cursor/rules/guardrails.mdc`](../../.cursor/rules/guardrails.mdc)). The framework **shipped on the `3.1.0` line** (PRs #59–#68). The repo-local verification skill is at `.cursor/skills/verify-spring-a2ui/` (keyless showcase). Stored model responses replay the ported PR #32 corpus on the v1.0 compose path (no re-record). Step 9 (formal TLA+ dedupe model) stays skipped (owner, 2026-12-05).
 
 ## Context
 
