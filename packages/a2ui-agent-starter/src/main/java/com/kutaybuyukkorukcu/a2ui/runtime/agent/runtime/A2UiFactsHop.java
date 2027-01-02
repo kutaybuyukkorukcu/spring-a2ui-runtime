@@ -4,15 +4,23 @@ import com.kutaybuyukkorukcu.a2ui.runtime.error.A2UiErrorCode;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.A2UiSurfaceRequest;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.model.SurfaceExecutionException;
 import com.kutaybuyukkorukcu.a2ui.runtime.webstarter.runtime.A2UiRuntimeEvent;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.model.tool.ToolCallConfirmationPolicy;
+import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.execution.ToolExecutionExceptionProcessor;
 import org.springframework.ai.tool.metadata.ToolMetadata;
-import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.StandardEnvironment;
 
 /**
  * One ChatClient hop that may call host tools, then writes the gathered facts onto
@@ -22,17 +30,50 @@ public final class A2UiFactsHop {
 
     static final String FACTS_HEADER = "World facts:";
 
-    private final ChatClient.Builder chatClientBuilder;
+    public static final String FACTS_HOP_ADVISOR = "a2UiFactsHopAdvisor";
+
+    private final ChatModel chatModel;
     private final A2UiHostToolCatalog toolCatalog;
     private final int maxToolRounds;
+    private final List<Advisor> factsHopAdvisors;
+    private final ObservationRegistry observationRegistry;
+    private final Environment environment;
+    private final List<ToolCallConfirmationPolicy> confirmationPolicies;
+    private final ToolExecutionEligibilityChecker eligibilityChecker;
+    private final ToolExecutionExceptionProcessor exceptionProcessor;
+
+    public A2UiFactsHop(ChatModel chatModel, A2UiHostToolCatalog toolCatalog, int maxToolRounds) {
+        this(
+                chatModel,
+                toolCatalog,
+                maxToolRounds,
+                List.of(),
+                ObservationRegistry.NOOP,
+                new StandardEnvironment(),
+                List.of(),
+                null,
+                null);
+    }
 
     public A2UiFactsHop(
-            ChatClient.Builder chatClientBuilder,
+            ChatModel chatModel,
             A2UiHostToolCatalog toolCatalog,
-            int maxToolRounds) {
-        this.chatClientBuilder = chatClientBuilder;
+            int maxToolRounds,
+            List<Advisor> factsHopAdvisors,
+            ObservationRegistry observationRegistry,
+            Environment environment,
+            List<ToolCallConfirmationPolicy> confirmationPolicies,
+            ToolExecutionEligibilityChecker eligibilityChecker,
+            ToolExecutionExceptionProcessor exceptionProcessor) {
+        this.chatModel = chatModel;
         this.toolCatalog = toolCatalog;
         this.maxToolRounds = Math.max(1, maxToolRounds);
+        this.factsHopAdvisors = factsHopAdvisors == null ? List.of() : List.copyOf(factsHopAdvisors);
+        this.observationRegistry = observationRegistry == null ? ObservationRegistry.NOOP : observationRegistry;
+        this.environment = environment == null ? new StandardEnvironment() : environment;
+        this.confirmationPolicies = confirmationPolicies == null ? List.of() : List.copyOf(confirmationPolicies);
+        this.eligibilityChecker = eligibilityChecker;
+        this.exceptionProcessor = exceptionProcessor;
     }
 
     public A2UiSurfaceRequest enrich(
@@ -53,7 +94,7 @@ public final class A2UiFactsHop {
         }
         String summary;
         try {
-            ChatClient client = chatClientBuilder.clone().build();
+            ChatClient client = factsHopClient(bounded);
             summary = client.prompt()
                     .system("""
                             You gather world facts for a UI compose step.
@@ -73,6 +114,25 @@ public final class A2UiFactsHop {
             return request;
         }
         return withInstructions(request, facts);
+    }
+
+    private ChatClient factsHopClient(List<ToolCallback> allowedTools) {
+        ChatClient.Builder builder = ChatClient.builder(
+                chatModel,
+                observationRegistry,
+                null,
+                null,
+                A2UiFactsHopToolCalling.advisorBuilder(
+                        allowedTools,
+                        observationRegistry,
+                        environment,
+                        confirmationPolicies,
+                        eligibilityChecker,
+                        exceptionProcessor));
+        if (!factsHopAdvisors.isEmpty()) {
+            builder.defaultAdvisors(factsHopAdvisors);
+        }
+        return builder.build();
     }
 
     static String userPrompt(A2UiSurfaceRequest request) {

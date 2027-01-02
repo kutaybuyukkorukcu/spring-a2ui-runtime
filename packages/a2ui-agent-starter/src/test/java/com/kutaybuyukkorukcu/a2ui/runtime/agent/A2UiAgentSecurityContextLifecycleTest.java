@@ -87,12 +87,13 @@ class A2UiAgentSecurityContextLifecycleTest {
             }
         };
 
-        ChatClient.Builder chatClientBuilder = ChatClient.builder(new ChatModel() {
+        ChatModel chatModel = new ChatModel() {
             @Override
             public ChatResponse call(Prompt prompt) {
                 throw new UnsupportedOperationException();
             }
-        });
+        };
+        ChatClient.Builder chatClientBuilder = ChatClient.builder(chatModel);
         A2UiSurfaceRuntime compose = new SpringAiSurfaceRuntime(
                 chatClientBuilder, List.of(), null, properties, adapter, propagator);
 
@@ -100,7 +101,7 @@ class A2UiAgentSecurityContextLifecycleTest {
             toolContext.refresh();
             A2UiSurfaceRuntime runtime = new A2UiAgentFactsSurfaceRuntime(
                     compose,
-                    new A2UiFactsHop(chatClientBuilder, new A2UiHostToolCatalog(toolContext), 3),
+                    new A2UiFactsHop(chatModel, new A2UiHostToolCatalog(toolContext), 3),
                     properties,
                     propagator);
 

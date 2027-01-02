@@ -31,7 +31,10 @@ import reactor.core.publisher.Flux;
         classes = A2UiAgentMaxToolRoundsIntegrationTest.MaxRoundsApp.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
-@TestPropertySource(properties = "a2ui.agent.max-tool-rounds=1")
+@TestPropertySource(properties = {
+        "a2ui.agent.max-tool-rounds=1",
+        "a2ui.agent.tools=lookupStock"
+})
 class A2UiAgentMaxToolRoundsIntegrationTest {
 
     @Autowired

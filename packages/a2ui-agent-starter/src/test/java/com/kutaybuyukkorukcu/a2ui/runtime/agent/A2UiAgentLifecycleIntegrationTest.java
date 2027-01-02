@@ -22,7 +22,10 @@ import org.springframework.test.web.reactive.server.WebTestClient;
         classes = A2UiAgentLifecycleIntegrationTest.LifecycleApp.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
-@TestPropertySource(properties = "a2ui.web.stream.lifecycle-events=true")
+@TestPropertySource(properties = {
+        "a2ui.web.stream.lifecycle-events=true",
+        "a2ui.agent.tools=lookupStock"
+})
 class A2UiAgentLifecycleIntegrationTest {
 
     @Autowired
