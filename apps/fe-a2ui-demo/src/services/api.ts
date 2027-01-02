@@ -224,7 +224,7 @@ export async function streamSurface(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Request-Id': crypto.randomUUID(),
+      'X-A2UI-Request-Id': crypto.randomUUID(),
     },
     body: JSON.stringify(request),
   });
@@ -309,7 +309,7 @@ export async function postRendererToAgent(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Request-Id': crypto.randomUUID(),
+      'X-A2UI-Request-Id': crypto.randomUUID(),
     },
     body: JSON.stringify(payload),
   });
