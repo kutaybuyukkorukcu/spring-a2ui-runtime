@@ -48,7 +48,8 @@ The facts hop builds its own `ChatClient` from a `ChatModel`. One
 Several `ChatModel` beans need an explicit choice: set
 `a2ui.agent.chat-model` to the bean name, or declare a `ChatModel` bean
 named `a2UiFactsHopChatModel`. Without that choice, startup fails and the
-error lists the candidate bean names.
+error lists the candidate bean names. With no `ChatModel` bean, startup
+fails and asks the host to register one.
 
 The hop offers only allow-listed tools and runs them through its own
 `ToolCallingManager`, whose resolver holds only those callbacks. Resolution
