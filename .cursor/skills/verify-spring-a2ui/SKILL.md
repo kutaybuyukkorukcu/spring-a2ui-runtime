@@ -79,7 +79,7 @@ Stable routes:
 | `GET /api/demo/records/{id}/open` | Assembled brief for `mig-311`. |
 | `GET /health` | Process health. Not a feature. |
 
-Spring writes SSE with no space after the colon: `event:createSurface` and `data:[DONE]`. Lifecycle events (`runStarted`, `toolProgress`, `assistantText`, `runFinished`) may appear before the surface because `a2ui.web.stream.lifecycle-events` is true. A pass still requires the surface envelopes and `event:done`. A failure contains `event:error`.
+Spring writes `event:` with no space after the colon (`event:createSurface`) and `data:` with a space (`data: [DONE]`). Lifecycle events (`runStarted`, `toolProgress`, `assistantText`, `runFinished`) may appear before the surface because `a2ui.web.stream.lifecycle-events` is true. A pass still requires the surface envelopes and `event:done`. A failure contains `event:error`.
 
 The basic catalog id is `https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`.
 
