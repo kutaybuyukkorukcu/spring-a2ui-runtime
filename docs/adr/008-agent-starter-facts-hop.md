@@ -26,7 +26,7 @@ Teams that already run an agent layer can put tool results on the stream request
 
 **Closed tool execution.** The hop passes only allow-listed `ToolCallback`s to that client. It builds its own `ToolCallingManager` whose resolver holds only those callbacks, with resolution fallback off. Spring AI tool-resolution fallback cannot run a tool outside `a2ui.agent.tools`. Host `ChatClient.Builder` default tools never reach the hop.
 
-**Confirmation.** The hop manager still honors `spring.ai.tools.confirmation.enabled`, `spring.ai.tools.confirmation.tools`, `@Tool(requiresConfirmation = true)`, and `ToolCallConfirmationPolicy` beans.
+**Confirmation.** The hop manager still honors `spring.ai.tools.confirmation.enabled`, `spring.ai.tools.confirmation.tools`, `@Tool(requiresConfirmation = true)`, and `ToolCallConfirmationPolicy` beans. A `ToolCallingManager` bean the host registered for compose does not apply to the facts hop.
 
 **Advisors.** Host memory or logging advisors apply to the facts hop only when the host registers them for the hop: a bean named `a2UiFactsHopAdvisor`, or an `Advisor` bean with `@Qualifier("a2UiFactsHopAdvisor")`. Advisors on the host `ChatClient.Builder` stay on compose.
 
@@ -72,6 +72,8 @@ Teams that already run an agent layer can put tool results on the stream request
 | The facts hop uses the `ChatModel` named by `a2ui.agent.chat-model`. | `A2UiAgentTwoChatModelsStartupTest.factsHopUsesTheNamedChatModel` |
 | A `ChatModel` bean named `a2UiFactsHopChatModel` is the facts-hop model when several models exist. | `A2UiAgentDedicatedFactsHopChatModelStartupTest.factsHopUsesTheDedicatedChatModel` |
 | An unknown `a2ui.agent.chat-model` name fails startup and lists the candidates. | `A2UiAgentDedicatedFactsHopChatModelStartupTest.unknownChatModelBeanNameFailsStartupAndListsCandidates` |
+| A host whose `ChatModel` comes from OpenAI auto-configuration still activates the hop, and an unknown tool name fails startup. | `A2UiAgentOpenAiChatModelStartupTest.openAiAutoConfiguredChatModelWrapsCompose` |
+| A prototype `ChatModel` counts toward the several-models check. | `A2UiAgentPrototypeChatModelStartupTest.prototypeChatModelWithoutExplicitChoiceFailsStartupAndListsCandidates` |
 | A host `ChatClient.Builder` advisor does not run on the facts hop. A bean qualified `a2UiFactsHopAdvisor` does. | `A2UiAgentFactsHopAdvisorIsolationTest.hostBuilderAdvisorDoesNotRunOnTheFactsHop` |
 | A host-registered `ChatClient.Builder` still activates the facts hop. | `A2UiAgentCustomBuilderStartupTest.customChatClientBuilderStartsAndWrapsCompose` |
 | `a2ui.agent.enabled=false` leaves compose unwrapped and does not call host tools. | `A2UiAgentDisabledIntegrationTest.disabledModuleLeavesComposeUnchanged` |

@@ -30,9 +30,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 
-@AutoConfiguration(after = A2UiWebAutoConfiguration.class)
+@AutoConfiguration(
+        after = A2UiWebAutoConfiguration.class,
+        afterName = {
+                "org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration",
+                "org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration",
+                "org.springframework.ai.model.anthropic.autoconfigure.AnthropicChatAutoConfiguration",
+                "org.springframework.ai.model.google.genai.autoconfigure.chat.GoogleGenAiChatAutoConfiguration"
+        })
 @ConditionalOnClass({A2UiSurfaceRuntime.class, ChatModel.class})
-@ConditionalOnBean({A2UiSurfaceRuntime.class, ChatModel.class})
+@ConditionalOnBean(A2UiSurfaceRuntime.class)
 @ConditionalOnProperty(prefix = "a2ui.agent", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(A2UiAgentProperties.class)
 public class A2UiAgentAutoConfiguration {

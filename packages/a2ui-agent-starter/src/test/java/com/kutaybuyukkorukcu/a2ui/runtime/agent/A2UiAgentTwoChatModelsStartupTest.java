@@ -81,7 +81,7 @@ class A2UiAgentTwoChatModelsStartupTest {
             assertThat(context.isActive()).isTrue();
             assertThat(context.getBean(A2UiSurfaceRuntime.class))
                     .isInstanceOf(A2UiAgentFactsSurfaceRuntime.class);
-            assertThat(context.getBeansOfType(ChatModel.class)).hasSize(2);
+            assertThat(context.getBeansOfType(ChatModel.class)).containsKeys("openAiChatModel", "anthropicChatModel");
         }
     }
 

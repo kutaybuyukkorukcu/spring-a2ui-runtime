@@ -56,6 +56,8 @@ fallback cannot run a name outside `a2ui.agent.tools`. Default tools on the
 host `ChatClient.Builder` never reach the hop. Spring AI confirmation still
 applies: `spring.ai.tools.confirmation.tools`,
 `@Tool(requiresConfirmation = true)`, and `ToolCallConfirmationPolicy` beans.
+A `ToolCallingManager` bean you registered for compose does not apply to the
+facts hop.
 
 Host memory or logging advisors apply to the facts hop only when you
 register them for the hop. Name the bean `a2UiFactsHopAdvisor`, or put

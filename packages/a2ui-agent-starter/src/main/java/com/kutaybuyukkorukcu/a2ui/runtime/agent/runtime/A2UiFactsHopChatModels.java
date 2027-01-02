@@ -2,7 +2,6 @@ package com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.context.ApplicationContext;
 import org.springframework.util.StringUtils;
@@ -20,24 +19,23 @@ public final class A2UiFactsHopChatModels {
     }
 
     public static ChatModel select(ApplicationContext applicationContext, String chatModelBeanName) {
-        Map<String, ChatModel> models = applicationContext.getBeansOfType(ChatModel.class, false, false);
+        List<String> candidates = candidateNames(applicationContext);
         if (StringUtils.hasText(chatModelBeanName)) {
-            ChatModel named = models.get(chatModelBeanName);
-            if (named == null) {
+            if (!candidates.contains(chatModelBeanName)) {
                 throw new IllegalStateException(
                         "a2ui.agent.chat-model=" + chatModelBeanName
                                 + " is not a ChatModel bean. Candidates: "
-                                + candidateLabel(models));
+                                + candidateLabel(candidates));
             }
-            return named;
+            return applicationContext.getBean(chatModelBeanName, ChatModel.class);
         }
-        if (models.containsKey(DEDICATED_BEAN_NAME)) {
-            return models.get(DEDICATED_BEAN_NAME);
+        if (candidates.contains(DEDICATED_BEAN_NAME)) {
+            return applicationContext.getBean(DEDICATED_BEAN_NAME, ChatModel.class);
         }
-        if (models.size() == 1) {
-            return models.values().iterator().next();
+        if (candidates.size() == 1) {
+            return applicationContext.getBean(candidates.get(0), ChatModel.class);
         }
-        if (models.isEmpty()) {
+        if (candidates.isEmpty()) {
             throw new IllegalStateException(
                     "The facts hop needs a ChatModel. Register one ChatModel, set a2ui.agent.chat-model, "
                             + "or declare a ChatModel bean named " + DEDICATED_BEAN_NAME + ".");
@@ -45,15 +43,24 @@ public final class A2UiFactsHopChatModels {
         throw new IllegalStateException(
                 "The facts hop found several ChatModel beans and needs an explicit choice. "
                         + "Set a2ui.agent.chat-model to one bean name, or declare a ChatModel bean named "
-                        + DEDICATED_BEAN_NAME + ". Candidates: " + candidateLabel(models));
+                        + DEDICATED_BEAN_NAME + ". Candidates: " + candidateLabel(candidates));
     }
 
-    private static String candidateLabel(Map<String, ChatModel> models) {
-        if (models.isEmpty()) {
+    private static List<String> candidateNames(ApplicationContext applicationContext) {
+        List<String> names = new ArrayList<>();
+        for (String beanName : applicationContext.getBeanNamesForType(ChatModel.class, true, false)) {
+            if (!beanName.startsWith("scopedTarget.")) {
+                names.add(beanName);
+            }
+        }
+        names.sort(String::compareTo);
+        return names;
+    }
+
+    private static String candidateLabel(List<String> candidates) {
+        if (candidates.isEmpty()) {
             return "(none)";
         }
-        List<String> names = new ArrayList<>(models.keySet());
-        names.sort(String::compareTo);
-        return String.join(", ", names);
+        return String.join(", ", candidates);
     }
 }
