@@ -1,6 +1,7 @@
 package com.kutaybuyukkorukcu.a2ui.runtime.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kutaybuyukkorukcu.a2ui.runtime.agent.runtime.A2UiAgentFactsSurfaceRuntime;
 import com.kutaybuyukkorukcu.a2ui.runtime.agent.support.FactsThenComposeChatModel;
@@ -28,14 +29,17 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 
 /**
- * A host with two {@code ChatModel} beans and its own {@code ChatClient.Builder}
- * must start. The facts hop uses the model bound to that builder.
+ * A host with two {@code ChatModel} beans must name the facts-hop model.
+ * Without that choice, startup fails and the error lists the candidates.
  */
 @SpringBootTest(
         classes = A2UiAgentTwoChatModelsStartupTest.TwoChatModelsApp.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
-@TestPropertySource(properties = "a2ui.agent.tools=lookupStock")
+@TestPropertySource(properties = {
+        "a2ui.agent.tools=lookupStock",
+        "a2ui.agent.chat-model=openAiChatModel"
+})
 class A2UiAgentTwoChatModelsStartupTest {
 
     @Autowired
@@ -49,11 +53,29 @@ class A2UiAgentTwoChatModelsStartupTest {
     private LookupStockTools lookupStockTools;
 
     @Test
-    void twoChatModelsWithHostBuilderStartsAndWrapsCompose() {
+    void twoChatModelsWithoutExplicitChoiceFailStartupAndListCandidates() {
+        assertThatThrownBy(() -> {
+                    try (ConfigurableApplicationContext ignored = new SpringApplicationBuilder(TwoChatModelsApp.class)
+                            .web(WebApplicationType.SERVLET)
+                            .properties(
+                                    "a2ui.agent.tools=lookupStock",
+                                    "server.port=0")
+                            .run()) {
+                        // Context must not start.
+                    }
+                })
+                .hasStackTraceContaining("openAiChatModel")
+                .hasStackTraceContaining("anthropicChatModel")
+                .hasStackTraceContaining("a2ui.agent.chat-model");
+    }
+
+    @Test
+    void twoChatModelsWithExplicitChoiceStartsAndWrapsCompose() {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TwoChatModelsApp.class)
                 .web(WebApplicationType.SERVLET)
                 .properties(
                         "a2ui.agent.tools=lookupStock",
+                        "a2ui.agent.chat-model=openAiChatModel",
                         "server.port=0")
                 .run()) {
             assertThat(context.isActive()).isTrue();
@@ -64,7 +86,7 @@ class A2UiAgentTwoChatModelsStartupTest {
     }
 
     @Test
-    void factsHopUsesTheChatModelBoundToTheHostBuilder() {
+    void factsHopUsesTheNamedChatModel() {
         webTestClient.post()
                 .uri("/a2ui/surface/stream")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -113,12 +135,12 @@ class A2UiAgentTwoChatModelsStartupTest {
 
         @Override
         public ChatResponse call(Prompt prompt) {
-            throw new IllegalStateException("facts hop must use the ChatModel bound to ChatClient.Builder");
+            throw new IllegalStateException("facts hop must use the ChatModel named by a2ui.agent.chat-model");
         }
 
         @Override
         public Flux<ChatResponse> stream(Prompt prompt) {
-            throw new IllegalStateException("facts hop must use the ChatModel bound to ChatClient.Builder");
+            throw new IllegalStateException("facts hop must use the ChatModel named by a2ui.agent.chat-model");
         }
     }
 }

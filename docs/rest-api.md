@@ -224,4 +224,4 @@ Optional `createSurface.sendDataModel` (default `false`): when `true`, the [v1.0
 | `a2ui.runtime.deterministic.response-format` | `JSON_OBJECT` | `NONE` or `JSON_OBJECT`. Dynamic generation resolves this to `NONE`. `JSON_SCHEMA` is not a value. |
 | `a2ui.web.runtime.model-name` | _(from Spring AI)_ | Override for model name in usage reports |
 
-Optional companion module `a2ui-agent-starter` adds `a2ui.agent.enabled`, `a2ui.agent.max-tool-rounds`, and `a2ui.agent.tools`. See [agent starter](guides/agent-starter.md).
+Optional companion module `a2ui-agent-starter` adds `a2ui.agent.enabled`, `a2ui.agent.max-tool-rounds`, `a2ui.agent.tools`, and `a2ui.agent.chat-model`. See [agent starter](guides/agent-starter.md).

@@ -41,19 +41,26 @@ The facts hop offers a host tool only when `a2ui.agent.tools` names it.
 The default list is empty, so no host tool reaches the model until the host
 opts in. An unknown name fails startup and the error lists the host tools
 that are registered. When `a2ui.agent.enabled=true` and the list is empty,
-startup logs a warning. The facts hop clones the host `ChatClient.Builder`,
-including when the app has more than one `ChatModel`. Default tools on that
-builder are removed from the facts-hop prompt. The hop replaces the host
-`ToolCallingAdvisor` and wraps the host manager so only names in
-`a2ui.agent.tools` can run, including when
-`spring.ai.tools.resolution.fallback.enabled` is true. The manager is the one
-on a `ToolCallingAdvisor` already on the cloned prompt, else a manager the
-host bound to the builder, else the unique `ToolCallingManager` bean, else
-the manager on the builder. Host confirmation rules, tool limits, and tool
-observations on that manager still apply. A host that registers
-`ChatClient.builder(model)` still gets Spring AI confirmation from the unique
-manager and eligibility checker beans. Host advisors other than `ToolAdvisor`
-on the builder still apply.
+startup logs a warning.
+
+The facts hop builds its own `ChatClient` from a `ChatModel`. One
+`ChatModel` bean is used as-is.
+Several `ChatModel` beans need an explicit choice: set
+`a2ui.agent.chat-model` to the bean name, or declare a `ChatModel` bean
+named `a2UiFactsHopChatModel`. Without that choice, startup fails and the
+error lists the candidate bean names.
+
+The hop offers only allow-listed tools and runs them through its own
+`ToolCallingManager`, whose resolver holds only those callbacks. Resolution
+fallback cannot run a name outside `a2ui.agent.tools`. Default tools on the
+host `ChatClient.Builder` never reach the hop. Spring AI confirmation still
+applies: `spring.ai.tools.confirmation.tools`,
+`@Tool(requiresConfirmation = true)`, and `ToolCallConfirmationPolicy` beans.
+
+Host memory or logging advisors apply to the facts hop only when you
+register them for the hop. Name the bean `a2UiFactsHopAdvisor`, or put
+`@Qualifier("a2UiFactsHopAdvisor")` on the `Advisor` bean. Advisors on the
+host `ChatClient.Builder` stay on compose.
 
 ```java
 @Component
@@ -102,6 +109,7 @@ previous user. Apps that omit Spring Security are unchanged.
 | `a2ui.agent.enabled` | `true` | Wrap compose with the facts hop. `false` leaves compose unwrapped. |
 | `a2ui.agent.max-tool-rounds` | `4` | Maximum host-tool executions on the facts hop for one stream request. |
 | `a2ui.agent.tools` | empty | Host tool names the facts hop may offer. Empty exposes none. Unknown names fail startup. |
+| `a2ui.agent.chat-model` | _(unset)_ | `ChatModel` bean name for the facts hop. Required when several `ChatModel` beans exist and the host does not declare `a2UiFactsHopChatModel`. |
 
 ```yaml
 a2ui:
@@ -110,7 +118,11 @@ a2ui:
     max-tool-rounds: 4
     tools:
       - lookupStock
+    chat-model: openAiChatModel
 ```
+
+`chat-model` is needed only when the host registers more than one
+`ChatModel` and does not declare `a2UiFactsHopChatModel`.
 
 ## Fail-fast and lifecycle
 

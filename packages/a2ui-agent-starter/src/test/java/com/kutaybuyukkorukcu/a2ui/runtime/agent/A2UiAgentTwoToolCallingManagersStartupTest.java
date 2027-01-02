@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * A host that turns off ChatClient auto-configuration, registers its own
  * builder, and has two {@code ToolCallingManager} beans must still start.
+ * The facts hop builds its own manager and does not pick one of those beans.
  */
 class A2UiAgentTwoToolCallingManagersStartupTest {
 

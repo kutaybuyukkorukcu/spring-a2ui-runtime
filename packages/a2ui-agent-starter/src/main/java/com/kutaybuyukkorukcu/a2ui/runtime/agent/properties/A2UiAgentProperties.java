@@ -22,6 +22,13 @@ public class A2UiAgentProperties {
      */
     private List<String> tools = new ArrayList<>();
 
+    /**
+     * {@code ChatModel} bean name for the facts hop. Required when the host
+     * registers more than one {@code ChatModel} and does not declare
+     * {@code a2UiFactsHopChatModel}.
+     */
+    private String chatModel;
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -44,5 +51,13 @@ public class A2UiAgentProperties {
 
     public void setTools(List<String> tools) {
         this.tools = tools == null ? new ArrayList<>() : tools;
+    }
+
+    public String getChatModel() {
+        return chatModel;
+    }
+
+    public void setChatModel(String chatModel) {
+        this.chatModel = chatModel;
     }
 }
