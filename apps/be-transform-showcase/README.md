@@ -30,7 +30,7 @@ mvn -pl apps/be-transform-showcase spring-boot:run \
   -Dspring-boot.run.arguments="--spring.profiles.active=template"
 ```
 
-Keyless, no `OPENAI_API_KEY` and no `GROQ_API_KEY`. One fixed surface on `POST /a2ui/surface/stream` (port `5001`). The default profile is unchanged and still requires a key.
+Keyless, no `OPENAI_API_KEY` and no `GROQ_API_KEY`. One fixed intake surface on `POST /a2ui/surface/stream` (port `5001`): **Keyless showcase**, notes, rollback, risk, and **Submit for review**. The default profile is unchanged and still requires a key.
 
 ```bash
 mvn -pl apps/be-transform-showcase spring-boot:run \
