@@ -30,4 +30,6 @@ Commits use a conventional prefix (`feat`, `fix`, `docs`, `chore`, `refactor`) a
 
 An implementation run that would change a product decision returns to the design lane. You decide. Record it in `docs/adr/` when it is hard to reverse, surprising, and a real trade-off. Product terms go in `CONTEXT.md`.
 
+During a fix or review round, a change that adds a workaround on the same fragile design stops the round. Redesign in the design lane or name the premise problem in the review guide. Do not keep patching.
+
 `mvp-demo-host` and `mvp-demo-fe` run only when the user names them.
